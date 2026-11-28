@@ -21,9 +21,10 @@ import org.wynnvets.mwe.anni.state.AnniWindows;
  * checks for changed snapshots every ~10 s in its own hot window and ~5 min outside it,
  * pushing {@code anni_state} only for a snapshot that changed, and vetsmod's
  * {@link org.wynnvets.fetcher.polling.AnniSnapshotPoller AnniSnapshotPoller} adds a
- * 30 s query while inside the 90-minute bar window — so at the T+30 m edge the
- * reset was meant to land on whichever push arrives first, typically within ~10 s. The
- * bar window has closed by then; this is the slower safety net.</p>
+ * 30 s query while inside the 90-minute bar window. At the T+30 m edge the change that
+ * gets pushed is vets-anni nulling the stamp (see "Anchor tracking" below), so the reset
+ * lands on that push, typically within ~10 s. The poller's bar window has long closed by
+ * then and plays no part.</p>
  *
  * <p>The server sends {@code anni_state} only to an authenticated outbound socket, which
  * vetsmod opens only for a confirmed member tier. A player with no key, or tier
@@ -37,11 +38,12 @@ import org.wynnvets.mwe.anni.state.AnniWindows;
  * boundary while still returning still-defaulted users to the correct
  * eligibility default.</p>
  *
- * <p>Anchor tracking — once the anni starts, vets-anni emits
- * {@code stamp_epoch: null} (per the snapshot contract: "null when past
- * /unknown"). We therefore cache the most recent non-null stamp and
- * key the window-close check off that, otherwise the renderer would
- * lose its anchor the moment the anni began.</p>
+ * <p>Anchor tracking — vets-anni keeps sending {@code stamp_epoch} until
+ * {@link AnniWindows#HOT_WINDOW_AFTER_SECONDS} after the start and then sends
+ * {@code null}, so the first snapshot past the edge is also the first without a
+ * stamp. We therefore cache the most recent non-null stamp and key the
+ * window-close check off that, otherwise the check would lose its anchor at
+ * exactly the moment it is needed.</p>
  *
  * <p>One-shot per anni cycle: {@link #lastKnownStamp} is cleared, inside the
  * client-thread task, as soon as

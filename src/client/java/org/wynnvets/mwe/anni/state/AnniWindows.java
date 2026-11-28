@@ -105,7 +105,13 @@ public final class AnniWindows {
 
     /** Close edge of the hot window: 30 minutes after the announced stamp.
      *  Inclusive — {@code secondsUntil == -1800} is in. Also the mode
-     *  auto-reset deadline. */
+     *  auto-reset deadline.
+     *
+     *  <p>vets-anni's {@code SNAPSHOT_STAMP_GRACE_SECONDS} must equal this: it is
+     *  how long after the start the server keeps sending {@code stamp_epoch},
+     *  which {@link #inHotWindow(long)}'s callers need for the whole after-start
+     *  half. Its {@code tests/test_snapshot_stamp.py} pins the same 30 minutes;
+     *  nothing checks the two across the repos.</p> */
     public static final long HOT_WINDOW_AFTER_SECONDS = 30L * 60L;
 
     /** Boss-bar activation window and snapshot-poll cadence gate: 90 minutes
@@ -138,9 +144,9 @@ public final class AnniWindows {
      * {@code secondsUntil}. Pinned by {@code AnniWindowsTest}.</p>
      *
      * <p>The anchor is a caller's own most-recent non-null stamp, not the live
-     * snapshot's: vets-anni emits {@code stamp_epoch: null} once the anni begins,
-     * so keying this off the current snapshot would lose the anchor at exactly
-     * the moment it is needed.</p>
+     * snapshot's: vets-anni sends {@code stamp_epoch: null} once this edge has
+     * passed, so keying this off the current snapshot would lose the anchor at
+     * exactly the moment it is needed.</p>
      *
      * @param anchorStamp the announced stamp, epoch seconds
      * @param now current wall-clock epoch seconds

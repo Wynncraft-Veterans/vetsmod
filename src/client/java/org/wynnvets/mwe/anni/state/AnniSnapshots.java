@@ -51,9 +51,9 @@ package org.wynnvets.mwe.anni.state;
  *       call sites, not a rehoming.</li>
  *   <li>{@link org.wynnvets.mwe.anni.mode.AnniWindowWatcher AnniWindowWatcher}'s variant is <b>load-bearing</b>. It keys off a
  *       locally cached {@code lastKnownStamp} anchor rather than the live snapshot,
- *       because vets-anni emits {@code stamp_epoch: null} once the anni begins — so
- *       reading the current snapshot would lose the anchor at exactly the moment it
- *       is needed. Do not "simplify" it onto this class.</li>
+ *       because vets-anni sends {@code stamp_epoch: null} from the moment the hot
+ *       window closes — so reading the current snapshot would lose the anchor at
+ *       exactly the moment it is needed. Do not "simplify" it onto this class.</li>
  *   <li>{@link org.wynnvets.mwe.anni.render.AnniMotdRenderer AnniMotdRenderer} and
  *       {@link org.wynnvets.mwe.anni.render.AnniCommandRenderer AnniCommandRenderer}, and the
  *       {@code /wv debug tree anni} harness in {@code org.wynnvets.debug.anni}, are render and

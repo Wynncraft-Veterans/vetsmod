@@ -177,7 +177,7 @@ revoked RSVP as absent rather than as its old value, which is the field's meanin
 instead of a `Long` — adopting them is a question about what `0` means, not a
 rehoming. `AnniWindowWatcher`'s variant is the one whose divergence is
 load-bearing: it keys off a locally cached anchor rather than the live snapshot,
-because vets-anni emits `stamp_epoch: null` once the anni begins.
+because vets-anni sends `stamp_epoch: null` from the moment the hot window closes (T+30m).
 
 ## Mode state
 
@@ -210,7 +210,7 @@ transitions safe:
 **`AnniWindowWatcher`** (`mode/AnniWindowWatcher.java`):
 - Registered in `VetsmodClient.onInitializeClient()` after `AnniWsHandler.register()`.
 - Subscribes to `AnniSnapshotCache`.
-- Caches the most recent non-null `stamp_epoch` (since vets-anni emits null once the anni starts).
+- Caches the most recent non-null `stamp_epoch`. vets-anni keeps sending the stamp until T+30m (its `SNAPSHOT_STAMP_GRACE_SECONDS`, which must equal `AnniWindows.HOT_WINDOW_AFTER_SECONDS`) and sends null after, so the snapshot that closes the window is the first without one.
 - On every snapshot update, queues a client-thread task (`McUtils.mc().execute`, so every anni-mode write is on the client thread) that checks `AnniWindows.hotWindowClosed(lastKnownStamp, now)` — i.e. `now > lastKnownStamp + 30 min`; if true it computes `AnniModeManager.preferredMode()` and, only when `AnniMode.fromConfig()` differs, calls `transitionTo(target, Source.AUTO_WINDOW_CLOSE)`. `lastKnownStamp` is cleared regardless of whether a transition fired. Delegating to `preferredMode()` is what preserves an explicit user pick across the window boundary — the target is **not** hard-coded SILENT.
 - It writes no config directly; everything goes through `transitionTo`, so when the preferred target is PASSIVE/AGGRESSIVE the `/stream` mutex applies and the reset can be silently declined (debug log only). A SILENT target is never subject to the mutex and always lands.
 - One-shot per anni cycle.
@@ -229,7 +229,7 @@ Entry: `CommandRegistry.anni()` → `StampFetcher.fetchStampAndCreateAnniCommand
 - One element → single `[VETSMOD]` block.
 - Two elements → two blocks, each gets its own full `[VETSMOD]` badge via `sendLocalMessageNewBlock`.
 
-"Announced" is `event.announced() && stampEpoch != null && stampEpoch > now`, and that test runs **before** the external check. A snapshot with `announced=true` and a stamp already in the past therefore renders the *not-announced* form and can never reach the null/legacy path — reachable via the debug `time <seconds>` leaf, and in the real gap between an anni starting and vets-anni nulling `stamp_epoch` on the following frame.
+"Announced" is `event.announced() && stampEpoch != null && stampEpoch > now`, and that test runs **before** the external check. A snapshot with `announced=true` and a stamp already in the past therefore renders the *not-announced* form and can never reach the null/legacy path — reachable via the debug `time <seconds>` leaf, and in the real gap between an anni starting and the next frame, in which vets-anni flips `announced` to false (the stamp itself stays until T+30m).
 
 When `fetchSimple()` yields no countdown (an HTTP or parse failure, or a past or missing stamp), `StampFetcher.legacyFallback` falls back to `AnniStampPoller.getLatestStamp()`. A future cached stamp renders as the countdown; an empty or past one prints the red not-announced line, also after a failed fetch, because `fetchSimple()` returns `null` for both. So the future never resolves `null`, and `CommandRegistry.anni`'s yellow `Annihilation timer is currently unavailable.` is reached only through its `exceptionally` arm, when the composed future fails: that arm returns `null`, and the guard's `null` half prints the line for it. The `isEmpty()` half is defensive only — no producer returns an empty list.
 
@@ -912,7 +912,7 @@ Every inject, and `time`, holds `AnniSnapshotPoller`'s scheduled pull (`setDebug
 
 **Single-purpose literals.**
 - `guess` — pull + print fishbot-style one-liner (announced stamp + countdown OR prediction window). The pull goes through `AnniQueryClient.query()`, whose response handler pushes any snapshot it gets into `AnniSnapshotCache`. So, like `snapshot refresh`, a successful `guess` replaces an injected fixture. On a failed pull it prints the cached snapshot, flagged stale, if one is cached; otherwise it prints a red `anni guess: no snapshot returned`.
-- `time <seconds>` — round-trip the cached snapshot through JSON and rewrite the `event` block. It does **not** preserve everything else. For a positive argument it sets `stamp_epoch = NOW + seconds`, forces `announced = true`, and nulls `prediction`. For `seconds <= 0` it nulls `stamp_epoch` and sets `announced = false`, leaving `prediction` alone — so the suggested `-60` (nominally 1m ago) cannot produce a stamp one minute in the past.
+- `time <seconds>` — round-trip the cached snapshot through JSON and rewrite the `event` block. It does **not** preserve everything else. For a positive argument it sets `stamp_epoch = NOW + seconds`, forces `announced = true`, and nulls `prediction`. For `seconds <= 0` it sets `announced = false` and leaves `prediction` alone. Down to `-1800` (`-AnniWindows.HOT_WINDOW_AFTER_SECONDS`) it writes the past stamp `NOW + seconds`, which is what vets-anni sends during the fight — so the suggested `-60` puts the client one minute into an anni, still inside the hot window the highlight and aggressive gates test. Below that it nulls `stamp_epoch`, as vets-anni does once the hot window closes.
 - `external <auto|true|false>` — override `isExternal` for testing.
 - `zone <enter|exit>` — sets/clears `AnniOutlineTicker.setForceInZone(...)`, so dev sessions can verify the highlight overlay without flying to the anni location. It affects the **highlight gate only**. The boss bar, the ghosts prompt and the T-5m zone-readiness alert call `AnniZone.isInZone` directly and never see the override. The zone lines and scroll waypoint make no zone-presence check at all: the zone lines gate on `AnniAggressiveTicker.isAggressiveActive()` plus `vetsAnniZoneLines` (they read the cached discs' centres and radii via `AnniZone.getDiscs()`, and cull by distance to a centre rather than by containment), and the waypoint on a non-null entry plus `isAggressiveActive()` plus `vetsAnniScrollWaypoint`.
 - `flash <role|party|world|rsvp>` — force a `FlashTracker` pulse on the named field (10s at the `normal` default; the sound plays only when `vetsAnniFlashSound` is on, but even with the bar down). The pulse is rendered by the synthetic boss bar alone, so it is invisible unless the bar is currently active. `world` is the exception — it has no timed window, so forcing it lasts until the next tick recomputes the real mismatch.

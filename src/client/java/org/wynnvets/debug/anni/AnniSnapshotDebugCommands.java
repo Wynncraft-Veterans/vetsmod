@@ -26,6 +26,7 @@ import org.wynnvets.fetcher.polling.AnniSnapshotPoller;
 import org.wynnvets.mwe.anni.network.AnniQueryClient;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
+import org.wynnvets.mwe.anni.state.AnniWindows;
 
 /**
  * The snapshot part of the {@code /wv debug tree anni} harness: the handlers that put a snapshot
@@ -626,8 +627,11 @@ final class AnniSnapshotDebugCommands {
      *
      *  <p>Positive seconds → future stamp; sets {@code announced=true}
      *  and clears any prediction so the imminent/far-out render branch
-     *  fires cleanly. Zero or negative → null stamp + {@code announced=false}
-     *  (the snapshot's own prediction, if any, is left untouched).</p>
+     *  fires cleanly. Zero or negative, down to
+     *  {@code -}{@link AnniWindows#HOT_WINDOW_AFTER_SECONDS} → a past stamp with
+     *  {@code announced=false}, which is what vets-anni sends during the fight.
+     *  Below that → null stamp + {@code announced=false}. In both of those the
+     *  snapshot's own prediction, if any, is left untouched.</p>
      *
      *  <p>Useful for nudging the existing injected preset across the
      *  T-2h boundary (far-out ↔ imminent) without re-injecting a whole
@@ -676,12 +680,18 @@ final class AnniSnapshotDebugCommands {
                 (json.has("event") && !json.get("event").isJsonNull())
                         ? json.getAsJsonObject("event")
                         : new JsonObject();
+        // vets-anni sends a past stamp until the hot window closes, so mirror that.
+        boolean pastStamp = secondsFromNow <= 0 && AnniWindows.inHotWindow(secondsFromNow);
         if (secondsFromNow > 0) {
             event.addProperty("stamp_epoch", newStamp);
             event.addProperty("announced", true);
             event.add("prediction", com.google.gson.JsonNull.INSTANCE);
         } else {
-            event.add("stamp_epoch", com.google.gson.JsonNull.INSTANCE);
+            if (pastStamp) {
+                event.addProperty("stamp_epoch", newStamp);
+            } else {
+                event.add("stamp_epoch", com.google.gson.JsonNull.INSTANCE);
+            }
             event.addProperty("announced", false);
             // Leave prediction alone — caller might want to see the
             // not-announced render with whatever prediction was there.
@@ -710,7 +720,13 @@ final class AnniSnapshotDebugCommands {
                                 + "s (epoch="
                                 + newStamp
                                 + ", announced)")
-                        : ("stamp_epoch=null, announced=false");
+                        : pastStamp
+                                ? ("stamp_epoch=NOW"
+                                        + secondsFromNow
+                                        + "s (epoch="
+                                        + newStamp
+                                        + ", started, announced=false)")
+                                : ("stamp_epoch=null, announced=false");
         ChatUtils.sendLocalMessage(
                 Component.literal("anni time: " + summary).withStyle(ChatFormatting.GREEN));
         return 1;
