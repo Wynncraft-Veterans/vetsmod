@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.queue.QueueStateManager;
 
 /**
@@ -30,7 +31,7 @@ public class CommandSuggestionsMixin {
             at = @At("HEAD"),
             cancellable = true)
     private void vetsmod$suppressQueueUsageErrors(GuiGraphics guiGraphics, CallbackInfo ci) {
-        if (QueueStateManager.isInQueue()) {
+        if (ServerConnectionListener.onWynncraft() && QueueStateManager.isInQueue()) {
             ci.cancel();
         }
     }
@@ -47,7 +48,7 @@ public class CommandSuggestionsMixin {
             cancellable = true)
     private void vetsmod$suppressQueueInputFormatting(
             String string, int i, CallbackInfoReturnable<FormattedCharSequence> cir) {
-        if (QueueStateManager.isInQueue()) {
+        if (ServerConnectionListener.onWynncraft() && QueueStateManager.isInQueue()) {
             cir.setReturnValue(null);
         }
     }

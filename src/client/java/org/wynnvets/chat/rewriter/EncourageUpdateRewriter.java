@@ -8,9 +8,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.wynnvets.Vetsmod;
+import org.wynnvets.chat.ChatChannels;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.GuildChatLine;
-import org.wynnvets.chat.NickResolver;
 import org.wynnvets.chat.PillCodec;
 import org.wynnvets.chat.RankDisplayMap;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
@@ -53,16 +53,12 @@ public final class EncourageUpdateRewriter {
      * @return {@code true} if the message was rewritten (caller should cancel)
      */
     public static boolean tryRewrite(Component message, String messageString) {
-        GuildChatLine.Parsed parsed = GuildChatLine.parse(messageString);
+        GuildChatLine.Parsed parsed = ChatChannels.guildLine(message, messageString);
         if (parsed == null) {
             return false;
         }
 
-        // The parsed username may be a Wynncraft nickname; the real username is
-        // attached as a hover event on the name span.
-        String senderUsername = NickResolver.realUsernameOrFallback(message, parsed.username());
-
-        Optional<String> senderRank = confirmedRank(senderUsername);
+        Optional<String> senderRank = confirmedRank(parsed.username());
         if (senderRank.isEmpty()) {
             return false;
         }
@@ -90,7 +86,7 @@ public final class EncourageUpdateRewriter {
         }
 
         ChatUtils.sendGuildChatMessageWithBody(
-                RankDisplayMap.displayFor(senderRank.get()), senderUsername, body);
+                RankDisplayMap.displayFor(senderRank.get()), parsed.username(), body);
         return true;
     }
 
@@ -139,22 +135,9 @@ public final class EncourageUpdateRewriter {
      * that Wynncraft splits across multiple visual lines.
      */
     private static String stripWrapArtifacts(String message) {
-        StringBuilder sb = new StringBuilder(message.length());
-        for (int i = 0; i < message.length(); ) {
-            int cp = message.codePointAt(i);
-            int charCount = Character.charCount(cp);
-            if (cp == '\n') {
-                i += charCount;
-                continue;
-            }
-            if (PillCodec.isCustomGlyph(cp)) {
-                i += charCount;
-                continue;
-            }
-            sb.appendCodePoint(cp);
-            i += charCount;
-        }
-        return sb.toString().replaceAll("\\s+", " ").trim();
+        return PillCodec.stripCustomGlyphs(message.replace("\n", ""))
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     /**

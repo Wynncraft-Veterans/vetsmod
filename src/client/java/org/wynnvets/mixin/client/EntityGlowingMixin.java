@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Force {@link Entity#isCurrentlyGlowing()} to {@code true} for entities
@@ -40,6 +41,7 @@ public class EntityGlowingMixin {
 
     @Inject(method = "isCurrentlyGlowing()Z", at = @At("HEAD"), cancellable = true)
     private void vetsmod$forceGlowForOverrideColor(CallbackInfoReturnable<Boolean> cir) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         if (((EntityExtension) this).getGlowColor() != CustomColor.NONE) {
             cir.setReturnValue(true);
         }

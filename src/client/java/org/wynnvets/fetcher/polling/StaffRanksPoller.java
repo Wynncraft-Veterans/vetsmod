@@ -216,8 +216,7 @@ public final class StaffRanksPoller {
     private static synchronized void fetchStaffRanks() {
         try {
             long started = System.nanoTime();
-            HttpResponse<String> response =
-                    HTTP_CLIENT.send(STAFF_REQUEST, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = HTTP_CLIENT.send(STAFF_REQUEST, HttpClients.text());
             if (response.statusCode() == HttpURLConnection.HTTP_OK) {
                 parseStaffRanks(response.body(), started);
             }

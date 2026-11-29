@@ -5,7 +5,6 @@ import com.wynntils.utils.mc.McUtils;
 import java.net.HttpURLConnection;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -189,7 +188,7 @@ public final class UserInfoFetcher {
                         .GET()
                         .build();
         return HTTP_CLIENT
-                .sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(req, HttpClients.text())
                 .thenApply(
                         resp ->
                                 resp.statusCode() == HttpURLConnection.HTTP_OK

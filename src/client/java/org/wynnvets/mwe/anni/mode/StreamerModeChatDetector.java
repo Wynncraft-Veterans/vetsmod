@@ -17,8 +17,9 @@ import org.wynnvets.logging.VetsLogger;
  * {@link AnniModeManager#transitionTo(AnniMode, AnniModeManager.Source)},
  * so a positive on either refuses passive/aggressive activation.</p>
  *
- * <p>Chat-line patterns (substring matched against
- * {@code Component.getString()} after format stripping):</p>
+ * <p>Chat-line patterns (matched at the start of
+ * {@link org.wynnvets.chat.ChatChannels#serverText ChatChannels.serverText}, so only the server
+ * can produce one):</p>
  * <ul>
  *   <li>Stream-on: {@code "Streamer mode was enabled"} —
  *       full template starts with {@code &a&{fr:cp}…&{fr:d}}.</li>
@@ -75,23 +76,16 @@ public final class StreamerModeChatDetector {
      * flag and call back into singletons that tolerate it).
      *
      * <p>Called from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin}'s {@code
-     * addMessage} HEAD inject — the same hook used for guild detection. Errors are swallowed
-     * (logged at debug) so a malformed chat line never propagates into the chat pipeline.</p>
+     * addMessage} HEAD inject — the same hook used for guild detection.</p>
+     *
+     * @param serverText the line's text if the server wrote it, else {@code null}
      */
-    public static void observe(Component message) {
-        if (message == null) return;
-        String text;
-        try {
-            text = message.getString();
-        } catch (Exception e) {
-            VetsLogger.debug("StreamerModeChatDetector: getString failed: {}", e.getMessage());
-            return;
-        }
-        if (text == null || text.isEmpty()) return;
+    public static void observe(String serverText) {
+        if (serverText == null) return;
 
-        if (text.contains(PATTERN_ON)) {
+        if (serverText.startsWith(PATTERN_ON)) {
             handleStreamOn();
-        } else if (text.contains(PATTERN_OFF)) {
+        } else if (serverText.startsWith(PATTERN_OFF)) {
             handleStreamOff();
         }
     }

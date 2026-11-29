@@ -134,8 +134,7 @@ final class PolledJson<T> {
 
     private void fetch() {
         try {
-            HttpResponse<String> response =
-                    HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpClients.text());
 
             if (response.statusCode() == HttpURLConnection.HTTP_OK) {
                 publish(response.body());

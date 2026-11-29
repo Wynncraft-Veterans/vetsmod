@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.queue.QueueDetector;
 
 /**
@@ -37,6 +38,7 @@ public class QueueTitleMixin {
                     "setTitleText(Lnet/minecraft/network/protocol/game/ClientboundSetTitleTextPacket;)V",
             at = @At("HEAD"))
     private void vetsmod$onSetTitleText(ClientboundSetTitleTextPacket packet, CallbackInfo ci) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         QueueDetector.handleTitleText(packet.text().getString());
     }
 }

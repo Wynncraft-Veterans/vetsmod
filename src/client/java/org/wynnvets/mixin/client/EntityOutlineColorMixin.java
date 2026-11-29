@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.outline.AnniOutlineRegistry;
 import org.wynnvets.mwe.anni.outline.AnniOutlineTicker;
 
@@ -66,6 +67,7 @@ public class EntityOutlineColorMixin {
             at = @At("TAIL"))
     private void vetsmod$suppressOutsiderOutline(
             Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         if (!AnniOutlineTicker.isOutlineSuppressionActive()) return;
         if (!VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED)) return;
         if (!(entity instanceof AbstractClientPlayer player)) return;

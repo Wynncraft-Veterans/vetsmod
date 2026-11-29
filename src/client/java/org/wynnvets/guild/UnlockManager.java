@@ -155,6 +155,26 @@ final class UnlockManager {
 
     // ── Unlock command ────────────────────────────────────────────────
 
+    /** Cheap shape check: keys are URL-safe base64 (a-z A-Z 0-9 _ -). */
+    static boolean isKeyShaped(String key) {
+        if (key.length() < MIN_KEY_LENGTH || key.length() > MAX_KEY_LENGTH) {
+            return false;
+        }
+        for (int i = 0; i < key.length(); i++) {
+            char c = key.charAt(i);
+            boolean ok =
+                    (c >= 'a' && c <= 'z')
+                            || (c >= 'A' && c <= 'Z')
+                            || (c >= '0' && c <= '9')
+                            || c == '_'
+                            || c == '-';
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Store a new authentication key and immediately try to verify it.
      *
@@ -177,22 +197,9 @@ final class UnlockManager {
         if (key == null || key.isEmpty()) {
             return GuildStateManager.UnlockAttemptResult.MISSING_KEY;
         }
-        // Cheap shape check: keys are URL-safe base64 (a-z A-Z 0-9 _ -).
         // Reject anything obviously not a key so a typo doesn't get persisted.
-        if (key.length() < MIN_KEY_LENGTH || key.length() > MAX_KEY_LENGTH) {
+        if (!isKeyShaped(key)) {
             return GuildStateManager.UnlockAttemptResult.MALFORMED;
-        }
-        for (int i = 0; i < key.length(); i++) {
-            char c = key.charAt(i);
-            boolean ok =
-                    (c >= 'a' && c <= 'z')
-                            || (c >= 'A' && c <= 'Z')
-                            || (c >= '0' && c <= '9')
-                            || c == '_'
-                            || c == '-';
-            if (!ok) {
-                return GuildStateManager.UnlockAttemptResult.MALFORMED;
-            }
         }
 
         VetsConfig.setString(VetsConfigKeys.VETS_AUTH_KEY, key);

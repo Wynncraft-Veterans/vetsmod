@@ -15,6 +15,8 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.SubscribeEvent;
+import org.wynnvets.config.VetsConfig;
+import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.network.AnniWsSender;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
@@ -51,7 +53,8 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
  * pending heartbeat by capturing afresh, and a suppressed flush (left the party, window over, no
  * organiser) does not re-arm, so heartbeats stop by themselves.</p>
  *
- * <p>S7 gate: send iff the anni stamp is within {@link
+ * <p>S7 gate: send iff {@link VetsConfigKeys#VETS_ANNI_PARTY_REPORT_ENABLED} is on AND the anni
+ * stamp is within {@link
  * #ACTIVE_WINDOW_SEC} of {@code now} AND the snapshot's
  * {@code organiser_usernames} list contains at least one party member's
  * username (case-insensitive). Per vets-anni (8615b67), the snapshot's organisers are the lead
@@ -206,10 +209,12 @@ public final class PartyRosterListener {
         AnniSnapshot snapshot = AnniSnapshotCache.latest();
         long stamp = snapshotStamp(snapshot);
         long now = System.currentTimeMillis() / 1000L;
-        boolean gatePassed = shouldSend(toSend, snapshot, stamp, now);
+        boolean enabled = VetsConfig.get(VetsConfigKeys.VETS_ANNI_PARTY_REPORT_ENABLED);
+        boolean gatePassed = shouldSend(enabled, toSend, snapshot, stamp, now);
         if (!gatePassed) {
             VetsLogger.debug(
-                    "anni_party_observation suppressed (no organiser in party / out of window)");
+                    "anni_party_observation suppressed (off / no organiser in party / out of"
+                            + " window)");
             return;
         }
         String world = Models.WorldState.getCurrentWorldName();
@@ -270,6 +275,7 @@ public final class PartyRosterListener {
      *
      * <p>Rules — all must hold:
      * <ol>
+     *   <li>The player has the report on.</li>
      *   <li>Anni window: {@code stamp != 0} AND
      *       {@code |stamp - now| <= ACTIVE_WINDOW_SEC}.</li>
      *   <li>Snapshot present and has at least one organiser username.</li>
@@ -278,22 +284,24 @@ public final class PartyRosterListener {
      *       {@code snapshot.organiserUsernames()}.</li>
      * </ol>
      *
+     * @param enabled  {@link VetsConfigKeys#VETS_ANNI_PARTY_REPORT_ENABLED}
      * @param snap     the captured party snapshot from Wynntils
      * @param snapshot the latest anni snapshot, or {@code null}, not only when cold (see
      *                 {@link AnniSnapshotCache#latest()})
      * @param stamp    anni epoch-seconds (0 = none announced)
      * @param now      current wall-clock epoch-seconds
      */
-    static boolean shouldSend(Snapshot snap, AnniSnapshot snapshot, long stamp, long now) {
-        // (1) Anni window — quietest possible default.
-        if (!inActiveWindow(stamp, now)) return false;
+    static boolean shouldSend(
+            boolean enabled, Snapshot snap, AnniSnapshot snapshot, long stamp, long now) {
+        // (1) The player's setting, and (2) the anni window — quietest possible default.
+        if (!enabled || !inActiveWindow(stamp, now)) return false;
 
-        // (2) Snapshot present and has organiser usernames.
+        // (3) Snapshot present and has organiser usernames.
         if (snapshot == null) return false;
         List<String> orgs = snapshot.organiserUsernames();
         if (orgs.isEmpty()) return false;
 
-        // (3) Organiser overlap with the captured party.
+        // (4) Organiser overlap with the captured party.
         Set<String> orgLower = new HashSet<>(orgs.size());
         for (String name : orgs) {
             if (name != null && !name.isEmpty()) {
@@ -317,7 +325,7 @@ public final class PartyRosterListener {
     /**
      * Pure predicate (no statics, no I/O): is the anni stamp inside the active window? True when
      * {@code stamp != 0} and {@code |stamp - now| <= ACTIVE_WINDOW_SEC}, both edges inclusive.
-     * {@link #shouldSend} applies it as rule 1, and {@link org.wynnvets.mwe.anni.AnniPartyReporter
+     * {@link #shouldSend} applies it as rule 2, and {@link org.wynnvets.mwe.anni.AnniPartyReporter
      * AnniPartyReporter} reads it to spot the window opening.
      *
      * @param stamp anni epoch-seconds (0 = none announced)

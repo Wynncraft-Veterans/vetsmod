@@ -1,12 +1,13 @@
 package org.wynnvets.rendering.territory;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
@@ -42,8 +43,8 @@ public final class TerritoryLineManager {
     /** Active toggle state per alias. */
     private static final ConcurrentHashMap<String, Boolean> activeLines = new ConcurrentHashMap<>();
 
-    /** Territory data from the Wynncraft API (all territories with location bounds). */
-    private static volatile JsonObject territoryData = null;
+    /** Each alias's {@link #getBounds bounds}, or {@code null} before they are fetched. */
+    private static volatile Map<String, int[]> bounds = null;
 
     private static volatile boolean fetchInProgress = false;
 
@@ -61,7 +62,7 @@ public final class TerritoryLineManager {
         boolean nowActive = !activeLines.getOrDefault(alias, false);
         activeLines.put(alias, nowActive);
 
-        if (nowActive && territoryData == null && !fetchInProgress) {
+        if (nowActive && bounds == null && !fetchInProgress) {
             fetchTerritoryData();
         }
 
@@ -102,23 +103,39 @@ public final class TerritoryLineManager {
      * (min/max normalised), or {@code null} if data is unavailable.
      */
     public static int[] getBounds(String alias) {
-        String territoryName = LINE_ALIASES.get(alias);
-        if (territoryName == null || territoryData == null) return null;
-        if (!territoryData.has(territoryName)) return null;
+        Map<String, int[]> fetched = bounds;
+        return fetched == null ? null : fetched.get(alias);
+    }
 
-        JsonObject locationObject =
-                territoryData.get(territoryName).getAsJsonObject().getAsJsonObject("location");
-        int apiStartX = locationObject.get("start").getAsJsonArray().get(0).getAsInt();
-        int apiStartZ = locationObject.get("start").getAsJsonArray().get(1).getAsInt();
-        int apiEndX = locationObject.get("end").getAsJsonArray().get(0).getAsInt();
-        int apiEndZ = locationObject.get("end").getAsJsonArray().get(1).getAsInt();
-
-        return new int[] {
-            Math.min(apiStartX, apiEndX),
-            Math.min(apiStartZ, apiEndZ),
-            Math.max(apiStartX, apiEndX),
-            Math.max(apiStartZ, apiEndZ)
-        };
+    /**
+     * Reads the bounds of every alias's territory out of the API's answer, which is worked through
+     * here, once, rather than while a frame is drawn. A territory it does not describe as expected
+     * is left out.
+     */
+    // Package-private for unit tests. See TerritoryLineManagerTest.
+    static Map<String, int[]> boundsIn(JsonObject territories) {
+        Map<String, int[]> found = new HashMap<>();
+        LINE_ALIASES.forEach(
+                (alias, name) -> {
+                    if (!territories.has(name)) return;
+                    try {
+                        JsonObject location =
+                                territories.getAsJsonObject(name).getAsJsonObject("location");
+                        JsonArray start = location.getAsJsonArray("start");
+                        JsonArray end = location.getAsJsonArray("end");
+                        found.put(
+                                alias,
+                                new int[] {
+                                    Math.min(start.get(0).getAsInt(), end.get(0).getAsInt()),
+                                    Math.min(start.get(1).getAsInt(), end.get(1).getAsInt()),
+                                    Math.max(start.get(0).getAsInt(), end.get(0).getAsInt()),
+                                    Math.max(start.get(1).getAsInt(), end.get(1).getAsInt())
+                                });
+                    } catch (RuntimeException e) {
+                        VetsLogger.warn("No bounds for {}: {}", name, e.toString());
+                    }
+                });
+        return found;
     }
 
     private static void fetchTerritoryData() {
@@ -131,15 +148,16 @@ public final class TerritoryLineManager {
                         .build();
 
         HTTP_CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(request, HttpClients.text())
                 .thenAccept(
                         response -> {
                             if (response.statusCode() == HttpURLConnection.HTTP_OK) {
-                                territoryData =
+                                JsonObject territories =
                                         Json.GSON.fromJson(response.body(), JsonObject.class);
+                                bounds = boundsIn(territories);
                                 VetsLogger.info(
                                         "Territory data loaded ({} territories)",
-                                        territoryData.size());
+                                        territories.size());
                             } else {
                                 VetsLogger.warn(
                                         "Failed to fetch territory data (Status: {})",

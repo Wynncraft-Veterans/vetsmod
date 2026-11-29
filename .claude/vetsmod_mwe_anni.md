@@ -703,8 +703,11 @@ party members by username — see `Wynntils PartyModel.getPartyMembers()`.
    tests case-insensitive overlap with the captured party's
    `leader + members`. Calls
    `AnniWsSender.sendAnniPartyObservation(members, leader, world)`.
-   Pure predicate `shouldSend(snap, anniSnapshot, stamp, now)` is the
-   testable core; legacy `vetsConnected` / `tier` parameters are gone.
+   Pure predicate `shouldSend(enabled, snap, anniSnapshot, stamp, now)` is the
+   testable core, `enabled` being the `vetsAnniPartyReportEnabled` setting
+   (default on). The anni mode is deliberately not asked: silent mode spares a player vetsmod's
+   anni features, while the report is for the organisers, and a party with an
+   organiser in it around an anni is most likely a vets anni party; legacy `vetsConnected` / `tier` parameters are gone.
    A flush that passed the gate also re-arms a 30 s heartbeat
    (`heartbeatDelayMs`), so a static party keeps being observed; see
    [vetsmod_networking.md](vetsmod_networking.md) §7.1.
@@ -860,7 +863,7 @@ new frame type needs a vetsmod-side consumer.
 
 ## Anni zone
 
-`AnniZone` (`zone/AnniZone.java`) — JSON fetcher for `https://api.wynncraft.com/v3/map/world-events`, looks up event `a63b2c02`, parses its `location[].event.{x,z}` into disc centres. 60s fixed-rate refresh on a daemon thread, with an immediate initial pull, started from `VetsmodClient`. Stale-fallback covers *every* failure path — a non-200, a 200 with no `a63b2c02` entry, and any exception all keep the previous centres. Cold-fallback returns `isInZone() = false` (so the boss-bar countdown variant defaults to the assigned/seeking text rather than a false-positive zone claim).
+`AnniZone` (`zone/AnniZone.java`) — JSON fetcher for `https://api.wynncraft.com/v3/map/world-events`, looks up event `a63b2c02`, parses its `location[].event.{x,z}` into disc centres. 60s `PollingService` schedule with no initial delay, started from `VetsmodClient`. Stale-fallback covers *every* failure path — a non-200, a 200 with no `a63b2c02` entry, and any exception all keep the previous centres. Cold-fallback returns `isInZone() = false` (so the boss-bar countdown variant defaults to the assigned/seeking text rather than a false-positive zone claim).
 
 `AnniZone` holds **its own** `HttpClient` in a `static final` field, not the mod-wide shared one from `org.wynnvets.util.HttpClients` — see [vetsmod_networking.md §3](vetsmod_networking.md). Its `HTTP_TIMEOUT_SECONDS = 10L` drives both the connect timeout and the request timeout, and it pins no HTTP version, so the world-events endpoint negotiates HTTP/2; the shared client is 5 s and `HTTP_1_1`, so adopting it would change both. The field is `static final` rather than built inside `refresh()`, which is where it used to be — a fresh connection pool and selector thread on every 60 s tick. One consequence of the hoist: a construction failure is now an `ExceptionInInitializerError` in `<clinit>` rather than a caught debug line with the previous centres retained, and `isInZone` is on the tick path.
 
@@ -890,6 +893,7 @@ One table, every key. `vetsAnniOutlinesEnabled` and `vetsAnniNametagsEnabled` to
 | `vetsAnniScrollWaypoint` | bool | true | `ScrollSpotMarkerProvider`'s dark-red beacon on the party's scroll spot: the host-pinned one, or the fixed default until the host pins one; no marker outside a party. |
 | `vetsAnniChatAlerts` | bool | true | `AggressiveAlertDispatcher`'s per-field diff alerts and the two readiness alerts. |
 | `vetsAnniGhostsPrompt` | bool | true | `GhostsPromptHandler`'s rising-edge zone-entry prompt. |
+| `vetsAnniPartyReportEnabled` | bool | true | `PartyRosterListener`'s party report, in every mode. |
 
 Internal, not user-facing:
 

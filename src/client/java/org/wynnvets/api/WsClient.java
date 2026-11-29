@@ -58,7 +58,15 @@ public class WsClient implements WebSocket.Listener {
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final AtomicBoolean connecting = new AtomicBoolean(false);
     private final AtomicBoolean pingScheduled = new AtomicBoolean(false);
+
+    /** Many times the largest frame either socket carries. */
+    // Package-private for unit tests. See WsClientLossTest.
+    static final int MAX_TEXT_CHARS = 4 << 20;
+
     private final StringBuilder textBuffer = new StringBuilder();
+
+    /** Whether the frame now arriving is over {@link #MAX_TEXT_CHARS}, and so is dropped. */
+    private boolean textTooLong;
 
     private final ScheduledExecutorService scheduler;
     private volatile Runnable onConnectCallback;
@@ -306,16 +314,29 @@ public class WsClient implements WebSocket.Listener {
 
     @Override
     public void onOpen(WebSocket webSocket) {
+        // The last socket may have been lost with a frame half read.
+        textBuffer.setLength(0);
+        textTooLong = false;
         webSocket.request(1);
     }
 
     @Override
     public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-        textBuffer.append(data);
+        if (textBuffer.length() + data.length() > MAX_TEXT_CHARS) textTooLong = true;
+        if (textTooLong) {
+            textBuffer.setLength(0);
+        } else {
+            textBuffer.append(data);
+        }
         if (last) {
             String text = textBuffer.toString();
             textBuffer.setLength(0);
-            handleText(text);
+            if (textTooLong) {
+                textTooLong = false;
+                VetsLogger.warn("[{}] Dropped a frame over {} characters", label, MAX_TEXT_CHARS);
+            } else {
+                handleText(text);
+            }
         }
         webSocket.request(1);
         return CompletableFuture.completedFuture(null);
@@ -360,6 +381,10 @@ public class WsClient implements WebSocket.Listener {
             }
         } catch (JsonSyntaxException e) {
             VetsLogger.debug("[{}] Invalid JSON from server: {}", label, e.getMessage());
+        } catch (RuntimeException e) {
+            // A field of another type than the handler reads, say. Let out, it would end the
+            // connection.
+            VetsLogger.warn("[{}] Could not handle a frame: {}", label, e.toString());
         }
     }
 

@@ -249,7 +249,7 @@ final class StaffRankChecker {
     static boolean isStaffRankUnauthorizedResponse(String message) {
         if (message == null) return false;
         String lower = message.toLowerCase(Locale.ROOT);
-        return lower.contains("you must be a")
+        return lower.startsWith("you must be a")
                 && lower.contains("captain")
                 && lower.contains("to use this command");
     }
@@ -258,7 +258,7 @@ final class StaffRankChecker {
     static boolean isStaffRankAuthorizedResponse(String message) {
         if (message == null) return false;
         String lower = message.toLowerCase(Locale.ROOT);
-        return lower.contains("invalid arguments, try:") && lower.contains("rank [name] [rank]");
+        return lower.startsWith("invalid arguments, try:") && lower.contains("rank [name] [rank]");
     }
 
     /** What Wynncraft answers {@code /gu rank} from a player in no guild: {@code You must be in a
@@ -266,7 +266,7 @@ final class StaffRankChecker {
     // Package-private for unit tests. See StaffRankCheckerTest.
     static boolean isNotInGuildResponse(String message) {
         if (message == null) return false;
-        return message.toLowerCase(Locale.ROOT).contains("you must be in a guild");
+        return message.toLowerCase(Locale.ROOT).startsWith("you must be in a guild");
     }
 
     /**

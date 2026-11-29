@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
@@ -25,6 +24,7 @@ import org.wynnvets.distribute.recipients.NameResolver;
 import org.wynnvets.distribute.recipients.NoAspectsFilter;
 import org.wynnvets.distribute.walker.GuildLogWalker;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.util.PlayerNames;
 
 /**
  * Implements {@code /wv distribute @graids <resource> <count>}: opens
@@ -57,7 +57,7 @@ import org.wynnvets.logging.VetsLogger;
  *
  * <h2>Username extraction</h2>
  * <p>For each graid entry, every word matching the Mojang username
- * shape ({@code [A-Za-z0-9_]{3,16}}) is looked up in a name index
+ * shape ({@link PlayerNames#USERNAME}) is looked up in a name index
  * built from {@link NameResolver#fetchNameIndex()}. Index keys are both
  * current and legacy names from wapi, so a player who renamed since
  * the entry was written is still correctly attributed. Non-username
@@ -77,9 +77,6 @@ public final class GraidsDistributor {
 
     /** Substring filter that singles out graid-completion entries. */
     private static final String GRAID_MARKER = "and claimed";
-
-    /** Mojang username shape: 3-16 alphanumeric/underscore characters. */
-    private static final Pattern USERNAME_TOKEN = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
     private static final Random RNG = new Random();
 
@@ -272,7 +269,7 @@ public final class GraidsDistributor {
             if (!body.contains(GRAID_MARKER)) continue;
 
             Set<String> namesInEntry = new HashSet<>();
-            Matcher m = USERNAME_TOKEN.matcher(body);
+            Matcher m = PlayerNames.USERNAME.matcher(body);
             while (m.find()) {
                 String legacy = nameIndex.get(m.group().toLowerCase(Locale.ROOT));
                 if (legacy != null) {

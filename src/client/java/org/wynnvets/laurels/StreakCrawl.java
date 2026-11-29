@@ -16,6 +16,7 @@ import org.wynnvets.distribute.opener.GuildManageOpener;
 import org.wynnvets.distribute.walker.MembersListWalker;
 import org.wynnvets.distribute.walker.MembersListWalker.MemberEntry;
 import org.wynnvets.util.Json;
+import org.wynnvets.util.PlayerNames;
 
 /**
  * <b>Temporary.</b> The in-game stand-in for the objective streak, until the Wynncraft API's
@@ -40,9 +41,6 @@ final class StreakCrawl {
     /** The lore line a Members tile carries, e.g. {@code "- Streak: 76"}, already stripped of
      *  formatting by the walker. */
     private static final Pattern STREAK_LINE = Pattern.compile("^- Streak: (\\d+)$");
-
-    /** What the server accepts as an entry's {@code name}: a Minecraft username. */
-    private static final Pattern MC_USERNAME = Pattern.compile("[a-zA-Z0-9_]{3,16}");
 
     /** How many names {@link #okLines} and {@link #invalidNamesLine} list before they count the
      *  rest. */
@@ -129,7 +127,8 @@ final class StreakCrawl {
         for (MemberEntry member : members) {
             OptionalInt streak = parseStreak(member.loreLines());
             if (streak.isEmpty()) continue;
-            if (!MC_USERNAME.matcher(member.legacyName()).matches()) {
+            // What the server accepts as an entry's name.
+            if (!PlayerNames.isUsername(member.legacyName())) {
                 invalidNames.add(member.legacyName());
                 continue;
             }

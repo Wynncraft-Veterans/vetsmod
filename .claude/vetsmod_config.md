@@ -55,6 +55,7 @@ Four type-distinct backing maps: boolean, long, string, tri-state (Boolean-or-nu
 | `vetsAnniScrollWaypoint` | true | S5 — master toggle for the Scroll Spot waypoint (Wynntils `MarkerProvider`). Pinned coord is sourced from `board.party.scroll_spot`; falls back to `345 45 -1315` when the host hasn't set one, but **only while the player is in a party** — `computeEntry` returns null on a null `board.party()` before it reads the spot. Renders a **dark-red beacon** (`ChatFormatting.DARK_RED`, §4) plus a `Texture.MAP` icon. Gated on aggressive + window. |
 | `vetsAnniChatAlerts` | true | S5 — master toggle for diff-aware chat alerts. Fires on role / world / party / RSVP transitions (5s per-field cooldown, silent first-observation), plus T-10m world-mismatch and T-5m zone-absence readiness alerts (each at most once per stamp_epoch). Gated on aggressive + window. |
 | `vetsAnniGhostsPrompt` | true | S5 — master toggle for the clickable `[We suggest: /toggle ghosts none]` prompt on a zone-entry rising edge. Detection uses `Models.Player.isPlayerGhost` — if any visible player is ghost-flagged, ghosts must be on and the prompt fires unconditionally; otherwise per-stamp_epoch sentinel (`vetsAnniGhostsPromptShownForStamp`) suppresses re-fires. Gated on aggressive + window. |
+| `vetsAnniPartyReportEnabled` | true | S7 — report a party with an anni organiser in it (members, leader, world) to vets-anni within 2 h of an anni. Not gated on the anni mode: it helps the organisers, so it reports in `silent` too. See [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md), Party back-report |
 | `printBridgeMessages` | true | Display WebSocket-relayed chat: bridge messages and every other relayed type; server-pushed `warning` frames bypass it |
 | `printSuccessfulAuth` | true | Show the `Authentication verified` ack. Latched to `false` after one config-driven render and reset to `true` by `onAuthFailure` (not by a quiet re-auth's transient failure), so the *reconnect* ack appears at most once per error→recovery cycle. A `/unlock <key>` run sets a separate one-shot flag that forces the next ack to render regardless of this key, and does not re-latch it. |
 | `showSupporterGlints` | true | Animated gradient glints on nametags, pills, and `/wv list` roster names |
@@ -112,7 +113,7 @@ The first column names the class that declares each method. `VetsConfigKeys` hol
 
 ## 4. USER_CONFIG_KEYS order (for /wv config listing)
 
-Declared by [VetsConfigSchema.USER_CONFIG_KEYS](../src/client/java/org/wynnvets/config/VetsConfigSchema.java) — **30 entries**, in this order:
+Declared by [VetsConfigSchema.USER_CONFIG_KEYS](../src/client/java/org/wynnvets/config/VetsConfigSchema.java) — **31 entries**, in this order:
 
 1. `legacyItemHighlighting`
 2. `legacyItemShowEnchantments`
@@ -138,12 +139,13 @@ Declared by [VetsConfigSchema.USER_CONFIG_KEYS](../src/client/java/org/wynnvets/
 22. `vetsAnniScrollWaypoint`
 23. `vetsAnniChatAlerts`
 24. `vetsAnniGhostsPrompt`
-25. `printBridgeMessages`
-26. `printSuccessfulAuth`
-27. `showSupporterGlints`
-28. `colorBlindMode`
-29. `handleSpoilers`
-30. `moreReliableGuildCheck`
+25. `vetsAnniPartyReportEnabled`
+26. `printBridgeMessages`
+27. `printSuccessfulAuth`
+28. `showSupporterGlints`
+29. `colorBlindMode`
+30. `handleSpoilers`
+31. `moreReliableGuildCheck`
 
 ## 5. Static defaults
 

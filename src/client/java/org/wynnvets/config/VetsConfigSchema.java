@@ -54,6 +54,7 @@ public final class VetsConfigSchema {
         VetsConfigKeys.VETS_ANNI_SCROLL_WAYPOINT,
         VetsConfigKeys.VETS_ANNI_CHAT_ALERTS,
         VetsConfigKeys.VETS_ANNI_GHOSTS_PROMPT,
+        VetsConfigKeys.VETS_ANNI_PARTY_REPORT_ENABLED,
         VetsConfigKeys.PRINT_BRIDGE_MESSAGES,
         VetsConfigKeys.PRINT_SUCCESSFUL_AUTH,
         VetsConfigKeys.SHOW_SUPPORTER_GLINTS,

@@ -73,6 +73,7 @@ public final class VetsConfigDefaults {
         config.put(VetsConfigKeys.VETS_ANNI_SCROLL_WAYPOINT, true);
         config.put(VetsConfigKeys.VETS_ANNI_CHAT_ALERTS, true);
         config.put(VetsConfigKeys.VETS_ANNI_GHOSTS_PROMPT, true);
+        config.put(VetsConfigKeys.VETS_ANNI_PARTY_REPORT_ENABLED, true);
         config.put(VetsConfigKeys.PRINT_BRIDGE_MESSAGES, true);
         config.put(VetsConfigKeys.PRINT_SUCCESSFUL_AUTH, true);
         config.put(VetsConfigKeys.SHOW_SUPPORTER_GLINTS, true);

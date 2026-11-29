@@ -6,7 +6,6 @@ import com.google.gson.JsonParseException;
 import java.net.HttpURLConnection;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +74,7 @@ public final class LeaderboardFetcher {
                         .build();
 
         return HTTP_CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(request, HttpClients.text())
                 .thenApply(
                         response -> {
                             if (response.statusCode() != HttpURLConnection.HTTP_OK) {

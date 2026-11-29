@@ -108,8 +108,7 @@ public final class AnniStampPoller {
 
     private static void fetchAndStore() {
         try {
-            HttpResponse<String> response =
-                    HTTP_CLIENT.send(STAMP_REQUEST, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = HTTP_CLIENT.send(STAMP_REQUEST, HttpClients.text());
 
             if (response.statusCode() != HttpURLConnection.HTTP_OK) {
                 VetsLogger.debug("Anni stamp fetch returned status {}", response.statusCode());

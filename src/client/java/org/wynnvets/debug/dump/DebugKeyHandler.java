@@ -9,6 +9,7 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.debug.DebugConfigManager;
 import org.wynnvets.items.LegacyItemHandler;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Polls the numpad {@code +} key each client tick and, when
@@ -48,7 +49,8 @@ public final class DebugKeyHandler {
 
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
-                    if (!VetsConfig.get(DebugConfigManager.ITEM_DUMP)) {
+                    if (!ServerConnectionListener.onWynncraft()
+                            || !VetsConfig.get(DebugConfigManager.ITEM_DUMP)) {
                         itemDumpKeyWasDown = false;
                         suppressUntilKeyRelease = false;
                         return;

@@ -67,6 +67,7 @@ class VetsConfigSchemaTest {
                     "vetsAnniScrollWaypoint",
                     "vetsAnniChatAlerts",
                     "vetsAnniGhostsPrompt",
+                    "vetsAnniPartyReportEnabled",
                     "printBridgeMessages",
                     "printSuccessfulAuth",
                     "showSupporterGlints",

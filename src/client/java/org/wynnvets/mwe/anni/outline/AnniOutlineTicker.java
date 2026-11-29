@@ -15,6 +15,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.mode.AnniMode;
 import org.wynnvets.mwe.anni.mode.AnniModeManager;
@@ -184,6 +185,7 @@ public final class AnniOutlineTicker {
     }
 
     private static boolean gateHolds(LocalPlayer player) {
+        if (!ServerConnectionListener.onWynncraft()) return false;
         AnniMode mode = AnniModeManager.current();
         if (mode == AnniMode.SILENT) return false;
 

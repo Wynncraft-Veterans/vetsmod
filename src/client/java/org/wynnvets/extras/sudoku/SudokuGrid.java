@@ -19,6 +19,11 @@ final class SudokuGrid {
     /** Bits 1 to 9: what a row, column or box holds when it is complete. */
     static final int ALL_DIGITS = 0b11_1111_1110;
 
+    /** Grids {@link #solve} may look at before it gives up, about a sixth of a second's worth. A
+     *  hard puzzle can take some hundred thousand; one without a solution can take more than the
+     *  game has time for. */
+    private static final int MAX_STEPS = 1_000_000;
+
     private SudokuGrid() {}
 
     /** A grid from its {@value #CELLS} digits. */
@@ -108,15 +113,17 @@ final class SudokuGrid {
     /**
      * A grid's solution.
      *
-     * @return the solved grid, or {@code null} if it has none
+     * @return the solved grid, or {@code null} if it has none, or none within {@link #MAX_STEPS}
      */
     static int[] solve(int[] grid) {
         int[] solved = grid.clone();
-        return fillIn(solved) ? solved : null;
+        return fillIn(solved, new int[] {MAX_STEPS}) ? solved : null;
     }
 
-    /** Fills a grid in place, the blank with fewest digits open first; false if it has none. */
-    private static boolean fillIn(int[] grid) {
+    /** Fills a grid in place, the blank with fewest digits open first; false if it has no
+     *  solution, or {@code stepsLeft}, a counter, runs out. */
+    private static boolean fillIn(int[] grid, int[] stepsLeft) {
+        if (--stepsLeft[0] < 0) return false;
         int best = -1;
         int bestOpen = 0;
         for (int i = 0; i < CELLS; i++) {
@@ -132,7 +139,7 @@ final class SudokuGrid {
         for (int digit = 1; digit <= SIZE; digit++) {
             if ((bestOpen & 1 << digit) == 0) continue;
             grid[best] = digit;
-            if (fillIn(grid)) return true;
+            if (fillIn(grid, stepsLeft)) return true;
         }
         grid[best] = 0;
         return false;

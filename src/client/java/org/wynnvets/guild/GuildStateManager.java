@@ -4,7 +4,6 @@ import com.wynntils.core.components.Models;
 import com.wynntils.models.guild.type.GuildRank;
 import com.wynntils.utils.mc.McUtils;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 import org.apache.commons.lang3.StringUtils;
 import org.wynnvets.api.V1ApiManager;
 
@@ -391,10 +390,9 @@ public final class GuildStateManager {
      * Process incoming chat messages to detect staff rank-check responses, capturing the
      * local player name on the first call that has a player.
      *
-     * @param component the chat message Component (currently unused)
-     * @param message   The plain text chat message
+     * @param message the text of a line the server wrote, or {@code null} for any other line
      */
-    public static void processMessage(Component component, String message) {
+    public static void processMessage(String message) {
         // Capture player name on first opportunity
         if (playerName.equals(StringUtils.EMPTY)) {
             LocalPlayer player = McUtils.player();
@@ -419,7 +417,7 @@ public final class GuildStateManager {
      * Process incoming chat messages for guild check responses.
      * Returns {@code true} when the message should be suppressed from display.
      *
-     * @param message the plain text chat message
+     * @param message the text of a line the server wrote
      * @return {@code true} if the message was consumed by the guild checker
      */
     public static boolean processGuildCheckMessage(String message) {
@@ -460,6 +458,11 @@ public final class GuildStateManager {
      */
     public static UnlockAttemptResult tryUnlock(String key) {
         return UnlockManager.tryUnlock(key);
+    }
+
+    /** Whether {@code key} looks like a vetsmod key, by the test {@link #tryUnlock} applies. */
+    public static boolean isUnlockKeyShaped(String key) {
+        return UnlockManager.isKeyShaped(key);
     }
 
     /** Called by {@link org.wynnvets.api.InboundAckRouter InboundAckRouter} when the server's

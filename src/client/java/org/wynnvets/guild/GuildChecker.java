@@ -24,7 +24,7 @@ import org.wynnvets.util.TickDelays;
  * <p>The command is dispatched through Wynntils' command queue ({@code Handlers.Command}),
  * which spaces it from other mod-initiated commands (staff rank checks, /msg fanout,
  * etc.). A concurrent {@code /gu rank} reply can still arrive mid-check, which
- * {@link #isStaffRankCheckResponse(String)} guards against.</p>
+ * {@link StaffRankChecker#isStaffRankReply(String)} guards against.</p>
  *
  * <p>The class, its result enum and the members the forced guild check uses are public, for
  * {@link org.wynnvets.debug.diagnostics.GuildDiagnostics GuildDiagnostics} in another package;
@@ -327,7 +327,7 @@ public final class GuildChecker {
      * Updates guild state and returns {@code true} when the message should
      * be suppressed from display (mod-initiated check output).
      *
-     * @param message the plain-text chat message
+     * @param message the text of a line the server wrote
      * @return {@code true} if the message should be suppressed
      */
     static boolean processAndShouldSuppress(String message) {
@@ -354,7 +354,7 @@ public final class GuildChecker {
         String lower = trimmed.toLowerCase(Locale.ROOT);
 
         // ── Guildless response ──────────────────────────────────────
-        if (lower.contains("you must be in a guild")) {
+        if (StaffRankChecker.isNotInGuildResponse(trimmed)) {
             setResult(GuildCheckResult.GUILDLESS);
             completeCheck();
             VetsLogger.debug("Guild check result: guildless");
@@ -392,7 +392,9 @@ public final class GuildChecker {
 
         // ── Potential guild name (unrecognised short line) ──────────
         // Guard against staff rank check responses landing here
-        if (!isStaffRankCheckResponse(trimmed) && trimmed.length() < 60 && !trimmed.contains(":")) {
+        if (!StaffRankChecker.isStaffRankReply(trimmed)
+                && trimmed.length() < 60
+                && !trimmed.contains(":")) {
             lastNonEmptyCandidate = trimmed;
             return isModInitiatedGuildCheck;
         }
@@ -450,19 +452,5 @@ public final class GuildChecker {
                 || lower.startsWith("needed xp:")
                 || lower.startsWith("guild rank:")
                 || lower.startsWith("total members:");
-    }
-
-    /**
-     * Returns {@code true} for messages that belong to {@code /gu rank}
-     * responses, preventing them from being mistakenly captured as a
-     * candidate guild name during a concurrent guild check.
-     */
-    private static boolean isStaffRankCheckResponse(String message) {
-        String lower = message.trim().toLowerCase(Locale.ROOT);
-        return (lower.contains("you must be a")
-                        && lower.contains("captain")
-                        && lower.contains("to use this command"))
-                || (lower.contains("invalid arguments, try:")
-                        && lower.contains("rank [name] [rank]"));
     }
 }

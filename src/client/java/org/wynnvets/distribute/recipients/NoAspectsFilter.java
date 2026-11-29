@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import java.net.HttpURLConnection;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.Map;
@@ -110,7 +109,7 @@ public final class NoAspectsFilter {
                         .GET()
                         .build();
         return HTTP_CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(request, HttpClients.text())
                 .thenApply(
                         response -> {
                             if (response.statusCode() != HttpURLConnection.HTTP_OK) {

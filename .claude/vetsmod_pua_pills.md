@@ -176,10 +176,10 @@ Drop the bound and a plain chat line acquires a rank indicator it never had, or
 loses a character to a strip that should have left it alone.
 
 Six callers: `GuildChatLine.rankIndicatorEnd`,
-`EncourageUpdateRewriter.stripWrapArtifacts`,
-`OutboundDisplayHandler.normalizeBridgeDedup`,
-`PillFormatter.containsCustomFontGlyph`,
-`WynntilsEventListener.stripPuaCharacters`, `GradientTextBuilder`.
+`PillFormatter.containsCustomFontGlyph`, `UrlWrapJoiner.stripPrefix`, `SpoilerCodec`,
+`GradientTextBuilder` and `PillCodec.stripCustomGlyphs`, which strips them all
+(`WynntilsEventListener`, `ChatChannels`, `EncourageUpdateRewriter.stripWrapArtifacts`,
+`OutboundDisplayHandler.normalizeBridgeDedup`).
 
 **Three sites test `PRIVATE_USE` and deliberately do not call it.** Each carries
 the reason at its own declaration; the short version:

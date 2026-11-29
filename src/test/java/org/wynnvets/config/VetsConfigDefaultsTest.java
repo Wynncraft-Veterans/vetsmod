@@ -54,6 +54,7 @@ class VetsConfigDefaultsTest {
                     entry("vetsAnniScrollWaypoint", true),
                     entry("vetsAnniChatAlerts", true),
                     entry("vetsAnniGhostsPrompt", true),
+                    entry("vetsAnniPartyReportEnabled", true),
                     entry("printBridgeMessages", true),
                     entry("printSuccessfulAuth", true),
                     entry("showSupporterGlints", true),

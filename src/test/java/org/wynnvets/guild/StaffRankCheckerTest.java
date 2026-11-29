@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
  * Tests for {@link StaffRankChecker}'s three response predicates and its flag-clearing decision —
  * the pure half of the {@code /gu rank} handshake.
  *
- * <p>All three are substring tests, not a parse: three fragments for the unauthorized reply,
- * two for the authorized one, one for the not-in-a-guild one, each checked with
- * {@code contains} against the whole lower-cased line. What is pinned is that the real server
- * lines match, that each fragment is needed, and that no two predicates fire on one real
- * line.</p>
+ * <p>All three are fragment tests, not a parse: three fragments for the unauthorized reply,
+ * two for the authorized one, one for the not-in-a-guild one. The first must start the
+ * lower-cased line, and the others may be anywhere in it. What is pinned is that the real server
+ * lines match, that each fragment is needed, that a reply quoted after a name does not match, and
+ * that no two predicates fire on one real line.</p>
  *
  * <p>Both fold case with {@link Locale#ROOT}. With the JVM's default locale, a Turkish or
  * Azeri default turns the server's real "Invalid" into "ınvalid", so a staff player would
@@ -155,6 +155,13 @@ class StaffRankCheckerTest {
         assertFalse(StaffRankChecker.isStaffRankReply("Guild Since: 2020-01-01"));
         assertFalse(StaffRankChecker.isStaffRankReply(null));
         assertFalse(StaffRankChecker.isStaffRankReply(""));
+    }
+
+    @Test
+    void staffRankReply_rejectsAReplyQuotedAfterAName() {
+        assertFalse(StaffRankChecker.isStaffRankReply("Metrafish: " + UNAUTHORIZED));
+        assertFalse(StaffRankChecker.isStaffRankReply("Metrafish: " + AUTHORIZED));
+        assertFalse(StaffRankChecker.isStaffRankReply("Metrafish: " + NOT_IN_GUILD));
     }
 
     // ----- shouldClearStaffFlag -----

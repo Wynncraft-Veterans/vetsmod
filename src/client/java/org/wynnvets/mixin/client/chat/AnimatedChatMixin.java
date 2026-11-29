@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 
 /**
@@ -46,11 +47,13 @@ public class AnimatedChatMixin {
 
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"))
     private void vetsmod$beforeAddLines(GuiMessage message, CallbackInfo ci) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         vetsmod$prevFirstLine = trimmedMessages.isEmpty() ? null : trimmedMessages.get(0);
     }
 
     @Inject(method = "addMessageToDisplayQueue", at = @At("RETURN"))
     private void vetsmod$afterAddLines(GuiMessage message, CallbackInfo ci) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         int added = 0;
         if (vetsmod$prevFirstLine == null) {
             added = trimmedMessages.size();

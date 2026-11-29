@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Test;
  * {@link WsClient#generation()}. Stub sockets are installed through
  * {@link WsClient#installSocket}, the success branch of a real handshake, so nothing connects.
  * The client points at a closed local port and is closed after each test, which cancels any
- * reconnect a test schedules before it can run.
+ * reconnect a test schedules before it can run. Also pins that a frame the handler throws on, one
+ * over the size limit, or one lost with its socket costs neither the connection nor the next frame.
  */
 class WsClientLossTest {
 
@@ -120,6 +121,79 @@ class WsClientLossTest {
         client.onError(socket, new RuntimeException("boom"));
         assertEquals(List.of(1L), lost);
         assertTrue(socket.aborted);
+    }
+
+    @Test
+    void aFrameTheHandlerThrowsOnDoesNotEndTheConnection() {
+        List<String> seen = new ArrayList<>();
+        WsClient throwing =
+                new WsClient(
+                        URI.create("ws://127.0.0.1:1/"),
+                        "test",
+                        json -> {
+                            seen.add(json.get("type").getAsString());
+                            throw new IllegalStateException("boom");
+                        });
+        try {
+            StubSocket socket = new StubSocket();
+            throwing.installSocket(socket);
+            throwing.onText(socket, "{\"type\": \"a\"}", true);
+            throwing.onText(socket, "{\"type\": [\"b\", \"c\"]}", true);
+            throwing.onText(socket, "{\"type\": \"d\"}", true);
+            assertEquals(List.of("a", "d"), seen, "the second has no text to read");
+            assertTrue(throwing.isConnected());
+            assertFalse(socket.aborted);
+        } finally {
+            throwing.close();
+        }
+    }
+
+    @Test
+    void aFrameOverTheLimitIsDroppedAndTheNextOneIsNot() {
+        List<String> seen = new ArrayList<>();
+        WsClient counting =
+                new WsClient(
+                        URI.create("ws://127.0.0.1:1/"),
+                        "test",
+                        json -> seen.add(json.get("type").getAsString()));
+        try {
+            StubSocket socket = new StubSocket();
+            counting.installSocket(socket);
+            String half = " ".repeat(WsClient.MAX_TEXT_CHARS / 2);
+            counting.onText(socket, "{\"type\": \"long\"}" + half, false);
+            counting.onText(socket, half, false);
+            counting.onText(socket, "{\"type\": \"its last part\"}", true);
+            counting.onText(socket, "{\"type\": \"next\"", false);
+            counting.onText(socket, "}", true);
+            assertEquals(List.of("next"), seen);
+        } finally {
+            counting.close();
+        }
+    }
+
+    @Test
+    void aFrameLostWithItsSocketDoesNotReachTheNextOnes() {
+        List<String> seen = new ArrayList<>();
+        WsClient counting =
+                new WsClient(
+                        URI.create("ws://127.0.0.1:1/"),
+                        "test",
+                        json -> seen.add(json.get("type").getAsString()));
+        try {
+            for (String lost : List.of("{\"half\": ", " ".repeat(WsClient.MAX_TEXT_CHARS + 1))) {
+                StubSocket first = new StubSocket();
+                counting.onOpen(first);
+                counting.installSocket(first);
+                counting.onText(first, lost, false);
+                StubSocket next = new StubSocket();
+                counting.onOpen(next);
+                counting.installSocket(next);
+                counting.onText(next, "{\"type\": \"hello\"}", true);
+            }
+            assertEquals(List.of("hello", "hello"), seen);
+        } finally {
+            counting.close();
+        }
     }
 
     @Test

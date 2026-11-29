@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.debug.dump.TooltipCapture;
 import org.wynnvets.items.LegacyItemHandler;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Hooks the inner {@code setTooltipForNextFrame} overload that container-slot
@@ -56,6 +57,7 @@ public class LegacyItemTooltipMixin {
             int mouseY,
             Identifier background,
             CallbackInfo ci) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         boolean reentry = vetsmod$processing;
         if (reentry) {
             TooltipCapture.record(

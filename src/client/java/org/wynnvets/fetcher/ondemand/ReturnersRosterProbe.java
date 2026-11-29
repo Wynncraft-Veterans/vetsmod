@@ -7,7 +7,6 @@ import com.google.gson.JsonParseException;
 import java.net.HttpURLConnection;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -119,7 +118,7 @@ final class ReturnersRosterProbe {
         String normalizedUuid = Uuids.normalizeUndashed(uuid);
 
         return HTTP_CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(request, HttpClients.text())
                 .thenApply(
                         response ->
                                 membershipFromResponse(
@@ -173,7 +172,7 @@ final class ReturnersRosterProbe {
                         .GET()
                         .build();
         return HTTP_CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(request, HttpClients.text())
                 .thenApply(
                         response ->
                                 membershipFromResponse(

@@ -6,7 +6,6 @@ import com.wynntils.utils.mc.McUtils;
 import java.net.HttpURLConnection;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -14,7 +13,6 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import org.wynnvets.api.WynnCraftApi;
@@ -197,12 +195,13 @@ public final class InviteGate {
                                     .execute(
                                             () ->
                                                     decide(
-                                                            canonical, wynn, snap, guildSnap,
-                                                            isStaff));
+                                                            target, canonical, wynn, snap,
+                                                            guildSnap, isStaff));
                         });
     }
 
     private static void decide(
+            String typed,
             String canonicalName,
             User wynn,
             MembershipSnapshot snap,
@@ -248,9 +247,12 @@ public final class InviteGate {
                     Component.literal(
                                     "Profiles seem to be unreachable, unable to verify '"
                                             + displayName
-                                            + "'. Dispatching /gu invite anyway.")
+                                            + "'."
+                                            + (NameMismatch.differs(typed, displayName)
+                                                    ? ""
+                                                    : " Dispatching /gu invite anyway."))
                             .withStyle(ChatFormatting.YELLOW));
-            forceDispatch(displayName);
+            dispatchChecked(typed, displayName);
             return;
         }
 
@@ -273,7 +275,8 @@ public final class InviteGate {
 
         if (blocked || tooRecent || joinHidden) {
             if (isStaff) {
-                renderStaffWarning(displayName, blocked, snap, tooRecent, joinHidden, firstJoin);
+                renderStaffWarning(
+                        typed, displayName, blocked, snap, tooRecent, joinHidden, firstJoin);
             } else {
                 // Non-staff get the generic line regardless of which check failed.
                 ChatUtils.sendLocalMessage(
@@ -301,7 +304,16 @@ public final class InviteGate {
         }
 
         // All gates passed -> dispatch the original /gu invite to the server.
-        forceDispatch(displayName);
+        dispatchChecked(typed, displayName);
+    }
+
+    /** Invites the player the checks were about, if theirs is the name that was typed. */
+    private static void dispatchChecked(String typed, String checked) {
+        if (NameMismatch.differs(typed, checked)) {
+            NameMismatch.ask(typed, checked, "gu invite " + checked, "Nothing was sent.");
+        } else {
+            forceDispatch(checked);
+        }
     }
 
     /**
@@ -396,6 +408,7 @@ public final class InviteGate {
     }
 
     private static void renderStaffWarning(
+            String typed,
             String canonicalName,
             boolean blocked,
             MembershipSnapshot snap,
@@ -442,22 +455,23 @@ public final class InviteGate {
         }
         ChatUtils.sendLocalMessage(header);
 
-        Style overrideStyle =
-                Style.EMPTY
-                        .withColor(ChatFormatting.GREEN)
-                        .withClickEvent(
-                                new ClickEvent.RunCommand("/wv invite-force " + canonicalName))
-                        .withHoverEvent(
-                                new HoverEvent.ShowText(
-                                        Component.literal(
-                                                "Bypass the vetsmod check and dispatch "
-                                                        + "/gu invite "
-                                                        + canonicalName
-                                                        + " directly.")));
+        String force = "/wv invite-force " + canonicalName;
+        MutableComponent button =
+                ChatUtils.clickSuggest(
+                        "[Invite anyway]",
+                        force,
+                        "Bypass the vetsmod check and dispatch /gu invite "
+                                + canonicalName
+                                + " directly.",
+                        ChatFormatting.GREEN);
+        // One click is enough only for the name that was typed.
+        if (!NameMismatch.differs(typed, canonicalName)) {
+            button.withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand(force)));
+        }
         ChatUtils.sendLocalMessage(
                 Component.literal("  ")
                         .setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY))
-                        .append(Component.literal("[Invite anyway]").setStyle(overrideStyle)));
+                        .append(button));
     }
 
     // ── Fetch helpers ───────────────────────────────────────────────────
@@ -470,7 +484,7 @@ public final class InviteGate {
                         .GET()
                         .build();
         return HTTP_CLIENT
-                .sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(req, HttpClients.text())
                 .thenApply(
                         resp ->
                                 resp.statusCode() == HttpURLConnection.HTTP_OK
@@ -487,7 +501,7 @@ public final class InviteGate {
                         .GET()
                         .build();
         return HTTP_CLIENT
-                .sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(req, HttpClients.text())
                 .thenApply(
                         resp -> {
                             if (resp.statusCode() != HttpURLConnection.HTTP_OK) return null;

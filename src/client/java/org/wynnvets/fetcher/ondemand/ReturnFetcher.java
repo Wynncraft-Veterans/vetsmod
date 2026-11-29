@@ -8,7 +8,6 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.ChatFormatting;
@@ -20,6 +19,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import org.wynnvets.api.VetsApi;
+import org.wynnvets.chat.ClickSafety;
 import org.wynnvets.chat.DiscordTimestamps;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.HttpClients;
@@ -62,7 +62,7 @@ public final class ReturnFetcher {
                         .build();
 
         return HTTP_CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(request, HttpClients.text())
                 .<MutableComponent>thenApply(
                         response -> {
                             VetsLogger.debug("Return fetch response: {}", response.statusCode());
@@ -84,7 +84,9 @@ public final class ReturnFetcher {
                                     // The post is authored in Discord, so it carries Discord's
                                     // <t:...> timestamp markup — expand it into the reader's local
                                     // time before display.
-                                    MutableComponent rendered = DiscordTimestamps.expand(component);
+                                    MutableComponent rendered =
+                                            DiscordTimestamps.expand(
+                                                    ClickSafety.withoutActions(component));
                                     if (rendered.getString().isBlank()) {
                                         // No post cached upstream; nothing to point a footer at.
                                         return rendered;

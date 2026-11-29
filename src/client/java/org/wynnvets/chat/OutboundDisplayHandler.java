@@ -198,21 +198,20 @@ public final class OutboundDisplayHandler {
         // relayed non-bridge frame with a rank takes the local remap too, as
         // does every frame from a pre-2026-07 server.
         String pillDisplay = Json.stringOrEmpty(json, "pill_display");
-        String rank;
-        if (!pillDisplay.isEmpty()) {
-            rank = pillDisplay;
-        } else if (!rawRank.isEmpty()) {
-            rank = RankDisplayMap.displayFor(rawRank);
-        } else {
-            rank = "";
-        }
+        // displayFor hands back a rank it does not know as it is, so either may have line breaks.
+        String rank =
+                oneLine(
+                        pillDisplay.isEmpty() && !rawRank.isEmpty()
+                                ? RankDisplayMap.displayFor(rawRank)
+                                : pillDisplay);
         // The username and the body are free text from another player or a Discord author,
         // and an older client or server may not have stripped them, so drop the banned sets
         // before anything compares or renders them. No Minecraft name can hold either set, and
         // a Discord name loses only characters that would break or spoof the render. A bridge
         // body keeps the soft set: temporary-server strips it from non-admin Discord text and
-        // lets Discord admins send it on purpose.
-        String username = BannedChars.stripAll(Json.stringOrEmpty(json, "username"));
+        // lets Discord admins send it on purpose. A bridge body may also have several lines,
+        // as a Discord post may; a name may not, or it could pass for two.
+        String username = oneLine(BannedChars.stripAll(Json.stringOrEmpty(json, "username")));
         String rawMessage = Json.stringOrEmpty(json, "message");
         String message =
                 "bridge".equals(type)
@@ -411,6 +410,12 @@ public final class OutboundDisplayHandler {
         }
     }
 
+    /** {@code text} with each run of white space, line breaks included, as one space. */
+    // Package-private for unit tests. See OutboundDisplayHandlerTest.
+    static String oneLine(String text) {
+        return text.replaceAll("\\s+", " ").trim();
+    }
+
     /**
      * Normalizes a message for bridge echo dedup by stripping whitespace
      * ({@link Character#isWhitespace(int)}) and every codepoint
@@ -419,19 +424,11 @@ public final class OutboundDisplayHandler {
      * badge/pill differences.
      */
     private static String normalizeBridgeDedup(String text) {
-        if (text == null) return "";
-        StringBuilder sb = new StringBuilder(text.length());
-        int i = 0;
-        while (i < text.length()) {
-            int cp = text.codePointAt(i);
-            int charCount = Character.charCount(cp);
-            if (!Character.isWhitespace(cp)) {
-                if (!PillCodec.isCustomGlyph(cp)) {
-                    sb.appendCodePoint(cp);
-                }
-            }
-            i += charCount;
-        }
+        StringBuilder sb = new StringBuilder();
+        PillCodec.stripCustomGlyphs(text)
+                .codePoints()
+                .filter(cp -> !Character.isWhitespace(cp))
+                .forEach(sb::appendCodePoint);
         return sb.toString();
     }
 

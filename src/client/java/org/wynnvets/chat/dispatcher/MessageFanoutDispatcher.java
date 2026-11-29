@@ -307,8 +307,13 @@ public final class MessageFanoutDispatcher {
      * <p>Items 2 to 4 are tried against each pending suppression in turn, oldest
      * first; the first entry that any of them matches is consumed, with its duplicates,
      * and signalled.</p>
+     *
+     * @param message    the whole line
+     * @param serverText its text if the server wrote it, else {@code null}
+     *     ({@link org.wynnvets.chat.ChatChannels#serverText ChatChannels.serverText}). Items 1 and
+     *     4 read only this, so a player's line cannot mark a recipient offline
      */
-    public static boolean shouldSuppressFeedback(String message) {
+    public static boolean shouldSuppressFeedback(String message, String serverText) {
         if (message == null || message.isEmpty()) {
             cleanupExpired();
             return false;
@@ -316,9 +321,10 @@ public final class MessageFanoutDispatcher {
 
         long now = System.currentTimeMillis();
         String lower = message.toLowerCase(Locale.ROOT);
+        String serverLower = serverText == null ? "" : serverText.toLowerCase(Locale.ROOT);
         String lockPrefixLower = DispatchCoordinator.LOCK_PREFIX.toLowerCase(Locale.ROOT);
 
-        if (now <= suppressOfflineGuidanceUntilMs && isOfflineGuidanceMessage(lower)) {
+        if (now <= suppressOfflineGuidanceUntilMs && isOfflineGuidanceMessage(serverLower)) {
             return true;
         }
 
@@ -347,7 +353,7 @@ public final class MessageFanoutDispatcher {
             }
 
             boolean isOfflineRecipientError =
-                    isOfflineRecipientMessage(lower, pending.usernameLower);
+                    isOfflineRecipientMessage(serverLower, pending.usernameLower);
 
             if (!isDirectMessageEcho && !isOfflineRecipientError) {
                 continue;
@@ -428,8 +434,8 @@ public final class MessageFanoutDispatcher {
 
     // Package-private for unit tests. See MessageFanoutDispatcherTest.
     static boolean isOfflineRecipientMessage(String lowerMessage, String usernameLower) {
-        return lowerMessage.contains(usernameLower + " is not online")
-                || lowerMessage.contains(usernameLower + " is not currently online");
+        return lowerMessage.startsWith(usernameLower + " is not online")
+                || lowerMessage.startsWith(usernameLower + " is not currently online");
     }
 
     // Package-private for unit tests. See MessageFanoutDispatcherTest.

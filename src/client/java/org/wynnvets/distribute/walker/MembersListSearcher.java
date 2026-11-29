@@ -522,8 +522,7 @@ public final class MembersListSearcher {
             ItemStack stack = items.get(slot);
             if (stack.isEmpty()) continue;
 
-            String plain =
-                    StyledText.fromComponent(stack.getHoverName()).getStringWithoutFormatting();
+            String plain = MembersGui.tileName(stack);
             if (queryLower.contains(plain.toLowerCase(Locale.ROOT))) {
                 VetsLogger.debug("MembersListSearcher: matched [{}] at slot {}", plain, slot);
                 SlotMatchHandler handler = matchHandler;

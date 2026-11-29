@@ -26,6 +26,7 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
+import org.wynnvets.util.PlayerNames;
 
 /**
  * Gates the staff-only chat commands ({@code /v}, {@code /a}, {@code /encourage}) on staff
@@ -130,6 +131,10 @@ import org.wynnvets.util.Json;
 public final class DispatchCoordinator {
 
     static final String LOCK_PREFIX = "🔐";
+
+    /** More than the staff there are, so only a feed gone wrong reaches it. */
+    // Package-private for unit tests. See DispatchCoordinatorTest.
+    static final int MAX_RECIPIENTS = 60;
 
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
 
@@ -354,8 +359,8 @@ public final class DispatchCoordinator {
     /**
      * Delegates to {@link MessageFanoutDispatcher#shouldSuppressFeedback}.
      */
-    public static boolean shouldSuppressFeedback(String message) {
-        return MessageFanoutDispatcher.shouldSuppressFeedback(message);
+    public static boolean shouldSuppressFeedback(String message, String serverText) {
+        return MessageFanoutDispatcher.shouldSuppressFeedback(message, serverText);
     }
 
     /**
@@ -469,8 +474,7 @@ public final class DispatchCoordinator {
      * body that is not a JSON array, so no transport problem reads as an empty or unlisted feed.
      */
     private static JsonArray fetchStaffFeed() throws Exception {
-        HttpResponse<String> response =
-                HTTP_CLIENT.send(STAFF_REQUEST, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = HTTP_CLIENT.send(STAFF_REQUEST, HttpClients.text());
         if (response.statusCode() != HttpURLConnection.HTTP_OK) {
             throw new IOException("staff feed returned HTTP " + response.statusCode());
         }
@@ -489,8 +493,16 @@ public final class DispatchCoordinator {
      * {@link #fetchStaffFeed}), so the caller can tell an unreachable feed from an empty one.
      */
     static List<String> fetchOnlineStaffUsernames() throws Exception {
-        JsonArray staffMembers = fetchStaffFeed();
+        return onlineStaffUsernames(fetchStaffFeed());
+    }
 
+    /**
+     * The usernames of the online entries of a staff feed, at most {@link #MAX_RECIPIENTS}. An
+     * entry whose name is no username is dropped: the name goes into a {@code /msg}, where a space
+     * would start the message.
+     */
+    // Package-private for unit tests. See DispatchCoordinatorTest.
+    static List<String> onlineStaffUsernames(JsonArray staffMembers) {
         List<String> usernames = new ArrayList<>();
         for (JsonElement element : staffMembers) {
             if (!element.isJsonObject()) {
@@ -503,9 +515,14 @@ public final class DispatchCoordinator {
             }
 
             String username = Json.stringOrNull(staffMember, "username");
-            if (username != null && !username.isBlank()) {
-                usernames.add(username);
+            if (!PlayerNames.isUsername(username)) {
+                continue;
             }
+            if (usernames.size() == MAX_RECIPIENTS) {
+                VetsLogger.warn("Staff feed lists over {} online members", MAX_RECIPIENTS);
+                break;
+            }
+            usernames.add(username);
         }
 
         return usernames;

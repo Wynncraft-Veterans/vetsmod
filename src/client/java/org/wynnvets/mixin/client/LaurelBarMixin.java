@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.wynnvets.laurels.LaurelBadges;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Draws the vets laurels on Wynntils' leaderboard badge bar, so they get its layout, rotation,
@@ -43,7 +44,10 @@ public class LaurelBarMixin {
                                             + "Ljava/util/List;"))
     private List<LeaderboardBadge> vetsmod$appendLaurels(
             LeaderboardService service, UUID uuid, Operation<List<LeaderboardBadge>> original) {
-        return LaurelBadges.withLaurels(original.call(service, uuid), uuid);
+        List<LeaderboardBadge> badges = original.call(service, uuid);
+        return ServerConnectionListener.onWynncraft()
+                ? LaurelBadges.withLaurels(badges, uuid)
+                : badges;
     }
 
     // Name-only target: the descriptor holds Minecraft types, which remap = false would not remap.
@@ -74,12 +78,14 @@ public class LaurelBarMixin {
             float horizontalShift,
             float verticalShift,
             Operation<Void> original) {
-        LaurelBadges.onBadgeDrawn();
-        if (LaurelBadges.isLaurel(uOffset)) {
-            texture = LaurelBadges.TEXTURE;
-            uOffset = LaurelBadges.sheetU(uOffset);
-            textureWidth = LaurelBadges.TEXTURE_WIDTH;
-            textureHeight = LaurelBadges.TEXTURE_HEIGHT;
+        if (ServerConnectionListener.onWynncraft()) {
+            LaurelBadges.onBadgeDrawn();
+            if (LaurelBadges.isLaurel(uOffset)) {
+                texture = LaurelBadges.TEXTURE;
+                uOffset = LaurelBadges.sheetU(uOffset);
+                textureWidth = LaurelBadges.TEXTURE_WIDTH;
+                textureHeight = LaurelBadges.TEXTURE_HEIGHT;
+            }
         }
         original.call(
                 poseStack,

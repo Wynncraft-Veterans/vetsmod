@@ -280,8 +280,7 @@ public final class MembersListWalker {
             ItemStack stack = items.get(slot);
             if (stack.isEmpty()) continue;
 
-            String name =
-                    StyledText.fromComponent(stack.getHoverName()).getStringWithoutFormatting();
+            String name = MembersGui.tileName(stack);
             pageTiles.put(slot, name);
             if (anyMatchesName(name)) continue;
 

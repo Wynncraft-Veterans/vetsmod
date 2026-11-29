@@ -17,6 +17,7 @@ import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.MojangCooldown;
 import org.wynnvets.fetcher.lookup.ProviderOutcome;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
@@ -68,7 +69,7 @@ public final class MojangLegacyProvider implements LookupProvider {
                         .GET()
                         .build();
         return httpClient
-                .sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(req, HttpClients.text())
                 .thenApply(this::translate)
                 .exceptionally(
                         e -> {

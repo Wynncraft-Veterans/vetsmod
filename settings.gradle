@@ -1,8 +1,16 @@
 pluginManagement {
 	repositories {
-		maven {
-			name = 'Fabric'
-			url = 'https://maven.fabricmc.net/'
+		// Loom is a SNAPSHOT, so it changes without a commit here: only Fabric may supply it.
+		exclusiveContent {
+			forRepository {
+				maven {
+					name = 'Fabric'
+					url = 'https://maven.fabricmc.net/'
+				}
+			}
+			filter {
+				includeGroupAndSubgroups 'net.fabricmc'
+			}
 		}
 		mavenCentral()
 		gradlePluginPortal()

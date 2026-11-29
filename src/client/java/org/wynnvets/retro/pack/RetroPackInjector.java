@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.ReloadInstance;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.rendering.panorama.HostedPanorama;
 import org.wynnvets.rendering.panorama.PanoramaDownloads;
@@ -33,8 +34,8 @@ import org.wynnvets.retro.pack.generate.RetroSources;
  * too. That is accepted rather than worked around.</p>
  *
  * <p>A reload gets no retro pack when retro is off or stopped for the session, when it has no
- * Wynncraft pack, or when it is Minecraft's recovery reload, the one that follows a failed reload
- * with every resource pack deselected.</p>
+ * Wynncraft pack, when it has another server's pack, or when it is Minecraft's recovery reload,
+ * the one that follows a failed reload with every resource pack deselected.</p>
  *
  * <p>Both entry points run on the render thread, inside {@code createReload}. They do no I/O
  * beyond one lookup per candidate pack, and they never throw: a failure only leaves the reload
@@ -82,6 +83,8 @@ public final class RetroPackInjector {
         injected = null;
         try {
             if (!RetroModeManager.isActive()) return packs;
+            // Off Wynncraft, a pack a server sent is another server's, whatever it holds.
+            if (!ServerConnectionListener.onWynncraft() && hasServerPack(packs)) return packs;
             CompletableFuture<?> last = lastReload;
             if (last != null && last.isCompletedExceptionally()) {
                 VetsLogger.debug("Retro pack: left out of Minecraft's recovery reload");
@@ -178,6 +181,10 @@ public final class RetroPackInjector {
      */
     public static boolean isRetroPack(PackResources pack) {
         return pack instanceof RetroPackResources;
+    }
+
+    private static boolean hasServerPack(List<PackResources> packs) {
+        return packs.stream().anyMatch(pack -> pack.packId().startsWith(SERVER_PACK_PREFIX));
     }
 
     /**

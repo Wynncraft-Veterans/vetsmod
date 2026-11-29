@@ -1,13 +1,20 @@
 package org.wynnvets.fetcher.polling;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import org.wynnvets.logging.VetsLogger;
 
 /**
  * One place where a poller's lifecycle is defined.
+ *
+ * <p><b>Nothing polls off Wynncraft.</b> Every run asks {@link #pollOnlyWhile}'s test first, and
+ * a Wynncraft join calls {@link #pollStaleNow()}, so data is as fresh as a schedule that never
+ * paused would have it.</p>
  *
  * <p>Every class in this package used to hand-roll the same thing: a
  * {@link ScheduledExecutorService} field, an inline daemon
@@ -54,6 +61,11 @@ public final class PollingService {
     /** How long {@link #stop()} lets in-flight work drain before it stops waiting. */
     private static final long DRAIN_TIMEOUT_SECONDS = 5L;
 
+    /** Every running service, for {@link #pollStaleNow()}. */
+    private static final List<PollingService> STARTED = new CopyOnWriteArrayList<>();
+
+    private static volatile BooleanSupplier mayPoll = () -> true;
+
     private final String threadName;
     private final Runnable task;
     private final long initialDelay;
@@ -63,6 +75,27 @@ public final class PollingService {
     private ScheduledExecutorService scheduler;
     private ScheduledFuture<?> future;
     private boolean running;
+
+    /** {@link System#nanoTime()} at the last run that was allowed, and whether there was one. */
+    private volatile long lastRunNanos;
+
+    private volatile boolean hasRun;
+
+    /**
+     * Sets the test every run asks before it does anything. A refused run is skipped, and the
+     * schedule goes on.
+     */
+    public static void pollOnlyWhile(BooleanSupplier allowed) {
+        mayPoll = allowed;
+    }
+
+    /**
+     * Runs at once each service that fetches at its start and whose last allowed run is at least
+     * a period ago, as after a wait off Wynncraft.
+     */
+    public static void pollStaleNow() {
+        STARTED.forEach(PollingService::pollIfStale);
+    }
 
     /**
      * Records what to run and how often. Starts nothing.
@@ -105,21 +138,39 @@ public final class PollingService {
                             thread.setDaemon(true);
                             return thread;
                         });
-        future = scheduler.scheduleAtFixedRate(guard(threadName, task), initialDelay, period, unit);
+        future = scheduler.scheduleAtFixedRate(guardedRun(), initialDelay, period, unit);
+        STARTED.add(this);
         return true;
     }
 
+    private Runnable guardedRun() {
+        return guard(
+                threadName,
+                () -> {
+                    lastRunNanos = System.nanoTime();
+                    hasRun = true;
+                    task.run();
+                });
+    }
+
+    private synchronized void pollIfStale() {
+        if (!isRunning() || initialDelay > 0) return;
+        if (hasRun && System.nanoTime() - lastRunNanos < unit.toNanos(period)) return;
+        scheduler.execute(guardedRun());
+    }
+
     /**
-     * Wraps {@code task} so that a {@link Throwable} escaping it is logged as an error and the
-     * schedule goes on. A {@link VirtualMachineError} is logged and rethrown, which ends a fixed
-     * rate schedule. Public for {@code AnniZone}, the one poll schedule outside this class.
+     * Wraps {@code task} so that it is skipped while {@link #pollOnlyWhile}'s test refuses, and a
+     * {@link Throwable} escaping it is logged as an error and the schedule goes on. A
+     * {@link VirtualMachineError} is logged and rethrown, which ends a fixed rate schedule.
      * {@code WsClient}'s keepalive ping is a fixed-rate schedule too, and is not guarded.
      *
      * @param name what the log line calls the task, normally its thread name
      */
-    public static Runnable guard(String name, Runnable task) {
+    private static Runnable guard(String name, Runnable task) {
         return () -> {
             try {
+                if (!mayPoll.getAsBoolean()) return;
                 task.run();
             } catch (VirtualMachineError e) {
                 VetsLogger.error("{} poll failed; its schedule ends", name, e);
@@ -142,6 +193,7 @@ public final class PollingService {
      * than reusing the shut-down one.</p>
      */
     public synchronized void stop() {
+        STARTED.remove(this);
         if (scheduler != null && !scheduler.isShutdown()) {
             scheduler.shutdown();
             try {

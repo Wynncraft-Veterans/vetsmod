@@ -2,7 +2,9 @@ package org.wynnvets.chat;
 
 import com.wynntils.utils.mc.McUtils;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
@@ -94,6 +96,24 @@ public final class ChatUtils {
      */
     public static void sendLocalMessage(Component message, Prepend prepend) {
         LocalChatDispatch.dispatchBadged(prepend, message, false, false);
+    }
+
+    /**
+     * A button that fills the chat box, for the player to send with Enter.
+     *
+     * @param text the button
+     * @param suggestion what it fills the chat box with
+     * @param hover its hover text
+     * @param color its colour
+     */
+    public static MutableComponent clickSuggest(
+            String text, String suggestion, String hover, ChatFormatting color) {
+        return Component.literal(text)
+                .withStyle(
+                        Style.EMPTY
+                                .withColor(color)
+                                .withClickEvent(new ClickEvent.SuggestCommand(suggestion))
+                                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
     }
 
     // ── Guild-style messages (<badge> <pill> <username>: <message>) ───

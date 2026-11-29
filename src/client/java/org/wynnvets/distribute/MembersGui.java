@@ -129,6 +129,13 @@ public final class MembersGui {
                 && col <= BOUNDS_END_COL;
     }
 
+    /** The member name a tile shows, without formatting; empty for no tile. */
+    public static String tileName(ItemStack tile) {
+        return tile.isEmpty()
+                ? ""
+                : StyledText.fromComponent(tile.getHoverName()).getStringWithoutFormatting();
+    }
+
     /**
      * Whether a Next or Previous click has landed: {@code now}, the page as scanned (tile slot to
      * name), is non-empty and no slot in it still holds the name it held in {@code before}, the

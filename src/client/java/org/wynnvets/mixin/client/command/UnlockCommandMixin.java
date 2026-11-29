@@ -9,11 +9,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.guild.GuildStateManager;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Intercepts the {@code /unlock <key>} command, in any letter case, on the
  * client side so the key is consumed by vetsmod instead of being sent to the
- * Wynncraft server.
+ * Wynncraft server. Off Wynncraft the command is left to the server it was typed on, except
+ * that one carrying a vetsmod key is stopped, so the key reaches no other server either.
  *
  * <p>The key is a bearer token issued by dazebot's {@code /vetsmod} Discord
  * command. Storing it sends an {@code auth} frame immediately — dropped
@@ -41,9 +43,21 @@ public class UnlockCommandMixin {
             return;
         }
 
+        String[] parts = command.split(" ", 2);
+        if (!ServerConnectionListener.onWynncraft()) {
+            if (parts.length == 2 && GuildStateManager.isUnlockKeyShaped(parts[1].trim())) {
+                ci.cancel();
+                ChatUtils.sendLocalMessage(
+                        Component.literal(
+                                        "Not sent: that looks like a vetsmod key. Join Wynncraft,"
+                                                + " then run /unlock again.")
+                                .withStyle(ChatFormatting.RED));
+            }
+            return;
+        }
+
         ci.cancel();
 
-        String[] parts = command.split(" ", 2);
         if (parts.length < 2 || parts[1].isEmpty()) {
             ChatUtils.sendLocalMessage(
                     Component.literal(

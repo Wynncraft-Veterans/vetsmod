@@ -9,7 +9,7 @@ type: project
 
 ## The daily sudoku
 
-`/wv extras sudoku` opens one puzzle a day, the same for everyone, on the pages of a Wynntils book. Anyone can play, locked vetsmod included, and on or off Wynncraft. Only a player whose `/unlock` key the server has accepted sends a result, which the server ranks and posts. The client reports its own time and the stakes are low, so there is no minimum-time check.
+`/wv extras sudoku` opens one puzzle a day, the same for everyone, on the pages of a Wynntils book. Anyone can play, locked vetsmod included. Like every `/wv` command, it is only there on Wynncraft. Only a player whose `/unlock` key the server has accepted sends a result, which the server ranks and posts. The client reports its own time and the stakes are low, so there is no minimum-time check.
 
 | Piece | Where |
 |---|---|
@@ -18,7 +18,7 @@ type: project
 | Command and open | [`SudokuCommand`](../src/client/java/org/wynnvets/extras/sudoku/SudokuCommand.java) |
 | Fetch, send, reply, stored copy | [`SudokuClient`](../src/client/java/org/wynnvets/extras/sudoku/SudokuClient.java) |
 | One player's board: cells and times, marks, hints, stored form, reopen choice | [`SudokuBoard`](../src/client/java/org/wynnvets/extras/sudoku/SudokuBoard.java) |
-| Sudoku's rules over a grid, and its solver | [`SudokuGrid`](../src/client/java/org/wynnvets/extras/sudoku/SudokuGrid.java) |
+| Sudoku's rules over a grid, and its solver, which gives up after a million steps on a puzzle without a solution in reach | [`SudokuGrid`](../src/client/java/org/wynnvets/extras/sudoku/SudokuGrid.java) |
 | Drawing, geometry, input, timer | [`SudokuScreen`](../src/client/java/org/wynnvets/extras/sudoku/SudokuScreen.java) |
 
 ### Opening
@@ -78,7 +78,7 @@ Active time is real time while the screen is current, by `System.nanoTime`. It s
 | Reopen with an older unsent board that can still go out | It is kept aside in the new day's board, which opens, so it never holds up a puzzle. Once its day has closed the server refuses it with `retry: false`, which finishes it too. Whatever it had kept aside itself is dropped, its day long closed |
 | Reopen with any other older board | It is dropped and a new one starts |
 
-"Can still go out" is `SendState` `READY` or `LATER` below. Nothing sends a board by itself: only the open's first step does, so a key holder off Wynncraft keeps a result aside until they next run `/wv extras sudoku` with their session authenticated.
+"Can still go out" is `SendState` `READY` or `LATER` below. Nothing sends a board by itself: only the open's first step does, so a key holder with no session keeps a result aside until they next run `/wv extras sudoku` with their session authenticated.
 
 ### Solving
 
@@ -87,7 +87,7 @@ A full board that breaks the rules shows "Not solved yet" and stays editable. A 
 | `SendState` | When | What happens |
 |---|---|---|
 | `READY` | `isAuthenticatedThisSession()` | The frame goes out and the reply prints |
-| `LATER` | A stored key the server has not rejected, with no session yet: the inbound socket is down, as it is off Wynncraft, or up with its auth ack awaited or failed for some other reason | Time, then "Results send next time." The board stays unsent |
+| `LATER` | A stored key the server has not rejected, with no session yet: the inbound socket is down, or up with its auth ack awaited or failed for some other reason | Time, then "Results send next time." The board stays unsent |
 | `NEVER` | No key, or an auth reply rejected it on a live socket (`isStoredKeyRejected()`) | Time, then a line pointing at `~vetsmod`. The board stays unsent, so a key gained the same day still sends it |
 
 Only a verdict on the key makes it `NEVER`, because an older unsent board is not kept aside at `NEVER` (Stored board): a key still waiting on its ack must not lose a result.
@@ -104,7 +104,7 @@ The reply rewrites the stored copy only while it is still that puzzle's, the sam
 
 ## The panorama
 
-`/wv extras panorama on` swaps the panorama drawn behind the main menu for Vetlas, six faces vetsmod hosts on i.wynnvets.org and downloads when the egg is turned on (or the first time it would be drawn), while retro is off. Anyone can use it, on or off Wynncraft. Until the faces are downloaded, and if the download fails, the panorama is the one the packs give, which it is otherwise too: Wynncraft's Detlas with Wynntils' preloaded copy of its pack, else vanilla's. Retro draws its own panorama through its pack ([vetsmod_retro.md](vetsmod_retro.md) §6), so while retro is on the egg gives way. The gate is retro's setting, not its pack: with retro on and its `screens` part off, retro stopped for the session, or no Wynntils preload at the main menu, Old Detlas does not show either, and the packs' panorama does.
+`/wv extras panorama on` swaps the panorama drawn behind the main menu for Vetlas, six faces vetsmod hosts on i.wynnvets.org and downloads when the egg is turned on (or the first time it would be drawn), while retro is off. Anyone can turn it on, from Wynncraft, where `/wv` is; it draws at the main menu. Until the faces are downloaded, and if the download fails, the panorama is the one the packs give, which it is otherwise too: Wynncraft's Detlas with Wynntils' preloaded copy of its pack, else vanilla's. Retro draws its own panorama through its pack ([vetsmod_retro.md](vetsmod_retro.md) §6), so while retro is on the egg gives way. The gate is retro's setting, not its pack: with retro on and its `screens` part off, retro stopped for the session, or no Wynntils preload at the main menu, Old Detlas does not show either, and the packs' panorama does.
 
 | Piece | Where |
 |---|---|

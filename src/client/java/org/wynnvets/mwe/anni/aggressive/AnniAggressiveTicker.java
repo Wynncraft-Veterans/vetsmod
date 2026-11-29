@@ -2,6 +2,7 @@ package org.wynnvets.mwe.anni.aggressive;
 
 import java.time.Instant;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.mode.AnniMode;
 import org.wynnvets.mwe.anni.mode.AnniModeManager;
@@ -90,6 +91,7 @@ public final class AnniAggressiveTicker {
     }
 
     private static boolean computeGate() {
+        if (!ServerConnectionListener.onWynncraft()) return false;
         if (AnniModeManager.current() != AnniMode.AGGRESSIVE) return false;
         AnniSnapshot snapshot = AnniSnapshotCache.latest();
         if (snapshot == null) return false;

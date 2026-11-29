@@ -16,6 +16,7 @@ import org.wynnvets.fetcher.lookup.LookupProvider;
 import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.ProviderOutcome;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
 
 /**
@@ -47,7 +48,7 @@ public final class AshconProvider implements LookupProvider {
                                 + URLEncoder.encode(name, StandardCharsets.UTF_8));
         HttpRequest req = HttpRequest.newBuilder().uri(uri).timeout(TIMEOUT).GET().build();
         return httpClient
-                .sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                .sendAsync(req, HttpClients.text())
                 .thenApply(this::translate)
                 .exceptionally(
                         e -> {

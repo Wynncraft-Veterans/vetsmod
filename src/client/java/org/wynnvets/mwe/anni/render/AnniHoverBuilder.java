@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.util.Util;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.mwe.anni.outline.AnniOutlinePalette;
@@ -423,11 +424,13 @@ public final class AnniHoverBuilder {
         return VetsConfig.get(VetsConfigKeys.VETS_ANNI_SHOW_HOVER_DETAILS);
     }
 
-    /** Wrap {@code URI.create} so a malformed URL from the snapshot
-     *  doesn't blow up the renderer. Falls back to the anni docs root. */
-    private static ClickEvent.OpenUrl safeOpenUrl(String raw) {
+    /** A click on a URL from the snapshot: only a web link, by the test Minecraft puts to the
+     *  links it decodes itself, as it puts none to one a mod builds. Anything else falls back to
+     *  the anni docs root. */
+    // Package-private for unit tests. See AnniHoverBuilderTest.
+    static ClickEvent.OpenUrl safeOpenUrl(String raw) {
         try {
-            return new ClickEvent.OpenUrl(URI.create(raw));
+            return new ClickEvent.OpenUrl(Util.parseAndValidateUntrustedUri(raw));
         } catch (Exception e) {
             return new ClickEvent.OpenUrl(URI.create(DOCS_ANNI_BASE));
         }

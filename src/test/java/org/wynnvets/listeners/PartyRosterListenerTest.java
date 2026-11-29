@@ -47,35 +47,46 @@ class PartyRosterListenerTest {
     @Test
     void stampZeroSuppresses() {
         AnniSnapshot anni = anniWithOrganisers("Organiser");
-        assertFalse(PartyRosterListener.shouldSend(snap("Organiser", "M1"), anni, 0L, NOW));
+        assertFalse(PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, 0L, NOW));
     }
 
     @Test
     void stampThreeHoursInFutureSuppresses() {
         AnniSnapshot anni = anniWithOrganisers("Organiser");
         long stamp = NOW + 3 * 60 * 60;
-        assertFalse(PartyRosterListener.shouldSend(snap("Organiser", "M1"), anni, stamp, NOW));
+        assertFalse(
+                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
     }
 
     @Test
     void stampThreeHoursInPastSuppresses() {
         AnniSnapshot anni = anniWithOrganisers("Organiser");
         long stamp = NOW - 3 * 60 * 60;
-        assertFalse(PartyRosterListener.shouldSend(snap("Organiser", "M1"), anni, stamp, NOW));
+        assertFalse(
+                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
     }
 
     @Test
     void stampExactlyAtWindowEdgeAllowed() {
         AnniSnapshot anni = anniWithOrganisers("Organiser");
         long stamp = NOW + 2 * 60 * 60;
-        assertTrue(PartyRosterListener.shouldSend(snap("Organiser", "M1"), anni, stamp, NOW));
+        assertTrue(PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
     }
 
     @Test
     void stampInTrailingWindowAllowed() {
         AnniSnapshot anni = anniWithOrganisers("Organiser");
         long stamp = NOW - 30 * 60;
-        assertTrue(PartyRosterListener.shouldSend(snap("Organiser", "M1"), anni, stamp, NOW));
+        assertTrue(PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
+    }
+
+    // ── The player's setting ────────────────────────────────────────────
+
+    @Test
+    void turnedOffSuppresses() {
+        AnniSnapshot anni = anniWithOrganisers("Organiser");
+        assertTrue(PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, NOW, NOW));
+        assertFalse(PartyRosterListener.shouldSend(false, snap("Organiser", "M1"), anni, NOW, NOW));
     }
 
     // ── inActiveWindow ────────────────────────────────────────────────
@@ -98,14 +109,16 @@ class PartyRosterListenerTest {
     @Test
     void nullSnapshotSuppresses() {
         long stamp = NOW + 60 * 60;
-        assertFalse(PartyRosterListener.shouldSend(snap("Organiser", "M1"), null, stamp, NOW));
+        assertFalse(
+                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), null, stamp, NOW));
     }
 
     @Test
     void emptyOrganisersSuppresses() {
         AnniSnapshot anni = anniWithOrganisers(); // empty
         long stamp = NOW + 60 * 60;
-        assertFalse(PartyRosterListener.shouldSend(snap("Organiser", "M1"), anni, stamp, NOW));
+        assertFalse(
+                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
     }
 
     // ── Organiser overlap ─────────────────────────────────────────────
@@ -114,7 +127,9 @@ class PartyRosterListenerTest {
     void leaderMatchSends() {
         AnniSnapshot anni = anniWithOrganisers("Organiser", "OtherLead");
         long stamp = NOW + 60 * 60;
-        assertTrue(PartyRosterListener.shouldSend(snap("Organiser", "M1", "M2"), anni, stamp, NOW));
+        assertTrue(
+                PartyRosterListener.shouldSend(
+                        true, snap("Organiser", "M1", "M2"), anni, stamp, NOW));
     }
 
     @Test
@@ -123,7 +138,7 @@ class PartyRosterListenerTest {
         long stamp = NOW + 60 * 60;
         assertTrue(
                 PartyRosterListener.shouldSend(
-                        snap("RandomLead", "Organiser", "M2"), anni, stamp, NOW));
+                        true, snap("RandomLead", "Organiser", "M2"), anni, stamp, NOW));
     }
 
     @Test
@@ -131,7 +146,8 @@ class PartyRosterListenerTest {
         AnniSnapshot anni = anniWithOrganisers("Organiser", "OtherLead");
         long stamp = NOW + 60 * 60;
         assertFalse(
-                PartyRosterListener.shouldSend(snap("RandomLead", "M1", "M2"), anni, stamp, NOW));
+                PartyRosterListener.shouldSend(
+                        true, snap("RandomLead", "M1", "M2"), anni, stamp, NOW));
     }
 
     // ── Case insensitivity ────────────────────────────────────────────
@@ -140,7 +156,7 @@ class PartyRosterListenerTest {
     void leaderMatchIsCaseInsensitive() {
         AnniSnapshot anni = anniWithOrganisers("ORGANISER");
         long stamp = NOW + 60 * 60;
-        assertTrue(PartyRosterListener.shouldSend(snap("organiser", "M1"), anni, stamp, NOW));
+        assertTrue(PartyRosterListener.shouldSend(true, snap("organiser", "M1"), anni, stamp, NOW));
     }
 
     @Test
@@ -148,7 +164,8 @@ class PartyRosterListenerTest {
         AnniSnapshot anni = anniWithOrganisers("organiser");
         long stamp = NOW + 60 * 60;
         assertTrue(
-                PartyRosterListener.shouldSend(snap("RandomLead", "ORGANISER"), anni, stamp, NOW));
+                PartyRosterListener.shouldSend(
+                        true, snap("RandomLead", "ORGANISER"), anni, stamp, NOW));
     }
 
     // ── Edge cases ────────────────────────────────────────────────────
@@ -158,7 +175,7 @@ class PartyRosterListenerTest {
         // Defensive: an empty-string entry on either side must not pair.
         AnniSnapshot anni = anniWithOrganisers("", "Organiser");
         long stamp = NOW + 60 * 60;
-        assertFalse(PartyRosterListener.shouldSend(snap("", "", ""), anni, stamp, NOW));
+        assertFalse(PartyRosterListener.shouldSend(true, snap("", "", ""), anni, stamp, NOW));
     }
 
     @Test
@@ -168,7 +185,7 @@ class PartyRosterListenerTest {
         // it has no organiser to anchor on, so we silently no-op.
         AnniSnapshot anni = anniWithOrganisers("Organiser");
         long stamp = NOW + 60 * 60;
-        assertFalse(PartyRosterListener.shouldSend(Snapshot.EMPTY, anni, stamp, NOW));
+        assertFalse(PartyRosterListener.shouldSend(true, Snapshot.EMPTY, anni, stamp, NOW));
     }
 
     // ── Heartbeat ─────────────────────────────────────────────────────

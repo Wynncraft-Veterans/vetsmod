@@ -44,7 +44,7 @@ public final class WynntilsEventListener {
      * The rank and badge glyphs are still in the plain text here, because
      * {@code StyledText.stripAlignment} removes only Wynncraft's positive/negative-space
      * characters. Group 1 therefore carries them: {@code onGuildChat} strips them from the name
-     * with {@code stripPuaCharacters}, and {@code resolveRank} reads the pill from the plain
+     * with {@code PillCodec.stripCustomGlyphs}, and {@code resolveRank} reads the pill from the plain
      * text.
      */
     private static final Pattern GUILD_CHAT_PATTERN = Pattern.compile("^\\s*(.+?):\\s+(.+)$");
@@ -221,7 +221,7 @@ public final class WynntilsEventListener {
         // Strip PUA characters (badge/pill glyphs) from the raw display name.
         // Wynncraft encodes rank badges and guild prepends as Private Use Area
         // characters that appear in plain text but are not part of the username.
-        String displayName = stripPuaCharacters(rawName).trim();
+        String displayName = PillCodec.stripCustomGlyphs(rawName).trim();
         String messageContent = chatMatcher.group(2).trim();
         VetsLogger.debug("onGuildChat displayName [{}] message [{}]", displayName, messageContent);
 
@@ -259,7 +259,7 @@ public final class WynntilsEventListener {
         // Client-side dedup: normalise by stripping glyph art, so two copies of a line that differ
         // only in PUA content collide. Only the first within the TTL is sent.
         boolean hadItemPua = containsSupplementaryPua(messageContent);
-        String stripped = stripPuaCharacters(messageContent).replaceAll("  +", " ").trim();
+        String stripped = PillCodec.stripCustomGlyphs(messageContent).replaceAll("  +", " ").trim();
         // A pure-PUA message strips to empty, producing a "{user}\0" fingerprint
         // that (a) collides with every other pure-PUA share from the same user
         // and (b) is a prefix of every non-PUA message from that user — the
@@ -524,25 +524,6 @@ public final class WynntilsEventListener {
             this.hadItemPua = hadItemPua;
             this.createdAtMs = createdAtMs;
         }
-    }
-
-    /**
-     * Strips every codepoint {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int)
-     * PillCodec.isCustomGlyph} classifies as resource-pack glyph art.
-     */
-    private static String stripPuaCharacters(String text) {
-        if (text == null) return "";
-        StringBuilder sb = new StringBuilder(text.length());
-        int i = 0;
-        while (i < text.length()) {
-            int cp = text.codePointAt(i);
-            int charCount = Character.charCount(cp);
-            if (!PillCodec.isCustomGlyph(cp)) {
-                sb.appendCodePoint(cp);
-            }
-            i += charCount;
-        }
-        return sb.toString();
     }
 
     /**

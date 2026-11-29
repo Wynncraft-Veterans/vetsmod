@@ -167,7 +167,11 @@ A non-steward's first `/wv list world` forces a staff re-check, so a fresh promo
 yellow "retry" line; a call within a minute of a finished check gets the red refusal instead. It has no
 `isUnlocked()` check: the staff-and-Returners test is the whole gate.
 
-**`/wv return`'s timestamps and footer.** The post is authored in Discord, so the body arrives with
+**`/wv return`'s clicks, timestamps and footer.** The answer is decoded as a full component, which may hold
+any click Minecraft has, so [`ClickSafety.withoutActions()`](../src/client/java/org/wynnvets/chat/ClickSafety.java)
+keeps only the clicks that offer something: links (Minecraft's decoder already limits those to http and https),
+a filled chat box and a copy to the clipboard. One that would run a command fills the chat box with it, and any
+other is dropped. temporary-server itself sends only links. The post is authored in Discord, so the body arrives with
 Discord's `<t:EPOCH:STYLE>` timestamp markup intact; temporary-server's markdown converter passes it
 through untouched.
 [`DiscordTimestamps.expand()`](../src/client/java/org/wynnvets/chat/DiscordTimestamps.java) rewrites it
@@ -439,7 +443,9 @@ These rules hold for everything below:
 
 1. `UnlockCommandMixin` matches a command that starts with `unlock` in any letter case, as
    `GuildChatDispatcher`'s prefixes do, followed by a space or the end, and cancels the send. So
-   `/Unlock <key>` is caught too. A bare `/unlock` prints a red usage line.
+   `/Unlock <key>` is caught too. A bare `/unlock` prints a red usage line. Off Wynncraft it passes
+   through, unless its argument passes step 3's checks: that one is cancelled with a red `Not sent: that
+   looks like a vetsmod key. …` and nothing is stored.
 2. It calls `GuildStateManager.tryUnlock(key)` → `UnlockManager.tryUnlock(key)`.
 3. Local checks: length ∈ [32, 200], charset URL-safe base64 (`a-zA-Z0-9_-`). A failure prints a red
    `That doesn't look like a vetsmod key. …` and stores nothing.
@@ -447,8 +453,7 @@ These rules hold for everything below:
    a one-shot flag that makes the next auth ack show its result, even one that arrives after a later
    connection (a disconnect does not clear it), and calls
    `V1ApiManager.sendAuth(key)`. That sends an `auth` frame on the inbound WebSocket, or, while the socket
-   is down (always, off a Wynncraft server, where no socket opens), returns without sending; the key then
-   goes out when the socket next connects.
+   is down, returns without sending; the key then goes out when the socket next connects.
 5. The player sees `Saved your key. Verifying with the server…` (yellow), whether or not the
    frame went out.
 6. The server's ack arrives asynchronously. An ok ack reaches `UnlockManager.onAuthSuccess`, which shows
@@ -470,7 +475,8 @@ Bugs: none.
 match their bare word, through `argsAfter` (the word alone, or the word and a space), since typed chat arrives
 trimmed. `/g`, `/wg`, `/gu invite` and `/guild invite` keep a trailing space that is part of the prefix.
 Off Wynncraft (another server, or singleplayer),
-none of them is intercepted: every command passes through to that server. On Wynncraft, `/g` is checked
+none of them is intercepted and `/wv` and `/motd` are not registered: every command passes through to that
+server. On Wynncraft, `/g` is checked
 first; for every other prefix, a player who fails `isUnlocked()` has the command passed through to the
 server as typed. "Passes through" below means the same.
 
@@ -537,7 +543,10 @@ With a typed reason there is one, the green `[Confirm and send]`; without one th
 `/caution-go …` (the reason carried over, or a bare target for the generic warning), and the player presses
 Enter, which sends it through `GuildChatDispatcher`. None runs the command on click, since a click would skip
 that intercept. A commit from any of the four whose ack reports `triggered="eject"`
-dispatches `/gu kick <name>` or `/gu rank <name> recruit`, whichever the ack's `suggested_dispatch` names.
+dispatches `/gu kick <name>` or `/gu rank <name> recruit`, whichever the ack's `suggested_dispatch` names,
+as long as the ack's name is the one typed, ignoring case. With any other (a newer name for the same player, as
+an old name or a UUID gets, or somebody else's) `NameMismatch` says that the record is made against that player but
+the guild command was not sent, and prints a button that fills the chat box with it.
 For a player who is not confirmed staff, the four commands pass through to Wynncraft as typed, as
 `GuildChatDispatcher`'s comment there intends. `/wv check` appends the target's caution history
 (`caution_check`).
@@ -581,6 +590,12 @@ size and level, and decides, in this order:
   notice ("The guild has more waitlisted users (N) than open slots. …") asking them to point the target at the waitlist;
 - **otherwise:** the invite is sent.
 
+An invite goes out only to the name that was typed, ignoring case. When the lookups answer with another (an old
+name or a UUID was typed, or a source had it wrong), `NameMismatch` says that nothing was sent and prints a button
+that fills the chat box with `/gu invite` for the name they found. The staff warning's `[Invite anyway]` then fills the
+chat box too, rather than running its command. The fail-open path has no other name to compare, and `/wv invite-force`
+sends the name it is given.
+
 ### Other inputs
 
 | Input | Gate | Handler | What happens |
@@ -593,11 +608,12 @@ vetsmod's own chat buttons:
 
 | Button | Where | Click | Result |
 |---|---|---|---|
-| `[Invite anyway]` | the invite gate's staff warning | runs `/wv invite-force <name>` | works: a §1 client command |
+| `[Invite anyway]` | the invite gate's staff warning | runs `/wv invite-force <name>`, or fills the chat box with it when the name is not the one typed | works: a §1 client command |
 | `[Silent]` / `[Passive]` / `[Aggressive]` | `/wv anni`'s imminent form | runs `/wv anni <mode>` | works: a §1 client command |
 | `[Confirm and send]` / `[Send generic warning]` | the `/caution` preflight | fills the chat box with `/caution-go …` | works after Enter |
 | `[Type a custom warning]` | the `/caution` preflight, when no reason was typed | fills the chat box with `/caution-go <name> ` | works after Enter |
 | `[Hard]` / `[Soft]` | `/wv anni`'s far-out RSVP line | fills the chat box with `/wv anni rsvp hard` or `soft` | works after Enter |
+| `[/gu kick <name>]` / `[/gu rank <name> recruit]` / `[/gu invite <name>]` | `NameMismatch`, when a commit or the invite gate found another name than the one typed | fills the chat box with it | `/gu invite` runs the gate again; the rest are Wynncraft commands |
 | player names | `/wv list`, `/wv list world` | fill the chat box with `/msg <name> ` | a Wynncraft command |
 | `[We suggest: /toggle ghosts none]` | the anni ghosts prompt | fills the chat box with it | a Wynncraft command |
 

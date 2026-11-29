@@ -7,6 +7,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Renders territory boundary outlines in the world using the Gizmos API.
@@ -31,6 +32,7 @@ public final class TerritoryLineRenderer {
     }
 
     private static void render() {
+        if (!ServerConnectionListener.onWynncraft()) return;
         if (!TerritoryLineManager.hasAnyActive()) return;
 
         if (McUtils.player() == null) return;

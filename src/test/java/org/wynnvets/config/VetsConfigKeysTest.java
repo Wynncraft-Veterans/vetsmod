@@ -69,6 +69,7 @@ class VetsConfigKeysTest {
         EXPECTED.put("VETS_ANNI_SCROLL_WAYPOINT", "vetsAnniScrollWaypoint");
         EXPECTED.put("VETS_ANNI_CHAT_ALERTS", "vetsAnniChatAlerts");
         EXPECTED.put("VETS_ANNI_GHOSTS_PROMPT", "vetsAnniGhostsPrompt");
+        EXPECTED.put("VETS_ANNI_PARTY_REPORT_ENABLED", "vetsAnniPartyReportEnabled");
         EXPECTED.put(
                 "VETS_ANNI_GHOSTS_PROMPT_SHOWN_FOR_STAMP", "vetsAnniGhostsPromptShownForStamp");
         EXPECTED.put("PRINT_BRIDGE_MESSAGES", "printBridgeMessages");

@@ -303,6 +303,14 @@ public final class VetsConfigKeys {
      *  {@code true}. */
     public static final String VETS_ANNI_GHOSTS_PROMPT = "vetsAnniGhostsPrompt";
 
+    /** S7 — Whether a party with an anni organiser in it is reported to vets-anni around an anni
+     *  (its members, leader and world; see
+     *  {@link org.wynnvets.listeners.PartyRosterListener PartyRosterListener}). Not an
+     *  {@link #VETS_ANNI_MODE} feature: it helps the organisers rather than this player, so it
+     *  reports in {@code silent} mode too. Turned off, the next report is not sent; turned back
+     *  on, reports resume at the next party or organiser change. Default {@code true}. */
+    public static final String VETS_ANNI_PARTY_REPORT_ENABLED = "vetsAnniPartyReportEnabled";
+
     /** S5 — Internal sentinel, not a user-facing knob: the stamp_epoch for which the ghosts prompt
      *  last fired on its no-ghost-seen branch, persisted so a restart inside the same window
      *  doesn't repeat that fire. A fire on the ghost-seen branch does not write it. Empty until the

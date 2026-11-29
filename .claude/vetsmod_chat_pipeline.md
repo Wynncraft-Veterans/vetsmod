@@ -22,14 +22,14 @@ The vetsmod chat system is a multi-stage pipeline that intercepts each chat mess
 
 `@Mixin(ChatComponent.class) @Inject(method="addMessage", at=@At("HEAD"), cancellable=true)` — runs in order:
 
-0. `ChatHookGate.shouldRun(this, message)` — returns early unless `this` is the HUD component (`Minecraft.gui.getChat()`; fails open when that is null). The mixin targets the class, so every `ChatComponent` carries the hook; with Wynntils' Chat Tabs on (its default), `minecraft.gui.chat` is Wynntils' `WrappingChatComponent`, which forwards each message to the hidden vanilla component and then calls the one-argument `addMessage` on each matching tab's own `ChatComponent`. Without the gate the hook ran once on the HUD component and once per matching tab. A rewriter's cancel plus its `LocalChatDispatch` re-display (through `player.displayClientMessage`) re-enters through the HUD component with the internal-dispatch flag set, so the primary pass still sees every line. Known cost: signed player chat (three-argument path) would reach the hook only through the tab components and is skipped; Wynncraft sends none. Diagnostic: under `/wv debug true` each call logs one `chat hook: primary pass (self=<class>@<hash>, line@<hash>, primary=<n> skipped=<m>): <first 40 chars>` or `chat hook: skipped re-add (...)` line; the shared `line@` hash and the running counters show one primary pass per line and one skipped re-add per receiving tab
-1. `StreamerModeChatDetector.observe(message)` — runs first, before any logging
+0. `ServerConnectionListener.onWynncraft()`, then `ChatHookGate.shouldRun(this, message)` — returns early off Wynncraft, and unless `this` is the HUD component (`Minecraft.gui.getChat()`; fails open when that is null). The mixin targets the class, so every `ChatComponent` carries the hook; with Wynntils' Chat Tabs on (its default), `minecraft.gui.chat` is Wynntils' `WrappingChatComponent`, which forwards each message to the hidden vanilla component and then calls the one-argument `addMessage` on each matching tab's own `ChatComponent`. Without the gate the hook ran once on the HUD component and once per matching tab. A rewriter's cancel plus its `LocalChatDispatch` re-display (through `player.displayClientMessage`) re-enters through the HUD component with the internal-dispatch flag set, so the primary pass still sees every line. Known cost: signed player chat (three-argument path) would reach the hook only through the tab components and is skipped; Wynncraft sends none. Diagnostic: under `/wv debug true` each call logs one `chat hook: primary pass (self=<class>@<hash>, line@<hash>, primary=<n> skipped=<m>): <first 40 chars>` or `chat hook: skipped re-add (...)` line; the shared `line@` hash and the running counters show one primary pass per line and one skipped re-add per receiving tab
+1. `serverText` = `ChatChannels.serverText(message)`, or `null` for an internal dispatch, then `StreamerModeChatDetector.observe(serverText)` — runs first, before any logging
 2. `ChatLogger.logMessage(...)` unless `LocalChatDispatch.isInternalDispatch()` is true (the `INTERNAL_CHAT_DISPATCH` ThreadLocal is private to `LocalChatDispatch`; the mixin reads it through that accessor)
-3. `GuildStateManager.processGuildCheckMessage(msg)` (pulls `/gu stats` responses out of chat)
-4. Compute `isStaffRankCheck` = `GuildStateManager.isProcessingModStaffRankCheck()` AND the line looks like a staff-rank-check response
-5. `GuildStateManager.processMessage(message, messageString)` — unconditional, and it runs *before* the suppression below, so a suppressed rank-check line is still processed
+3. `GuildStateManager.processGuildCheckMessage(serverText)`, unless it is `null` (pulls `/gu stats` responses out of chat)
+4. Compute `isStaffRankCheck` = `GuildStateManager.isProcessingModStaffRankCheck()` AND `serverText` looks like a staff-rank-check response
+5. `GuildStateManager.processMessage(serverText)` — unconditional, and it runs *before* the suppression below, so a suppressed rank-check line is still processed
 6. Suppress if `isStaffRankCheck`
-7. Suppress via `DispatchCoordinator.shouldSuppressFeedback()` (`/v` echo)
+7. Suppress via `DispatchCoordinator.shouldSuppressFeedback(messageString, serverText)` (`/v` echo, and an offline error, which only `serverText` can be)
 8. Suppress via `DispatchCoordinator.shouldSuppressFindResponse()` (`/find` result)
 9. Rewriter chain (only when NOT internally dispatched):
    1. `EncourageUpdateRewriter.tryRewrite()`
@@ -50,12 +50,12 @@ Each rewriter returns `true` to cancel the vanilla event (consumed).
 
 Pattern: `⚠⚠⚠ If you had vetsmod, you would see a rainbow! For more info, use ~vetsmod in #bot-commands on vetscord. (v([0-9]+(?:\.[0-9]+)*)) ⚠⚠⚠`.
 The earlier wording, `⚠⚠⚠ If you are using vetsmod, it's outdated (current version ([0-9]+(?:\.[0-9]+)*)) ⚠⚠⚠`, is still matched (`LEGACY_ENCOURAGE_PATTERN`), because staff on older builds still send it.
-Parses staff-broadcast version, compares to local; outdated → obfuscated red; up-to-date → rainbow. It rewrites only a sender `StaffRanksPoller.confirmedRankFor` knows (the whole name, then each `/`-separated part), and the same lookup labels the remote pill, through `RankDisplayMap.displayFor`.
+Only a guild line (`ChatChannels.guildLine`) is considered. Parses staff-broadcast version, compares to local; outdated → obfuscated red; up-to-date → rainbow. It rewrites only a sender `StaffRanksPoller.confirmedRankFor` knows (the whole name, then each `/`-separated part), and the same lookup labels the remote pill, through `RankDisplayMap.displayFor`.
 
 ### StaffGuildAlertRewriter
 [StaffGuildAlertRewriter](../src/client/java/org/wynnvets/chat/rewriter/StaffGuildAlertRewriter.java)
 
-Triggers on a `‼` (U+203C) prefix from a sender `StaffRanksPoller.confirmedRankFor` knows as staff. Builds purple shout prefix + "ALERT" pill + body; the body is bold when a further `!` follows the prefix. Has `tryRewrite()` for in-game Component and `tryRewriteOutbound()` for WebSocket JSON. Resolves real usernames from hover text "X's real name is Y".
+`tryRewrite()` considers only a guild line (`ChatChannels.guildLine`): a private message parses as its receiver's, so without that check any player could PM a staff member an alert that passed as the staff member's own. Triggers on a `‼` (U+203C) prefix from a sender `StaffRanksPoller.confirmedRankFor` knows as staff. Builds purple shout prefix + "ALERT" pill + body; the body is bold when a further `!` follows the prefix. Has `tryRewrite()` for in-game Component and `tryRewriteOutbound()` for WebSocket JSON. Resolves real usernames from hover text "X's real name is Y".
 
 ### StaffChannelMessageRewriter
 [StaffChannelMessageRewriter](../src/client/java/org/wynnvets/chat/rewriter/StaffChannelMessageRewriter.java)
@@ -95,6 +95,24 @@ character positions — which a trimmed substring cannot give it. Pinned by
 `GuildChatLineTest`; the body-offset row only shows up when the character after
 the colon is a tab or a newline.
 
+Neither parser tells the channels apart: both accept any line with a glyph before
+its first colon, and every channel's badge is one. A caller that trusts the parsed
+name as the sender's reads the line through `ChatChannels.guildLine`.
+
+### ChatChannels
+[ChatChannels](../src/client/java/org/wynnvets/chat/ChatChannels.java)
+
+Who a line is from, by the channel Wynntils says it came through
+(`Handlers.Chat.getRecipientType`). `guildLine(line, text)` is `GuildChatLine.parse` for a
+line from the guild channel, with the sender's real name (`NickResolver`), and `null` for
+any other; the two rewriters above read their lines with it. `serverText(line)` is the
+text of a line the server itself wrote, without badge, glyph art and formatting, or `null`
+for a line of glyph art alone and for a line in a channel whose text players choose that
+has a name and a colon (`GLOBAL`, `LOCAL`, `GUILD`, `PARTY`, `PRIVATE`, `SHOUT`, `PETS`).
+The streamer,
+`/gu stats`, `/gu rank` and `/msg` offline checks read only that, so no player can answer
+them. (The `/find` check reads the whole line, from its start.)
+
 ### NickResolver
 [NickResolver](../src/client/java/org/wynnvets/chat/NickResolver.java)
 
@@ -104,8 +122,8 @@ directly (`ServerGuildChatRewriter`, `SpoilerRewriter`,
 `StaffChannelMessageRewriter`); the other two arrive through
 `realUsernameOrFallback`.
 
-- `realUsernameOrFallback(root, fallback)` — first hover matching
-  `REAL_NAME_PATTERN` wins, else the fallback. `EncourageUpdateRewriter`,
+- `realUsernameOrFallback(root, fallback)` — the first hover that gives a real
+  name wins, else the fallback. `EncourageUpdateRewriter`,
   `StaffGuildAlertRewriter`, `ServerGuildChatRewriter`.
 - `realUsernameFromHover(hover)` — the same match against one hover.
   `StaffChannelMessageRewriter`, which walks the tree itself because it wants
@@ -179,6 +197,7 @@ Flow: a `warning` frame → `WarningFrameRenderer.render`, skipping every step a
 Key methods:
 - `sendLocalMessage(Component)` / `sendLocalMessage(Component, Prepend)` / `sendLocalMessageNewBlock(Component)` — a badged line; this and every guild-style sender below pass their `Prepend` to `LocalChatDispatch.dispatchBadged()`, which chooses the badge on the render thread
 - `beginNewBlock()` — queues `Prepend.resetDedup()` on the render thread (`McUtils.mc().execute`), so the next badge is the full one and the reset stays in order with the dispatches queued after it; `CheckReportRenderer` and `CautionCommands` call it at the start of a response
+- `clickSuggest(text, suggestion, hover, color)` — a button that fills the chat box, for the player to send with Enter
 - `sendGuildChatMessage()` — `<badge> <pill> <username>: <body>`
 - `sendGuildChatMessageRed()` — red guild-chat styling with the `Prepend.STAFF_CHANNEL` badge; reached only through `sendStaffChannelMessage()` (the `/v` staff-channel look)
 - `sendStaffChannelMessage()` — staff-style with special pill
@@ -243,7 +262,7 @@ Solves, for the three executor-backed classes below: serialize command dispatch 
 
 Gates `/v`, `/a` and `/encourage` on staff eligibility, and owns the single-threaded `DISPATCH_EXECUTOR` that serializes the `/v` fan-out (sent as `/msg`) and the `/find` batches (those are enqueued on `FindDispatcher` directly, not here). `/msg` takes priority: each pass handles queued `/msg` first, then every queued `/find` batch, including ones queued during that phase. A `/msg` arriving mid-`/find` waits for the next pass, by design: `/wv list world` queues one `/find` batch for every name, so a yield between batches would not shorten the wait. Provides `shouldSuppressFeedback()` and `shouldSuppressFindResponse()` used by ChatLogMixin.
 
-A call that cannot be confirmed as staff is dropped with a yellow notice from the package-private `StaffWaitCause` enum, in both gates alike: `IN_PROGRESS` ("Message not deliverable (permission verification in progress)") when another check is already running or the feed does not list the player yet, `UNSUCCESSFUL` ("Message not deliverable (permission verification unsuccessful)") when the check threw. A `/v` that reached nobody prints a yellow notice from `NoRecipientsCause`: `NOBODY_HERE` ("Nobody saw your message (nobody here)") or `API_UNREACHABLE` ("Nobody saw your message (API unreachable)"). Both staff-feed readers (`fetchOnlineStaffUsernames` and `isSelfListedInOnlineStaffFeed`, through `fetchStaffFeed`) throw `IOException` on a non-200 reply or a body that is not a JSON array, so a transport failure reaches the callers' exception arms instead of reading as an empty or unlisted feed.
+A call that cannot be confirmed as staff is dropped with a yellow notice from the package-private `StaffWaitCause` enum, in both gates alike: `IN_PROGRESS` ("Message not deliverable (permission verification in progress)") when another check is already running or the feed does not list the player yet, `UNSUCCESSFUL` ("Message not deliverable (permission verification unsuccessful)") when the check threw. A `/v` that reached nobody prints a yellow notice from `NoRecipientsCause`: `NOBODY_HERE` ("Nobody saw your message (nobody here)") or `API_UNREACHABLE` ("Nobody saw your message (API unreachable)"). Both staff-feed readers (`fetchOnlineStaffUsernames` and `isSelfListedInOnlineStaffFeed`, through `fetchStaffFeed`) throw `IOException` on a non-200 reply or a body that is not a JSON array, so a transport failure reaches the callers' exception arms instead of reading as an empty or unlisted feed. A `/v` goes only to entries whose name is a username (`PlayerNames.isUsername`), since a space in one would put words in the `/msg`, and to at most `MAX_RECIPIENTS` (60).
 
 ### MessageFanoutDispatcher
 [MessageFanoutDispatcher](../src/client/java/org/wynnvets/chat/dispatcher/MessageFanoutDispatcher.java)
@@ -288,7 +307,7 @@ Rank-letter glyphs aren't `chat/prefix`: vetsmod's own pills render in the defau
 
 `PillCodec` owns both halves of this: the pill sequences, and the predicate for whether a codepoint is glyph art at all — `isCustomGlyph(int)`, seven call sites across six classes, three deliberate non-callers. Both are documented in [vetsmod_pua_pills.md](vetsmod_pua_pills.md).
 
-**Top-level `chat/` classes described elsewhere.** `DiscordTimestamps`, which expands Discord's `<t:EPOCH:STYLE>` markup client-side, is described with its one caller, `/wv return`, in [vetsmod_commands.md](vetsmod_commands.md) §1. `RankDisplayMap` maps a raw Wynncraft guild rank to what vetsmod shows for it: `displayFor` gives the display label from the 2026-07 permission restructure (Returner, Steward) and returns a rank it does not know unchanged, and `vTagFor` gives the tag on a `/v` staff-channel pill (`ChatUtils.buildStaffPillComponent`). [vetsmod_pua_pills.md](vetsmod_pua_pills.md) §"Where decoding happens" shows where `ServerGuildChatRewriter` applies it, after the pill decode that tries `ChatLogger`'s rank map first. `ChatLogger`'s logging is step 2 of §2's list, and `WarningFrameRenderer` is the `warning`-frame path in §5.
+**Top-level `chat/` classes described elsewhere.** `ClickSafety`, which takes the clicks that act at once out of a server's component, and `DiscordTimestamps`, which expands Discord's `<t:EPOCH:STYLE>` markup client-side, are described with its one caller, `/wv return`, in [vetsmod_commands.md](vetsmod_commands.md) §1. `RankDisplayMap` maps a raw Wynncraft guild rank to what vetsmod shows for it: `displayFor` gives the display label from the 2026-07 permission restructure (Returner, Steward) and returns a rank it does not know unchanged, and `vTagFor` gives the tag on a `/v` staff-channel pill (`ChatUtils.buildStaffPillComponent`). [vetsmod_pua_pills.md](vetsmod_pua_pills.md) §"Where decoding happens" shows where `ServerGuildChatRewriter` applies it, after the pill decode that tries `ChatLogger`'s rank map first. `ChatLogger`'s logging is step 2 of §2's list, and `WarningFrameRenderer` is the `warning`-frame path in §5.
 
 ## 12. Regex quick reference
 
@@ -296,7 +315,7 @@ Rank-letter glyphs aren't `chat/prefix`: vetsmod's own pills render in the defau
 |---------|-----------|---------|
 | `(?<!§)(https?://\S+\|[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+/\S*)` | `MessageBodyFormatter.URL_PATTERN` | URL detection (scheme or schemeless) |
 | `\|\|(.+?)\|\|` | `SpoilerCodec.PIPE_SPOILER` | Pipe spoilers |
-| `real\s+name\s+is\s+([A-Za-z0-9_]{1,16})` | `NickResolver.REAL_NAME_PATTERN` | Hover→real-name (one copy; `EncourageUpdateRewriter`'s private duplicate was deleted) |
+| `.*real\s+(?:user)?name\s+is\s+([A-Za-z0-9_]{1,16})` | `NickResolver.REAL_NAME_PATTERN` | Hover→real-name, from a line's start through its last `real name is`: the nickname before it may say it too. Wynntils' Reveal Nicknames rewords the line to `<real>'s nickname is <nick>` (`REVEALED_PATTERN`); a line that reads as both gives no name (one copy; `EncourageUpdateRewriter`'s private duplicate was deleted) |
 | `/msg\s+([A-Za-z0-9_]{1,16})` | `StaffChannelMessageRewriter.MSG_COMMAND_PATTERN` | Click→recipient |
 | `([A-Za-z0-9_]{1,16})\s*$` | `StaffChannelMessageRewriter.USERNAME_AT_END` | Username-at-end |
 | `⚠⚠⚠ If you had vetsmod.*` (and the older `⚠⚠⚠ If you are using vetsmod.*`) | `EncourageUpdateRewriter.ENCOURAGE_PATTERN` | Version nag |

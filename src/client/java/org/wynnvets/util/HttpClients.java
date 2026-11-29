@@ -4,9 +4,13 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
@@ -73,6 +77,10 @@ import java.util.function.Predicate;
  */
 public final class HttpClients {
 
+    /** Many times the largest answer any endpoint the mod reads gives. */
+    // Package-private for unit tests. See HttpClientsTest.
+    static final int MAX_TEXT_BYTES = 16 << 20;
+
     private static final HttpClient STANDARD =
             HttpClient.newBuilder()
                     .version(HttpClient.Version.HTTP_1_1)
@@ -89,6 +97,61 @@ public final class HttpClients {
      */
     public static HttpClient standard() {
         return STANDARD;
+    }
+
+    /**
+     * The body handler for an answer read as text, in place of
+     * {@link HttpResponse.BodyHandlers#ofString()}: the same, but an answer of over
+     * {@link #MAX_TEXT_BYTES} bytes fails the exchange, so that none can use up the game's memory.
+     */
+    public static HttpResponse.BodyHandler<String> text() {
+        return answer ->
+                new Capped<>(HttpResponse.BodyHandlers.ofString().apply(answer), MAX_TEXT_BYTES);
+    }
+
+    /** Passes a body on until it is over a size, and then fails it. */
+    private static final class Capped<T> implements HttpResponse.BodySubscriber<T> {
+
+        private final HttpResponse.BodySubscriber<T> body;
+        private long left;
+        private Flow.Subscription subscription;
+
+        Capped(HttpResponse.BodySubscriber<T> body, long max) {
+            this.body = body;
+            this.left = max;
+        }
+
+        @Override
+        public CompletionStage<T> getBody() {
+            return body.getBody();
+        }
+
+        @Override
+        public void onSubscribe(Flow.Subscription subscription) {
+            this.subscription = subscription;
+            body.onSubscribe(subscription);
+        }
+
+        @Override
+        public void onNext(List<ByteBuffer> part) {
+            for (ByteBuffer buffer : part) left -= buffer.remaining();
+            if (left >= 0) {
+                body.onNext(part);
+            } else {
+                subscription.cancel();
+                body.onError(new IOException("the answer is too long"));
+            }
+        }
+
+        @Override
+        public void onError(Throwable failure) {
+            body.onError(failure);
+        }
+
+        @Override
+        public void onComplete() {
+            body.onComplete();
+        }
     }
 
     /**

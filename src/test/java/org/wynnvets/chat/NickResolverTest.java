@@ -273,6 +273,33 @@ class NickResolverTest {
     }
 
     @Test
+    void realUsernameOrFallback_aNicknameThatSaysAnotherNameDoesNotDecide() {
+        MutableComponent root = rootWithHoverText("a real name is Staff's real name is Eve");
+        assertEquals("Eve", NickResolver.realUsernameOrFallback(root, "fallback"));
+
+        root = rootWithHoverText("a real name is Staff's real username is Eve\nSince 2014");
+        assertEquals("Eve", NickResolver.realUsernameOrFallback(root, "fallback"));
+    }
+
+    @Test
+    void realUsernameOrFallback_readsTheLineWynntilsRevealsANicknameWith() {
+        MutableComponent root = rootWithHoverText("Rank: Captain\nEve's nickname is Staff");
+        assertEquals("Eve", NickResolver.realUsernameOrFallback(root, "Eve/Staff"));
+    }
+
+    @Test
+    void realUsernameOrFallback_aLineThatReadsBothWaysGivesNoName() {
+        for (String line :
+                new String[] {
+                    "Eve's nickname is a real name is Staff",
+                    "Staff's nickname is a's real name is Eve"
+                }) {
+            MutableComponent root = rootWithHoverText(line);
+            assertEquals("fallback", NickResolver.realUsernameOrFallback(root, "fallback"), line);
+        }
+    }
+
+    @Test
     void realUsernameOrFallback_returnsTheFirstMatchingSpanInWalkOrder() {
         // Parent before child, siblings left to right — the walk emits the
         // root's own text first, so a hover on the root wins the scan.

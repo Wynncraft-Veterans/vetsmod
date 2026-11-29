@@ -27,7 +27,7 @@ Credit: inspired by avomod2's `TerritoryOutlineRenderer` by Avicia (Yarn→Mojan
 - Toggle state: `ConcurrentHashMap<String, Boolean> activeLines`
 - Aliases (`TerritoryLineManager.LINE_ALIASES`, five entries): `church` → Forest of Eyes, `scrap` → Corkus Sea Cove, `bat` → Royal Barracks, `hegea` → Fort Hegea, `lighthouse` → Contested District
 - Fetches territory data from `https://api.wynncraft.com/v3/guild/list/territory` on activation
-- Normalizes bounds `[startX, startZ, endX, endZ]` with min/max
+- `boundsIn` reads each alias's bounds `[startX, startZ, endX, endZ]` out of the answer, normalized with min/max, once, when it arrives; a territory described any other way is left out with a warning
 
 Used by the `/wv line <church|scrap|bat|hegea|lighthouse>` command.
 

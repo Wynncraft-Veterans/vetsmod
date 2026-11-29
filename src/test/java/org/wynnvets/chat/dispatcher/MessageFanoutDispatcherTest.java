@@ -86,6 +86,10 @@ class MessageFanoutDispatcherTest {
                 MessageFanoutDispatcher.isOfflineRecipientMessage(
                         "metrafish is not online", "holidaze"),
                 "the name and the phrase have to be adjacent");
+        assertFalse(
+                MessageFanoutDispatcher.isOfflineRecipientMessage(
+                        "metrafish: holidaze is not online", "holidaze"),
+                "the line has to start with the name");
     }
 
     @Test

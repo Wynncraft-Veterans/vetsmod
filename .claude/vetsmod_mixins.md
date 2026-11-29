@@ -8,13 +8,15 @@ originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 
 22 registered entries — 20 mixins plus two accessor interfaces — all client-side (under `src/client/java/org/wynnvets/mixin/client/`), in two configs: 21 in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json) and `LaurelBarMixin` alone in the non-required [vetsmod.laurels.mixins.json](../src/client/resources/vetsmod.laurels.mixins.json). Grouped by subpackage below.
 
+Every injector asks `ServerConnectionListener.onWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
+
 ## Chat (3)
 
 ### ChatLogMixin
 [ChatLogMixin](../src/client/java/org/wynnvets/mixin/client/chat/ChatLogMixin.java)
 - **Target:** `@Mixin(ChatComponent.class)`
 - **Method:** `addMessage(Component)` at `@At("HEAD")`, `cancellable=true`
-- **Purpose:** Main chat pipeline hook. Runs once per line, on the HUD component only (`ChatHookGate.shouldRun` is the first statement and skips Wynntils Chat Tabs' per-tab re-adds), then streamer-mode observe → log → guild state detect → mod-initiated response suppression → five-rewriter chain → a line left on screen is counted toward the `Prepend` badge dedup (`LocalChatDispatch.countServerLine`). The observe call is **first**, before logging and before the internal-dispatch check; [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §"ChatLogMixin — the single-argument addMessage hook" owns the full step list
+- **Purpose:** Main chat pipeline hook. Runs once per line, on the HUD component only (after the Wynncraft gate, `ChatHookGate.shouldRun` skips Wynntils Chat Tabs' per-tab re-adds), then streamer-mode observe → log → guild state detect → mod-initiated response suppression → five-rewriter chain → a line left on screen is counted toward the `Prepend` badge dedup (`LocalChatDispatch.countServerLine`). The observe call is **first**, before logging and before the internal-dispatch check; [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §"ChatLogMixin — the single-argument addMessage hook" owns the full step list
 - **Why:** Centralizes chat interception; blocks mod-internal dispatch loops (ThreadLocal `INTERNAL_CHAT_DISPATCH`); suppresses `/gu stats`, `/gu rank`, `/v`, `/find` echo feedback (the `/gu rank` test, `isStaffRankCheckMessage`, delegates to `GuildStateManager.isStaffRankReply`, so it hides the same three replies `StaffRankChecker` recognises, the guildless one included); delegates to rewriters
 
 ### AnimatedChatMixin
@@ -38,8 +40,8 @@ originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 [UnlockCommandMixin](../src/client/java/org/wynnvets/mixin/client/command/UnlockCommandMixin.java)
 - **Target:** `@Mixin(ClientPacketListener.class)`
 - **Method:** `sendCommand(String command)` at `@At("HEAD")`, `cancellable=true`
-- **Purpose:** Intercepts `/unlock` and `/unlock <key>` before the server. It matches a command that starts with `unlock` in any letter case (so `/Unlock <key>` too), followed by a space or the end. It cancels the send and hands the key to `GuildStateManager.tryUnlock`; checking the key's shape, storing it in `vetsAuthKey` and sending the `auth` frame are `UnlockManager`'s.
-- **Why:** The key is a bearer token issued by dazebot's `/vetsmod` Discord command, and is meant never to reach the Wynncraft server. Server-side validation happens asynchronously via dazebot HTTP introspection — see [vetsmod_guild_system.md §4](vetsmod_guild_system.md) and [vetsmod_networking.md §8](vetsmod_networking.md).
+- **Purpose:** Intercepts `/unlock` and `/unlock <key>` before the server. It matches a command that starts with `unlock` in any letter case (so `/Unlock <key>` too), followed by a space or the end. Off Wynncraft it leaves the command to that server, except that it cancels one whose argument is key-shaped (`GuildStateManager.isUnlockKeyShaped`) and prints a red line. On Wynncraft it cancels the send and hands the key to `GuildStateManager.tryUnlock`; checking the key's shape, storing it in `vetsAuthKey` and sending the `auth` frame are `UnlockManager`'s.
+- **Why:** The key is a bearer token issued by dazebot's `/vetsmod` Discord command, and is meant never to reach a game server. Server-side validation happens asynchronously via dazebot HTTP introspection — see [vetsmod_guild_system.md §4](vetsmod_guild_system.md) and [vetsmod_networking.md §8](vetsmod_networking.md).
 
 ## Extras (1)
 
@@ -78,7 +80,7 @@ originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 
 Retro's HUD is not a mixin: `RetroHud` replaces vanilla's HUD elements through Fabric's `HudElementRegistry`, and reads which bar vanilla draws above the hotbar through `accessors.GuiAccessor` below.
 
-The hovered-slot, container-background, effects and item-model mixins run on every server, where Wynntils' events do not reach, so each gates on `RetroModeManager.isLiveOnWynncraft()` (the pack is live and the game is on Wynncraft), not on `isPackLive()` alone. The reload mixin gates on nothing: the injector decides.
+The hovered-slot, container-background, effects and item-model mixins run on every server, where Wynntils' events do not reach, so each gates on `RetroModeManager.isLiveOnWynncraft()` (the pack is live and the game is on Wynncraft), not on `isPackLive()` alone. The reload mixin gates on nothing: the injector decides, and off Wynncraft it leaves a reload that holds a server pack alone.
 
 ### RetroItemModelResolverMixin
 [RetroItemModelResolverMixin](../src/client/java/org/wynnvets/mixin/client/retro/RetroItemModelResolverMixin.java)

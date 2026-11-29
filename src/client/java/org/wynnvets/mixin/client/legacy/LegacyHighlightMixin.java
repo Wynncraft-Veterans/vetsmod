@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.items.LegacyItemHandler;
+import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Detects whether the server sends new-format tooltip styles, and captures the
@@ -37,6 +38,7 @@ public class LegacyHighlightMixin {
     @Inject(method = "renderSlot", at = @At("HEAD"))
     private void vetsmod$detectNewTooltipStyles(
             GuiGraphics guiGraphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+        if (!ServerConnectionListener.onWynncraft()) return;
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return;
         // BEGIN PATCH(old-server-compat): Remove this block.
@@ -50,7 +52,9 @@ public class LegacyHighlightMixin {
     @Inject(method = "renderTooltip(Lnet/minecraft/client/gui/GuiGraphics;II)V", at = @At("HEAD"))
     private void vetsmod$captureHoveredItem(
             GuiGraphics guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
-        if (hoveredSlot != null && hoveredSlot.hasItem()) {
+        if (ServerConnectionListener.onWynncraft()
+                && hoveredSlot != null
+                && hoveredSlot.hasItem()) {
             LegacyItemHandler.setHoveredItem(hoveredSlot.getItem());
             LegacyItemHandler.currentHoveredSlot = hoveredSlot;
         } else {

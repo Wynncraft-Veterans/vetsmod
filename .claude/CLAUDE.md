@@ -174,7 +174,7 @@ ChatMessageEvent.Match                     // chat interception (.Edit is unused
 WorldStateEvent                            // world join trigger
 StyledText, ComponentUtils, McUtils
 McUtils.mc() / .player() / .screen()       // client access; see project_wynntils.md, McUtils
-Managers.Connection.getConnectionState()   // on Wynncraft? gates the v1 sockets and GuildChatDispatcher's prefix intercept, not UnlockCommandMixin's /unlock (ServerConnectionListener.onWynncraft)
+Managers.Connection.getConnectionState()   // on Wynncraft? reached only through ServerConnectionListener.onWynncraft(), which every hook asks (see Off Wynncraft)
 ```
 
 ## Config keys
@@ -190,6 +190,12 @@ Managers.Connection.getConnectionState()   // on Wynncraft? gates the v1 sockets
 `ChatLogMixin` (HEAD of vanilla `ChatComponent.addMessage`) runs the rewriter chain in this order: `EncourageUpdateRewriter` → `StaffGuildAlertRewriter` → `StaffChannelMessageRewriter` → `ServerGuildChatRewriter` → `SpoilerRewriter`. First match wins and cancels the vanilla call. Spoiler runs **last** on purpose — lines `ServerGuildChatRewriter` consumes above it (rank remaps, and supporters while glints are shown) are already spoiler-processed there, through `MessageBodyFormatter.formatMessageBody`. `WarningFrameRenderer` (in `chat/`) is not part of this chain: `OutboundDisplayHandler` calls it for server-pushed `warning` frames.
 
 Rank pills are invisible PUA sequences, not images. A codepoint's meaning is **frame-scoped** — `U+E003` is the private-message separator despite sitting in the same `U+E000` block that spells lowercase letters inside a pill — so decode from the frame inward and never map a bare codepoint to a character. Encode and decode through [`PillCodec`](../src/client/java/org/wynnvets/chat/PillCodec.java); the blocks, the four sequences, and the captured-log evidence are in [vetsmod_pua_pills.md](vetsmod_pua_pills.md).
+
+## Off Wynncraft
+
+vetsmod does nothing on any other server or in singleplayer, so nothing another server sends can reach its code. `ServerConnectionListener.onWynncraft()` is the one test. Wynntils' events already fire only on Wynncraft; what runs everywhere asks it: each mixin injector, each Fabric callback, the `/wv` and `/motd` registration (Fabric asks at each login), every poller run (`PollingService.pollOnlyWhile`; a Wynncraft join catches up) and the sockets. `WynncraftGateTripwireTest` fails the build on a mixin injector or Fabric callback that does not, and lists the exempt classes with their reasons. It answers `false` before `CLIENT_STARTED`, so it is safe from anywhere.
+
+Four things still happen elsewhere, none fed by a server: the main-menu panoramas, retro's downloads and reloads (a reload holding another server's pack gets no retro pack), Wynntils' settings being put back, and `UnlockCommandMixin` stopping a key-shaped `/unlock` so the key reaches no other server.
 
 ## Guild rank-change alerts
 

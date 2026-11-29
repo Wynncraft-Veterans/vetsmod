@@ -14,6 +14,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.BossEvent;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mixin.client.accessors.BossHealthOverlayAccessor;
 import org.wynnvets.mwe.anni.mode.AnniMode;
@@ -175,10 +176,10 @@ public final class VetsBossBarManager {
     }
 
     private static void tickInner() {
-        // Mode gate. SILENT is a strict no-op (per spec). It also stops the snapshot pings,
-        // since FlashTracker queues one only while the bar is up.
+        // Mode gate. SILENT is a strict no-op (per spec), as is any other server. It also stops the
+        // snapshot pings, since FlashTracker queues one only while the bar is up.
         AnniMode mode = AnniModeManager.current();
-        if (mode == AnniMode.SILENT) {
+        if (mode == AnniMode.SILENT || !ServerConnectionListener.onWynncraft()) {
             if (active) deactivate();
             return;
         }

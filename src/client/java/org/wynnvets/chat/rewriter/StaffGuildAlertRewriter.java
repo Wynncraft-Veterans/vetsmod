@@ -6,10 +6,10 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import org.wynnvets.chat.ChatChannels;
 import org.wynnvets.chat.GuildChatLine;
 import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.MessageBodyFormatter;
-import org.wynnvets.chat.NickResolver;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
 
 /**
@@ -96,17 +96,8 @@ public final class StaffGuildAlertRewriter {
      * @return {@code true} if the message was rewritten (caller should cancel)
      */
     public static boolean tryRewrite(Component message, String messageString) {
-        GuildChatLine.Parsed parsed = GuildChatLine.parse(messageString);
-        if (parsed == null) {
-            return false;
-        }
-
-        // The parsed username may be a Wynncraft nickname (e.g. "Wencrobat"
-        // instead of "Wenweia").  Resolve the true username from hover text
-        // so the staff check works for nicknamed players.
-        String senderUsername = NickResolver.realUsernameOrFallback(message, parsed.username());
-
-        if (!isCurrentStaffSender(senderUsername)) {
+        GuildChatLine.Parsed parsed = ChatChannels.guildLine(message, messageString);
+        if (parsed == null || !isCurrentStaffSender(parsed.username())) {
             return false;
         }
 

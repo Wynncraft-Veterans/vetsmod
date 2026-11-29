@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.fetcher.polling.SupportersPoller;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.outline.AnniOutlineRegistry;
 import org.wynnvets.mwe.anni.outline.AnniOutlineTicker;
 import org.wynnvets.rendering.nametag.NametagAnimator;
@@ -108,7 +109,7 @@ public class NametagMixin {
             at = @At("TAIL"))
     private void vetsmod$rewriteNameTag(
             Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
-        applyOverride(state, entity, false);
+        if (ServerConnectionListener.onWynncraft()) applyOverride(state, entity, false);
     }
 
     /**
@@ -148,7 +149,7 @@ public class NametagMixin {
             CameraRenderState cameraRenderState,
             Operation<Void> original) {
         Entity entity = ((EntityRenderStateExtension) state).getEntity();
-        applyOverride(state, entity, true);
+        if (ServerConnectionListener.onWynncraft()) applyOverride(state, entity, true);
         original.call(instance, state, poseStack, submitNodeCollector, cameraRenderState);
     }
 

@@ -322,6 +322,22 @@ public final class PillCodec {
                 || (type == Character.UNASSIGNED && codePoint > 0xFFFF);
     }
 
+    /** Strips every codepoint {@link #isCustomGlyph(int)} classifies as resource-pack glyph art. */
+    public static String stripCustomGlyphs(String text) {
+        if (text == null) return "";
+        StringBuilder sb = new StringBuilder(text.length());
+        int i = 0;
+        while (i < text.length()) {
+            int cp = text.codePointAt(i);
+            int charCount = Character.charCount(cp);
+            if (!isCustomGlyph(cp)) {
+                sb.appendCodePoint(cp);
+            }
+            i += charCount;
+        }
+        return sb.toString();
+    }
+
     /**
      * Whether {@code text} already contains PUA codepoints, i.e. has been
      * encoded as a pill (by either side) and must not be encoded again.

@@ -9,9 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.VetsConfig;
@@ -163,18 +161,12 @@ public final class GhostsPromptHandler {
         mc.execute(
                 () -> {
                     MutableComponent suggestion =
-                            Component.literal("[We suggest: /toggle ghosts none]")
-                                    .withStyle(
-                                            s ->
-                                                    s.withColor(ChatFormatting.GRAY)
-                                                            .withUnderlined(true)
-                                                            .withClickEvent(
-                                                                    new ClickEvent.SuggestCommand(
-                                                                            "/toggle ghosts none"))
-                                                            .withHoverEvent(
-                                                                    new HoverEvent.ShowText(
-                                                                            Component.literal(
-                                                                                    "Hides players from other worlds, easier to see."))));
+                            ChatUtils.clickSuggest(
+                                            "[We suggest: /toggle ghosts none]",
+                                            "/toggle ghosts none",
+                                            "Hides players from other worlds, easier to see.",
+                                            ChatFormatting.GRAY)
+                                    .withStyle(ChatFormatting.UNDERLINE);
                     MutableComponent msg =
                             Component.literal(lead)
                                     .withStyle(ChatFormatting.AQUA)

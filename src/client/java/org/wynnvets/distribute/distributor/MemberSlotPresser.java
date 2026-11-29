@@ -96,6 +96,9 @@ public final class MemberSlotPresser {
     private static volatile int pendingContainerId;
     private static volatile boolean awaitingRefresh;
 
+    /** The name on the tile the batch's first press went to; empty until one has arrived. */
+    private static volatile String pendingTile = "";
+
     /** Monotonic token so a stale scheduled timeout doesn't trip a later run. */
     private static volatile int timeoutToken;
 
@@ -128,7 +131,8 @@ public final class MemberSlotPresser {
      * and invokes {@code onComplete} {@link #PRESS_DELAY_TICKS} after the
      * last press is confirmed by a refresh event. Can stop early: if no
      * Members screen is open when a press is due &mdash; checked by title,
-     * so a Members menu reopened under a new id still counts &mdash; or a
+     * so a Members menu reopened under a new id still counts &mdash; if the
+     * slot has come to hold another member, or if a
      * press's refresh is not observed within {@link #REFRESH_TIMEOUT_TICKS},
      * a yellow chat line says how many presses went out and the callback
      * runs then. A {@code count} that is not positive runs it at once.
@@ -161,25 +165,23 @@ public final class MemberSlotPresser {
     private static void sendPressAndArm(int slot, Resource resource, int total, int sent) {
         AbstractContainerScreen<?> screen = MembersGui.currentByTitle();
         if (screen == null) {
-            VetsLogger.debug(
-                    "MemberSlotPresser: members screen gone after {}/{} presses", sent, total);
-            ChatUtils.sendLocalMessage(
-                    Component.literal(
-                                    "Send stopped after "
-                                            + sent
-                                            + "/"
-                                            + total
-                                            + ": the Members menu is not open.")
-                            .withStyle(ChatFormatting.YELLOW));
-            // Run the callback, as the timeout does: a chained caller
+            // The callback runs, as the timeout's does: a chained caller
             // (DistributionQueue) then finds the menu gone and stops the run.
-            Runnable cb = takePendingOnComplete();
-            if (cb != null) cb.run();
+            stop(sent, total, "the Members menu is not open");
             return;
         }
 
         int containerId = screen.getMenu().containerId;
         List<ItemStack> items = screen.getMenu().getItems();
+        // A refresh can put another member under the slot. A tile that has not
+        // arrived yet says nothing, so it is not held against the batch.
+        String tile = MembersGui.tileName(items.get(slot));
+        if (sent == 0 || pendingTile.isEmpty()) {
+            pendingTile = tile;
+        } else if (!tile.isEmpty() && !tile.equals(pendingTile)) {
+            stop(sent, total, "the menu now has " + tile + " there");
+            return;
+        }
         ContainerUtils.pressKeyOnSlot(slot, containerId, resource.hotbarButton(), items);
         VetsLogger.debug(
                 "MemberSlotPresser: sent press {}/{} on slot {} of container {}",
@@ -195,6 +197,16 @@ public final class MemberSlotPresser {
         pendingContainerId = containerId;
         awaitingRefresh = true;
         armRefreshTimeout(sent + 1, total);
+    }
+
+    /** Ends the batch early, saying why, and runs its callback. */
+    private static void stop(int sent, int total, String why) {
+        VetsLogger.debug("MemberSlotPresser: stopped after {}/{} presses: {}", sent, total, why);
+        ChatUtils.sendLocalMessage(
+                Component.literal("Send stopped after " + sent + "/" + total + ": " + why + ".")
+                        .withStyle(ChatFormatting.YELLOW));
+        Runnable cb = takePendingOnComplete();
+        if (cb != null) cb.run();
     }
 
     private static void armRefreshTimeout(int sentSoFar, int total) {

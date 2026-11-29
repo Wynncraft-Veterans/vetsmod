@@ -42,6 +42,7 @@ class PollingServiceTest {
         // The interrupt case arms the caller's flag deliberately and asserts it itself;
         // clear whatever is left so it cannot leak into the next test's awaits.
         Thread.interrupted();
+        PollingService.pollOnlyWhile(() -> true);
         if (service != null) {
             service.stop();
             service = null;
@@ -285,5 +286,65 @@ class PollingServiceTest {
             Thread.sleep(TICK_MILLIS);
         }
         assertFalse(service.isRunning(), "a schedule ended by a VirtualMachineError still ran");
+    }
+
+    // ----- pollOnlyWhile and pollStaleNow -----
+
+    @Test
+    void aRefusedRunIsSkippedAndTheScheduleGoesOn() throws InterruptedException {
+        AtomicBoolean allowed = new AtomicBoolean();
+        AtomicInteger runs = new AtomicInteger();
+        CountDownLatch ran = new CountDownLatch(1);
+        PollingService.pollOnlyWhile(allowed::get);
+        service =
+                new PollingService(
+                        "VetsMod-Test-Refused",
+                        () -> {
+                            runs.incrementAndGet();
+                            ran.countDown();
+                        },
+                        0,
+                        TICK_MILLIS,
+                        TimeUnit.MILLISECONDS);
+        service.start();
+        Thread.sleep(QUIET_MILLIS);
+        assertEquals(0, runs.get(), "refused");
+
+        allowed.set(true);
+        assertTrue(ran.await(5, TimeUnit.SECONDS), "a later tick runs");
+    }
+
+    @Test
+    void pollStaleNowRunsAServiceWhoseOnlyRunWasRefusedAndNotAgain() throws InterruptedException {
+        AtomicBoolean allowed = new AtomicBoolean();
+        AtomicInteger runs = new AtomicInteger();
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch ran = new CountDownLatch(1);
+        PollingService.pollOnlyWhile(
+                () -> {
+                    boolean answer = allowed.get();
+                    asked.countDown();
+                    return answer;
+                });
+        service =
+                new PollingService(
+                        "VetsMod-Test-Stale",
+                        () -> {
+                            runs.incrementAndGet();
+                            ran.countDown();
+                        },
+                        0,
+                        1,
+                        TimeUnit.HOURS);
+        service.start();
+        assertTrue(asked.await(5, TimeUnit.SECONDS), "the first run was refused");
+
+        allowed.set(true);
+        PollingService.pollStaleNow();
+        assertTrue(ran.await(5, TimeUnit.SECONDS));
+
+        PollingService.pollStaleNow();
+        Thread.sleep(QUIET_MILLIS);
+        assertEquals(1, runs.get(), "a run less than a period ago is fresh");
     }
 }

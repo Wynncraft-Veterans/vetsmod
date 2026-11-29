@@ -12,11 +12,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.wynnvets.fetcher.polling.PollingService;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.util.HttpClients;
 
 /**
  * Cached fetcher for the anni zone — the union of 48-block discs
@@ -99,30 +98,21 @@ public final class AnniZone {
 
     private static volatile List<DiscCentre> centres = Collections.emptyList();
     private static volatile boolean cold = true;
-    private static volatile boolean started = false;
 
-    private static ScheduledExecutorService scheduler;
+    private static final PollingService SERVICE =
+            new PollingService(
+                    "vetsmod-anni-zone",
+                    AnniZone::refresh,
+                    0L,
+                    REFRESH_INTERVAL_SECONDS,
+                    TimeUnit.SECONDS);
 
     private AnniZone() {}
 
     /** Start the periodic fetcher. Idempotent. Runs an initial pull
      *  immediately so cold-start isn't gated on the 60 s interval. */
     public static void start() {
-        if (started) return;
-        started = true;
-        scheduler =
-                Executors.newSingleThreadScheduledExecutor(
-                        r -> {
-                            Thread t = new Thread(r, "vetsmod-anni-zone");
-                            t.setDaemon(true);
-                            return t;
-                        });
-        scheduler.scheduleAtFixedRate(
-                PollingService.guard("vetsmod-anni-zone", AnniZone::refresh),
-                0L,
-                REFRESH_INTERVAL_SECONDS,
-                TimeUnit.SECONDS);
-        VetsLogger.debug("AnniZone started");
+        if (SERVICE.start()) VetsLogger.debug("AnniZone started");
     }
 
     /** Predicate: is the given block-space (x, z) within any cached
@@ -211,7 +201,7 @@ public final class AnniZone {
                             .timeout(Duration.ofSeconds(HTTP_TIMEOUT_SECONDS))
                             .GET()
                             .build();
-            HttpResponse<String> resp = HTTP_CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = HTTP_CLIENT.send(req, HttpClients.text());
             if (resp.statusCode() != 200) {
                 VetsLogger.debug("AnniZone refresh: HTTP {}", resp.statusCode());
                 return;

@@ -565,6 +565,7 @@ rows below show the distribution form.
 | Members menu closed by the server mid-walk | `MembersListWalker.onMenuClose` | yellow "Distribution stopped: the Members menu closed." | no, by design: the run stops |
 | Bound Members menu gone when the walker's scan runs | `MembersListWalker.scanAndPaginate` | yellow "Distribution stopped: the Members menu is not open." (a Members menu still on top is closed first) | no, by design: the run stops |
 | Walk makes no progress for 200 ticks — for example a Members menu that never opens, or a Next Page click whose reply the walker never sees | `MembersListWalker`'s stall watchdog | yellow "Distribution stopped: the objectives walk timed out." (the reason is the one the caller passed to `armWalk`: `StreakCrawl` passes "the streak walk timed out") | no, by design: the run stops, and the walker disarms, so a later Members menu cannot bind it |
+| Another member under the slot when the next press in a batch fires: a refresh reordered the page or turned it. The name is compared with the first press's, and a tile that has not arrived is let pass | `MemberSlotPresser.sendPressAndArm` | yellow "Send stopped after N/M: the menu now has X there." | yes |
 | Members screen gone when the next press in a batch fires | `MemberSlotPresser.sendPressAndArm` | yellow "Send stopped after N/M: the Members menu is not open." | yes, and the run then stops: a multi-recipient run at its next pop, the literal-name head in its completion |
 
 † All four searcher rows end in `MembersListSearcher.invokeNotFound`,

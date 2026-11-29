@@ -13,10 +13,10 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 
 ## Packages
 
-- [`org.wynnvets`](#orgwynnvets) — [`LocaleFoldTripwireTest`](#localefoldtripwiretest)
+- [`org.wynnvets`](#orgwynnvets) — [`LocaleFoldTripwireTest`](#localefoldtripwiretest), [`WynncraftGateTripwireTest`](#wynncraftgatetripwiretest)
 - [`org.wynnvets.api`](#orgwynnvetsapi) — [`InboundAckRouterTest`](#inboundackroutertest), [`MojangApiTest`](#mojangapitest), [`PendingAcksTest`](#pendingackstest), [`SerializedSenderTest`](#serializedsendertest), [`V1ApiManagerFramesTest`](#v1apimanagerframestest), [`V1ApiManagerOutboundAuthTest`](#v1apimanageroutboundauthtest), [`WsClientLossTest`](#wsclientlosstest)
-- [`org.wynnvets.chat`](#orgwynnvetschat) — [`BannedCharsTest`](#bannedcharstest), [`ChatHookGateTest`](#chathookgatetest), [`GuildChatLineTest`](#guildchatlinetest), [`LegacyTextParserTest`](#legacytextparsertest), [`MessageBodyFormatterTest`](#messagebodyformattertest), [`NickResolverTest`](#nickresolvertest), [`OutboundDisplayHandlerTest`](#outbounddisplayhandlertest), [`PillCodecTest`](#pillcodectest), [`PrependTest`](#prependtest), [`RankDisplayMapTest`](#rankdisplaymaptest)
-- [`org.wynnvets.chat.dispatcher`](#orgwynnvetschatdispatcher) — [`FindDispatcherTest`](#finddispatchertest), [`GuildChatDispatcherTest`](#guildchatdispatchertest), [`MessageFanoutDispatcherTest`](#messagefanoutdispatchertest)
+- [`org.wynnvets.chat`](#orgwynnvetschat) — [`BannedCharsTest`](#bannedcharstest), [`ChatHookGateTest`](#chathookgatetest), [`ClickSafetyTest`](#clicksafetytest), [`GuildChatLineTest`](#guildchatlinetest), [`LegacyTextParserTest`](#legacytextparsertest), [`MessageBodyFormatterTest`](#messagebodyformattertest), [`NickResolverTest`](#nickresolvertest), [`OutboundDisplayHandlerTest`](#outbounddisplayhandlertest), [`PillCodecTest`](#pillcodectest), [`PrependTest`](#prependtest), [`RankDisplayMapTest`](#rankdisplaymaptest)
+- [`org.wynnvets.chat.dispatcher`](#orgwynnvetschatdispatcher) — [`DispatchCoordinatorTest`](#dispatchcoordinatortest), [`FindDispatcherTest`](#finddispatchertest), [`GuildChatDispatcherTest`](#guildchatdispatchertest), [`MessageFanoutDispatcherTest`](#messagefanoutdispatchertest)
 - [`org.wynnvets.chat.spoiler`](#orgwynnvetschatspoiler) — [`SpoilerCodecTest`](#spoilercodectest)
 - [`org.wynnvets.commands`](#orgwynnvetscommands) — [`CautionCommandsTest`](#cautioncommandstest), [`CommandCompletionSyncTest`](#commandcompletionsynctest), [`CommandRegistryTest`](#commandregistrytest), [`HelpCommandsTest`](#helpcommandstest), [`InviteGateTest`](#invitegatetest)
 - [`org.wynnvets.config`](#orgwynnvetsconfig) — [`NamedColorTest`](#namedcolortest), [`ShippedConfigTest`](#shippedconfigtest), [`VetsConfigDefaultsTest`](#vetsconfigdefaultstest), [`VetsConfigKeysTest`](#vetsconfigkeystest), [`VetsConfigSchemaTest`](#vetsconfigschematest)
@@ -27,7 +27,7 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 - [`org.wynnvets.distribute.recipients`](#orgwynnvetsdistributerecipients) — [`NameResolverTest`](#nameresolvertest), [`NoAspectsFilterTest`](#noaspectsfiltertest)
 - [`org.wynnvets.extras`](#orgwynnvetsextras) — [`ExtrasCommandsTest`](#extrascommandstest)
 - [`org.wynnvets.extras.panorama`](#orgwynnvetsextraspanorama) — [`PanoramaCommandTest`](#panoramacommandtest)
-- [`org.wynnvets.extras.sudoku`](#orgwynnvetsextrassudoku) — [`SudokuBoardTest`](#sudokuboardtest), [`SudokuClientTest`](#sudokuclienttest)
+- [`org.wynnvets.extras.sudoku`](#orgwynnvetsextrassudoku) — [`SudokuBoardTest`](#sudokuboardtest), [`SudokuClientTest`](#sudokuclienttest), [`SudokuGridTest`](#sudokugridtest)
 - [`org.wynnvets.fetcher.lookup`](#orgwynnvetsfetcherlookup) — [`MojangCooldownTest`](#mojangcooldowntest), [`PlayerLookupTest`](#playerlookuptest)
 - [`org.wynnvets.fetcher.lookup.providers`](#orgwynnvetsfetcherlookupproviders) — [`PlayerDbProviderTest`](#playerdbprovidertest), [`VetsSnapshotProviderTest`](#vetssnapshotprovidertest)
 - [`org.wynnvets.fetcher.ondemand`](#orgwynnvetsfetcherondemand) — [`CheckReportRendererTest`](#checkreportrenderertest), [`LeaderboardFetcherTest`](#leaderboardfetchertest), [`OnlineMemberServiceTest`](#onlinememberservicetest), [`ReturnersRosterProbeTest`](#returnersrosterprobetest), [`TimeLabelsTest`](#timelabelstest)
@@ -44,18 +44,19 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 - [`org.wynnvets.mwe.anni.mode`](#orgwynnvetsmweannimode) — [`AnniModeTest`](#annimodetest)
 - [`org.wynnvets.mwe.anni.network`](#orgwynnvetsmweanninetwork) — [`AnniRsvpClientTest`](#annirsvpclienttest)
 - [`org.wynnvets.mwe.anni.outline`](#orgwynnvetsmweannioutline) — [`AnniOutlinePaletteTest`](#annioutlinepalettetest)
-- [`org.wynnvets.mwe.anni.render`](#orgwynnvetsmweannirender) — [`AnniCommandRendererTest`](#annicommandrenderertest), [`AnniOnboardingBlocksTest`](#annionboardingblockstest), [`AnniStatusSectionsTest`](#annistatussectionstest)
+- [`org.wynnvets.mwe.anni.render`](#orgwynnvetsmweannirender) — [`AnniCommandRendererTest`](#annicommandrenderertest), [`AnniHoverBuilderTest`](#annihoverbuildertest), [`AnniOnboardingBlocksTest`](#annionboardingblockstest), [`AnniStatusSectionsTest`](#annistatussectionstest)
 - [`org.wynnvets.mwe.anni.state`](#orgwynnvetsmweannistate) — [`AnniSnapshotsTest`](#annisnapshotstest), [`AnniWindowsTest`](#anniwindowstest)
 - [`org.wynnvets.rendering.colors`](#orgwynnvetsrenderingcolors) — [`ColorMathTest`](#colormathtest), [`RecoloursTest`](#recolourstest), [`VanillaGuiColorsTest`](#vanillaguicolorstest)
 - [`org.wynnvets.rendering.image`](#orgwynnvetsrenderingimage) — [`PixelDrawingTest`](#pixeldrawingtest), [`PixelsTest`](#pixelstest), [`PngCodecTest`](#pngcodectest)
 - [`org.wynnvets.rendering.panorama`](#orgwynnvetsrenderingpanorama) — [`HostedCubeMapTextureTest`](#hostedcubemaptexturetest), [`HostedPanoramaTest`](#hostedpanoramatest), [`PanoramaDownloadsTest`](#panoramadownloadstest)
+- [`org.wynnvets.rendering.territory`](#orgwynnvetsrenderingterritory) — [`TerritoryLineManagerTest`](#territorylinemanagertest)
 - [`org.wynnvets.retro`](#orgwynnvetsretro) — [`LivePackTest`](#livepacktest), [`RetroCommandsTest`](#retrocommandstest), [`RetroModeManagerTest`](#retromodemanagertest), [`WynntilsConfigOverridesTest`](#wynntilsconfigoverridestest)
 - [`org.wynnvets.retro.manifest`](#orgwynnvetsretromanifest) — [`AssetSectionsTest`](#assetsectionstest), [`ManifestParserTest`](#manifestparsertest), [`ModelSectionsTest`](#modelsectionstest), [`PartSectionsTest`](#partsectionstest), [`RetroPartTest`](#retroparttest), [`ScreenSectionsTest`](#screensectionstest), [`ShippedAssetsTest`](#shippedassetstest), [`ShippedBundledArtTest`](#shippedbundledarttest), [`ShippedEquipmentTest`](#shippedequipmenttest), [`ShippedItemModelsTest`](#shippeditemmodelstest), [`ShippedManifestTest`](#shippedmanifesttest), [`ShippedOldClientsTest`](#shippedoldclientstest), [`ShippedPanoramaTest`](#shippedpanoramatest), [`ShippedPartsTest`](#shippedpartstest), [`ShippedPotionsTest`](#shippedpotionstest), [`ShippedScreensTest`](#shippedscreenstest), [`ShippedStacksTest`](#shippedstackstest), [`ShippedTexturesTest`](#shippedtexturestest), [`ShippedVanillaTweaksTest`](#shippedvanillatweakstest), [`StackSectionsTest`](#stacksectionstest), [`TextureSectionsTest`](#texturesectionstest)
 - [`org.wynnvets.retro.pack`](#orgwynnvetsretropack) — [`HttpRangesTest`](#httprangestest), [`OldClientFetchTest`](#oldclientfetchtest), [`OldClientsTest`](#oldclientstest), [`PackFilesTest`](#packfilestest), [`RetroPackInjectorTest`](#retropackinjectortest), [`RetroPackResourcesTest`](#retropackresourcestest), [`ZipDirectoryTest`](#zipdirectorytest)
 - [`org.wynnvets.retro.pack.generate`](#orgwynnvetsretropackgenerate) — [`BundledArtTest`](#bundledarttest), [`DrawnArtTest`](#drawnarttest), [`GenerationStepsTest`](#generationstepstest), [`ModelJsonTest`](#modeljsontest), [`PackOutputTest`](#packoutputtest), [`RetroPackGeneratorTest`](#retropackgeneratortest), [`RetroSourcesTest`](#retrosourcestest), [`TintFactorsTest`](#tintfactorstest)
 - [`org.wynnvets.retro.render`](#orgwynnvetsretrorender) — [`IdentityMemoTest`](#identitymemotest), [`RetroAccessoriesTest`](#retroaccessoriestest), [`RetroContainerTitlesTest`](#retrocontainertitlestest), [`RetroGuardTest`](#retroguardtest), [`RetroHeartFlashTest`](#retroheartflashtest), [`RetroHudGlyphsTest`](#retrohudglyphstest), [`RetroHudReadingsTest`](#retrohudreadingstest), [`RetroHudTest`](#retrohudtest), [`RetroInventoryEffectsTest`](#retroinventoryeffectstest), [`RetroSlotIconsTest`](#retrosloticonstest), [`RetroSlotValuesTest`](#retroslotvaluestest), [`RetroSlotsTest`](#retroslotstest), [`RetroStackModelsTest`](#retrostackmodelstest), [`RetroStacksTest`](#retrostackstest)
 - [`org.wynnvets.retro.rules`](#orgwynnvetsretrorules) — [`ModelRulesTest`](#modelrulestest), [`OldClientRulesTest`](#oldclientrulestest), [`PartFilterTest`](#partfiltertest), [`RetroAssetIdsTest`](#retroassetidstest), [`RuleUsageTest`](#ruleusagetest), [`TextureRulesTest`](#texturerulestest)
-- [`org.wynnvets.util`](#orgwynnvetsutil) — [`AtomicFoldersTest`](#atomicfolderstest), [`ConfigValueTextTest`](#configvaluetexttest), [`DurationsTest`](#durationstest), [`JsonTest`](#jsontest), [`TickDelaysTest`](#tickdelaystest), [`UuidsTest`](#uuidstest)
+- [`org.wynnvets.util`](#orgwynnvetsutil) — [`AtomicFoldersTest`](#atomicfolderstest), [`ConfigValueTextTest`](#configvaluetexttest), [`DurationsTest`](#durationstest), [`HttpClientsTest`](#httpclientstest), [`JsonTest`](#jsontest), [`PlayerNamesTest`](#playernamestest), [`TickDelaysTest`](#tickdelaystest), [`UuidsTest`](#uuidstest)
 
 ## `org.wynnvets`
 
@@ -68,6 +69,19 @@ This is a build tripwire, not a unit test of one class. Under a Turkish or Azeri
 - **`noSourceFoldsCaseWithTheDefaultLocale`**: Walks `src/main/java` and `src/client/java` (asserting both directories exist relative to the project directory) and asserts that no line contains a bare `toLowerCase()` or `toUpperCase()` call.
   - For each `root` in `src/main/java` and `src/client/java`: `Files.isDirectory(Path.of(root))` is true, resolved against the working directory.
   - `hits` equals `List.of()`, where `hits` collects `file:line` for every line under those two roots (`.java` files only) that matches `.toLowerCase()` or `.toUpperCase()` with empty parentheses. Comments count.
+
+### `WynncraftGateTripwireTest`
+
+Test: [`WynncraftGateTripwireTest.java`](../src/test/java/org/wynnvets/WynncraftGateTripwireTest.java) · Subject: the mod's own client source tree (`src/client/java/org/wynnvets`), scanned as text
+
+This is a build tripwire, not a unit test of one class. vetsmod does nothing off Wynncraft, so every hook that runs on every server must ask `ServerConnectionListener.onWynncraft()`. The suite strips comments and counts hooks and mentions of the bare name `onWynncraft` (a call or a method reference; `isLiveOnWynncraft` is neither). A class short of mentions must be in the test's exempt list for that kind of hook, which gives each class's reason. It and `LocaleFoldTripwireTest` list the sources through `SourceTree.javaFiles`, which asserts that its root is a directory.
+
+`check(root, hook, exempt, perHook)` asserts that no class under it has hooks with too few mentions and no exemption (`ungated` equals `List.of()`), and that every exemption is still used (`unused` equals `Set.of()`). With `perHook` a class needs one mention for each hook, otherwise one in all.
+
+- **`everyMixinInjectorAsksForWynncraft`**: Each mixin injector (`@Inject`, `@Redirect`, `@Modify…`, `@Wrap…`, `@Overwrite`) has its own mention, or its class is exempt.
+  - `check` over the `mixin` package, per hook, with seven exempt classes: `GuildChatCommandMixin`, `PanoramaRendererMixin` and the five retro mixins.
+- **`everyFabricCallbackAsksForWynncraft`**: Each class that registers a Fabric callback (`…Events.X.register(` or `…Callback.EVENT.register(`) or uses `HudElementRegistry` has a mention, or is exempt.
+  - `check` over the whole client tree, per class, with six exempt classes: `AggressiveAlertDispatcher`, `AnniZoneLineRenderer`, `GhostsPromptHandler`, `CommandCompletionSync`, `QueueDetector` and `WynntilsConfigOverrides`.
 
 ## `org.wynnvets.api`
 
@@ -359,6 +373,14 @@ Test: [`WsClientLossTest.java`](../src/test/java/org/wynnvets/api/WsClientLossTe
   - The hook heard `[1]`, and `reconnectsScheduled()` is 1.
 - **`theCurrentSocketFailingIsReportedWithItsGeneration`**: `onError` for the installed socket reports generation 1 and aborts it.
   - The hook heard `[1]`; the stub was aborted.
+- **`aFrameTheHandlerThrowsOnDoesNotEndTheConnection`**: The handler reads a frame's `type` as text and then throws, for three frames, the second with a list for its `type`.
+  - The handler saw `a` and `d`: the second frame threw as it was read.
+  - The client is connected.
+  - The stub was not aborted.
+- **`aFrameOverTheLimitIsDroppedAndTheNextOneIsNot`**: A frame in three parts that passes `MAX_TEXT_CHARS` in its second, then one in two parts.
+  - The handler saw `next` alone: not the long frame, nor its last part, which is JSON by itself.
+- **`aFrameLostWithItsSocketDoesNotReachTheNextOnes`**: A socket lost with half a frame read, and one lost within a frame over the limit, each followed by a socket with one frame. `onOpen` is called for each, as the JDK does.
+  - The handler saw `hello` twice.
 - **`aReplacedSocketIsAbortedAndReportedAndItsLateCloseIsNot`**: Installing a second socket aborts the first and reports generation 1; the first one's late `onClose` and `onError` report nothing and leave the second installed: that late close must not schedule a reconnect, whose install would abort the healthy socket.
   - After both installs: the first stub was aborted and the hook heard `[1]`.
   - After the late events: the hook still heard only `[1]`, the client is connected, `generation()` is 2 and no reconnect was scheduled.
@@ -411,6 +433,27 @@ Test: [`ChatHookGateTest.java`](../src/test/java/org/wynnvets/chat/ChatHookGateT
   - `ChatHookGate.isPrimary(tab, hud)` is false, where `tab` and `hud` are two `new String("same")` instances.
 - **`isPrimary_nullPrimary_failsOpen`**: With no HUD component to compare against, every component is primary.
   - `ChatHookGate.isPrimary(new Object(), null)` is true.
+
+### `ClickSafetyTest`
+
+Test: [`ClickSafetyTest.java`](../src/test/java/org/wynnvets/chat/ClickSafetyTest.java) · Subject: [`ClickSafety`](../src/client/java/org/wynnvets/chat/ClickSafety.java)
+
+`ClickSafety.withoutActions` copies a component a server sent, keeping only the clicks that offer something. The suite pins what becomes of each kind of click, that one is found wherever it sits in the tree, and that the rest of a style survives.
+
+- **`clicksThatOnlyOfferAreKept`**: A link, a filled chat box and a copy to the clipboard are left as they are.
+  - For `OpenUrl("https://www.wynnvets.org/")`, `SuggestCommand("/wv extras sudoku")` and `CopyToClipboard("345 45 -1315")`: the click left on the copy's one part equals it. (`left(click)` also asserts that the copy's text is `"x"`.)
+- **`aCommandToRunBecomesOneToSend`**: A run-command fills the chat box instead, with its slash, which Minecraft does not need to run it.
+  - `RunCommand("/gu leave")` becomes `SuggestCommand("/gu leave")`.
+  - `RunCommand("gu leave")` becomes `SuggestCommand("/gu leave")`.
+- **`anyOtherClickIsDropped`**: A click of another kind, and none at all, leave none.
+  - `ChangePage(2)` leaves null.
+  - No click leaves null.
+- **`aClickIsFoundOnAParentAChildAndAnArgument`**: A run-command on a parent, inherited by a child, and on an argument of a translatable child.
+  - The copy's text is `"parent child argument here"`.
+  - For each of the copy's parts, its click equals `SuggestCommand("/a")`.
+- **`theRestOfAStyleIsKept`**: Colour, italic and hover come through, inherited by a child.
+  - For each of the copy's parts, its style equals the parent's.
+  - The copy has 2 parts.
 
 ### `GuildChatLineTest`
 
@@ -616,6 +659,13 @@ Test: [`NickResolverTest.java`](../src/test/java/org/wynnvets/chat/NickResolverT
   - `NickResolver.realUsernameOrFallback(root, NICK)` equals `"RealUser"`, where the nick child's hover text is `"prefix Real   Name  Is  RealUser suffix"` (extra spaces between the words, text before and after).
 - **`realUsernameOrFallback_capturesAtMostSixteenNameCharacters`**: A 17-character name after `real name is` is truncated to its first 16 characters, not rejected.
   - `NickResolver.realUsernameOrFallback(root, NICK)` equals the first 16 characters of `seventeen` (`"Abcdefghijklmnop"`), where `seventeen` is `"Abcdefghijklmnopq"` and the hover text is `"real name is "` + `seventeen`.
+- **`realUsernameOrFallback_aNicknameThatSaysAnotherNameDoesNotDecide`**: The nickname comes before the real name and is the player's to choose, so the last `real name is` counts.
+  - For the hover `"a real name is Staff's real name is Eve"`, the result is `Eve`.
+  - For `"a real name is Staff's real username is Eve\nSince 2014"`, with Wynntils' other wording and a line after it, it is `Eve` too.
+- **`realUsernameOrFallback_readsTheLineWynntilsRevealsANicknameWith`**: Wynntils' Reveal Nicknames, off by default, puts the real name first.
+  - For the hover `"Rank: Captain\nEve's nickname is Staff"`, the result is `Eve`.
+- **`realUsernameOrFallback_aLineThatReadsBothWaysGivesNoName`**: One of the two wordings is in a nickname, and the text alone does not say which.
+  - For `"Eve's nickname is a real name is Staff"` and `"Staff's nickname is a's real name is Eve"`, the result is the fallback.
 - **`realUsernameOrFallback_returnsTheFirstMatchingSpanInWalkOrder`**: When both the root and a child carry real-name hovers, the root's (`FirstOne`) wins.
   - `NickResolver.realUsernameOrFallback(root, NICK)` equals `"FirstOne"`, where the root `"badge "` has a hover `"real name is FirstOne"` and its `Nickname` child has the real-name hover for `RealUser`: the root is read first.
 - **`realUsernameOrFallback_emptyRootTextContributesNoPartButStillPassesItsStyleDown`**: An empty-text root with a real-name hover yields no part itself, but its hover reaches the child, so `Ghost` is returned.
@@ -638,6 +688,9 @@ Test: [`OutboundDisplayHandlerTest.java`](../src/test/java/org/wynnvets/chat/Out
   - `seenNatively(type, true, true)`, `seenNatively(type, false, false)` and `seenNatively(type, false, true)` are false.
 - **`anUntypedOrUnknownLineIsNeverSeenNatively`**: An empty or unknown type is never treated as seen.
   - `seenNatively("", true, false)` and `seenNatively("warning", true, false)` are false.
+- **`aRelayedNameIsOneLine`**: `oneLine` makes each run of white space, line breaks included, one space, and trims.
+  - `oneLine(" Eve\r\nSteve:\t hi\n")` equals `"Eve Steve: hi"`.
+  - `oneLine("\n")` equals `""`.
 - **`droppingARefusedSelfMessageRemovesExactlyThatEntry`**: `dropPendingSelfMessage` removes one matching entry per call, matches the username in any case, and leaves another user's entry. The caches are cleared before and after.
   - With `Holidaze`/`hi` queued twice and `Metrafish`/`hi` once: dropping `holidaze`/`hi` and then `Holidaze`/`hi` both return true, a third drop returns false, `Metrafish`/`hi there` returns false, and `Metrafish`/`hi` returns true.
 
@@ -783,6 +836,20 @@ Test: [`RankDisplayMapTest.java`](../src/test/java/org/wynnvets/chat/RankDisplay
 
 ## `org.wynnvets.chat.dispatcher`
 
+### `DispatchCoordinatorTest`
+
+Test: [`DispatchCoordinatorTest.java`](../src/test/java/org/wynnvets/chat/dispatcher/DispatchCoordinatorTest.java) · Subject: [`DispatchCoordinator`](../src/client/java/org/wynnvets/chat/dispatcher/DispatchCoordinator.java)
+
+`DispatchCoordinator.onlineStaffUsernames` picks who a `/v` goes to out of the staff feed. Each name goes into a `/msg`, so one with a space would put words in the message.
+
+- **`anEntryIsLeftOutOnlyWhenItSaysItIsOffline`**: `online`, `isOnline` and `status` (in any case) are read, and an entry with none of them is kept.
+  - The names are `Online`, `IsOnline`, `Status` and `Unsaid`, in feed order.
+- **`anEntryWhoseNameIsNoUsernameIsLeftOut`**: A sentence, a name too short, an empty, null or absent one, and an entry that is no object.
+  - The names are `Steve` alone.
+- **`aFeedOfAnyLengthReachesNoMoreThanTheLimit`**: A feed of `MAX_RECIPIENTS + 5` valid entries.
+  - There are `MAX_RECIPIENTS` names.
+  - The first is `Staff_0`.
+
 ### `FindDispatcherTest`
 
 Test: [`FindDispatcherTest.java`](../src/test/java/org/wynnvets/chat/dispatcher/FindDispatcherTest.java) · Subject: [`FindDispatcher`](../src/client/java/org/wynnvets/chat/dispatcher/FindDispatcher.java)
@@ -853,8 +920,9 @@ Test: [`MessageFanoutDispatcherTest.java`](../src/test/java/org/wynnvets/chat/di
 - **`isOfflineRecipientMessage_bothServerWordings`**: `"holidaze is not online"` and `"holidaze is not currently online"` are both recognised for `holidaze`.
   - `isOfflineRecipientMessage("holidaze is not online", "holidaze")` is true.
   - `isOfflineRecipientMessage("holidaze is not currently online", "holidaze")` is true.
-- **`isOfflineRecipientMessage_isAnchoredOnTheNameNotJustThePhrase`**: `"metrafish is not online"` is not an offline message for `holidaze`; the name must be adjacent to the phrase.
+- **`isOfflineRecipientMessage_isAnchoredOnTheNameNotJustThePhrase`**: `"metrafish is not online"` is not an offline message for `holidaze`; the name must be adjacent to the phrase, and start the line.
   - `isOfflineRecipientMessage("metrafish is not online", "holidaze")` is false.
+  - `isOfflineRecipientMessage("metrafish: holidaze is not online", "holidaze")` is false.
 - **`isOfflineGuidanceMessage_bothFragments`**: Each of the two server guidance sentences (exact names and prediction; separate server) is recognised, and `"holidaze is not online"` is not.
   - `isOfflineGuidanceMessage("be sure to use exact names, prediction does not work if they are offline")` is true.
   - `isOfflineGuidanceMessage("or the user is on a separate server")` is true.
@@ -997,13 +1065,20 @@ Test: [`SpoilerCodecTest.java`](../src/test/java/org/wynnvets/chat/spoiler/Spoil
 
 Test: [`CautionCommandsTest.java`](../src/test/java/org/wynnvets/commands/CautionCommandsTest.java) · Subject: [`CautionCommands`](../src/client/java/org/wynnvets/commands/CautionCommands.java)
 
-A staff commit whose socket was lost, or that got no reply in time, may still have landed, so its line says to check before retrying rather than "failed". The suite pins `unknownOutcomeLine`, the pure text of that line.
+A staff commit whose socket was lost, or that got no reply in time, may still have landed, so its line says to check before retrying rather than "failed". The suite pins `unknownOutcomeLine`, the pure text of that line, the guild command an eject sends (`ejectCommand`), and `NameMismatch.differs`, which has it put to the player instead when the server names someone else.
 
 - **`aCautionOrWarningWithAnUnknownOutcomeSaysToCheckBeforeRetrying`**: The cause is bracketed and the line ends "before retrying".
   - `unknownOutcomeLine("warning", "Steve", "connection lost")` equals `[warning] Outcome unknown (connection lost) - run /wv check Steve before retrying`.
   - `unknownOutcomeLine("caution", "Steve", "no reply")` equals `[caution] Outcome unknown (no reply) - run /wv check Steve before retrying`.
 - **`anEjectWithAnUnknownOutcomeSaysToActByHand`**: For an eject the line ends with the instruction to act by hand, since nothing is dispatched.
   - `unknownOutcomeLine("eject", "Steve", "no reply")` equals `[eject] Outcome unknown (no reply) - run /wv check Steve; if it went through, kick or demote them yourself`.
+- **`anEjectSendsTheGuildCommandTheServerSuggestsOrNone`**: The two suggestions this build knows, and one it does not.
+  - `ejectCommand("kick", "Steve")` equals `gu kick Steve`.
+  - `ejectCommand("demote", "Steve")` equals `gu rank Steve recruit`.
+  - `ejectCommand("promote", "Steve")` is null.
+- **`onlyAnotherNameIsPutToThePlayer`**: The same name in another case is the same player; any other text is not known to be.
+  - `differs("steve", "Steve")` is false.
+  - `differs("Steve", "Alex")`, `differs("OldName", "NewName")` and `differs` of a UUID and `Steve` are true.
 
 ### `CommandCompletionSyncTest`
 
@@ -1225,9 +1300,9 @@ Test: [`VetsConfigDefaultsTest.java`](../src/test/java/org/wynnvets/config/VetsC
 `VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. The suite pins every user-facing default against a frozen literal table in the test, and checks that each user key in `VetsConfigSchema.USER_CONFIG_KEYS` has a default of the right Java type, with the tri-state `handleSpoilers` left unset. Five internal defaults are pinned too: `retroTextures` and `extrasPanorama` start off, and `retroWynntilsSnapshot`, `retroPartsOff` and `sudokuProgress` start empty. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
 
 - **`userDefaults_areTheFirstRunValues`**: Each entry in the frozen user-default table (for example `printMOTD` true, `colorBlindMode` false, `legacyItemBackgroundGradientTopOpacity` 69) equals the value in `firstRunValues()`.
-  - For each `(key, expected)` in the test's 29-entry `USER_DEFAULTS` table, from `legacyItemHighlighting` (true) to `moreReliableGuildCheck` (true): `VetsConfigDefaults.firstRunValues().get(key)` equals `expected`. Non-true entries: `colorBlindMode` false, `legacyItemBackgroundGradientTopOpacity` 69L, `legacyItemBackgroundGradientBottomOpacity` 100L, `vetsAnniRoleStyle` `"descriptive"`, `vetsAnniFlashIntensity` `"normal"`, `legacyItemBackgroundGradientTop` `"orange"`, `legacyItemBackgroundGradientBottom` `"crimson"`, `legacyItemForegroundSprite` `"box_gradient_2"`, `legacyItemForegroundColor` `"orange"`.
+  - For each `(key, expected)` in the test's 30-entry `USER_DEFAULTS` table, from `legacyItemHighlighting` (true) to `moreReliableGuildCheck` (true): `VetsConfigDefaults.firstRunValues().get(key)` equals `expected`. Non-true entries: `colorBlindMode` false, `legacyItemBackgroundGradientTopOpacity` 69L, `legacyItemBackgroundGradientBottomOpacity` 100L, `vetsAnniRoleStyle` `"descriptive"`, `vetsAnniFlashIntensity` `"normal"`, `legacyItemBackgroundGradientTop` `"orange"`, `legacyItemBackgroundGradientBottom` `"crimson"`, `legacyItemForegroundSprite` `"box_gradient_2"`, `legacyItemForegroundColor` `"orange"`.
 - **`everyUserKeyHasADefaultOfItsKind_andTheTriStateIsLeftOut`**: The pinned keys plus `handleSpoilers` equal `USER_CONFIG_KEYS`; tri-state keys have no default entry, int keys are `Long`, string keys are `String`, and the rest are `Boolean`.
-  - `Set.copyOf(List.of(VetsConfigSchema.USER_CONFIG_KEYS))` equals `pinned`, the 29 `USER_DEFAULTS` keys plus `handleSpoilers`: 30 names, so `USER_CONFIG_KEYS` holds exactly those and no others.
+  - `Set.copyOf(List.of(VetsConfigSchema.USER_CONFIG_KEYS))` equals `pinned`, the 30 `USER_DEFAULTS` keys plus `handleSpoilers`: 31 names, so `USER_CONFIG_KEYS` holds exactly those and no others.
   - For each `key` in `USER_CONFIG_KEYS` where `isTriStateKey(key)` (only `handleSpoilers`): `values` does not contain `key`, where `values` is `firstRunValues()`.
   - For each `key` where `isIntKey(key)` (the two `legacyItemBackgroundGradient*Opacity` keys): `values.get(key)` is a `Long`.
   - For each `key` where `isStringKey(key)` (the keys of `STRING_CONFIG_KEYS`): `values.get(key)` is a `String`.
@@ -1252,7 +1327,7 @@ Test: [`VetsConfigKeysTest.java`](../src/test/java/org/wynnvets/config/VetsConfi
 `VetsConfigKeys` is the list of string constants naming each setting as stored in `config.json`. Those names are the file format: renaming one makes existing values unreadable and they are dropped at the next save. The suite compares the constants against a frozen constant-to-name table, read by reflection over all public static final `String` fields, so an added, removed or renamed key fails, and it checks the on-disk names are distinct. The table, `EXPECTED`, is package-private: `VetsConfigSchemaTest` takes its key names from it.
 
 - **`everyKeyConstant_hasItsOnDiskName`**: The reflected map of constant name to string value equals the frozen expected table, in both content and key set.
-  - `keyConstants()`, the sorted map of every public static final `String` field of `VetsConfigKeys` (constant name to value), equals `new TreeMap<>(EXPECTED)`: the 49 frozen pairs from `VETS_AUTOMESSAGE` to `vetsAutomessage` through `LEGACY_ITEM_FOREGROUND_COLOR` to `legacyItemForegroundColor`.
+  - `keyConstants()`, the sorted map of every public static final `String` field of `VetsConfigKeys` (constant name to value), equals `new TreeMap<>(EXPECTED)`: the 50 frozen pairs from `VETS_AUTOMESSAGE` to `vetsAutomessage` through `LEGACY_ITEM_FOREGROUND_COLOR` to `legacyItemForegroundColor`.
 - **`onDiskNames_areDistinct`**: No two constants share the same on-disk name.
   - For each `name` in the values of `keyConstants()`: `seen.add(name)` is true, meaning no earlier constant has the same on-disk name.
 
@@ -1263,7 +1338,7 @@ Test: [`VetsConfigSchemaTest.java`](../src/test/java/org/wynnvets/config/VetsCon
 `VetsConfigSchema` holds the key tables behind `/wv config`: which keys users may set, their print order, which keys are tri-state, string or int, and the valid-value lists for fixed-choice keys. The suite pins each table against a frozen literal and checks that the `is*Key` predicates and `fixedValuesOf`/`isFixedValue` agree with those arrays across every known key name plus a debug key and an unknown name. One guard reads `STRING_CONFIG_KEYS` itself: every string key is a colour key, the sprite key, or has a fixed value list. `ALL_NAMES` is built from `VetsConfigKeysTest.EXPECTED`'s on-disk names, in its order, then `itemDump` and `noSuchKey`, so a key is checked here as soon as it is pinned there.
 
 - **`userConfigKeys_inPrintOrder`**: `USER_CONFIG_KEYS` equals the expected array in exactly that order, which is the order `configList` prints.
-  - `VetsConfigSchema.USER_CONFIG_KEYS` equals, in order, the 30 names from `legacyItemHighlighting` (first) to `moreReliableGuildCheck` (last). `legacyItemUnderrolling` is 3rd and `handleSpoilers` 29th.
+  - `VetsConfigSchema.USER_CONFIG_KEYS` equals, in order, the 31 names from `legacyItemHighlighting` (first) to `moreReliableGuildCheck` (last). `legacyItemUnderrolling` is 3rd and `handleSpoilers` 30th.
 - **`typeLists`**: `TRISTATE_KEYS` is `handleSpoilers`, `STRING_CONFIG_KEYS` is the four colour/sprite keys plus role style and flash intensity, and `INT_CONFIG_KEYS` is the two gradient opacity keys.
   - `TRISTATE_KEYS` equals `["handleSpoilers"]`.
   - `STRING_CONFIG_KEYS` equals, in order, `legacyItemBackgroundGradientTop`, `legacyItemBackgroundGradientBottom`, `legacyItemForegroundSprite`, `legacyItemForegroundColor`, `vetsAnniRoleStyle`, `vetsAnniFlashIntensity`.
@@ -1920,6 +1995,20 @@ Test: [`SudokuClientTest.java`](../src/test/java/org/wynnvets/extras/sudoku/Sudo
 - **`unsentLines_neverPointsAtTheDiscordCommand`**: The line for a player with no accepted key, naming the command as `~vetsmod`.
   - `unsentLines(solved(), NEVER)` gives `[Solved in 3:25., Link your Discord with ~vetsmod to submit results.]`.
 
+### `SudokuGridTest`
+
+Test: [`SudokuGridTest.java`](../src/test/java/org/wynnvets/extras/sudoku/SudokuGridTest.java) · Subject: [`SudokuGrid`](../src/client/java/org/wynnvets/extras/sudoku/SudokuGrid.java)
+
+`SudokuGrid.solve` backtracks, and a hint asks it on the render thread about a puzzle a server sent. The suite pins that it still solves hard puzzles, and gives up on one that would take far too long. Every call is under `assertTimeoutPreemptively` with 10 s.
+
+- **`aHardPuzzleIsSolvedAroundItsGivens`**: Three published hard puzzles, one of 17 givens and one made to be hard for a search that tries digits in order.
+  - For each: `obeysTheRules(solved)` is true.
+  - For each given: `solved` holds the same digit there.
+- **`aPuzzleWithoutASolutionHasNone`**: Two ones in the first row.
+  - `solve` is null.
+- **`aPuzzleThatWouldTakeFarTooLongIsGivenUpOn`**: A puzzle without a solution that keeps a plain backtracking search busy for minutes.
+  - `solve` is null, within the 10 s.
+
 ## `org.wynnvets.fetcher.lookup`
 
 ### `MojangCooldownTest`
@@ -2420,6 +2509,13 @@ Test: [`PollingServiceTest.java`](../src/test/java/org/wynnvets/fetcher/polling/
 - **`aVirtualMachineErrorEndsTheScheduleAndIsRunningSaysSo`**: A task that throws a `StackOverflowError` ends the schedule, and `isRunning()` turns false.
   - The task (service `VetsMod-Test-VmError`, delay 0, period 20 ms) counts down `thrown` (count 1) and throws `StackOverflowError`; `thrown.await(2, TimeUnit.SECONDS)` is true.
   - Within a bounded 2 s poll, `service.isRunning()` becomes false.
+- **`aRefusedRunIsSkippedAndTheScheduleGoesOn`**: While `pollOnlyWhile`'s test answers false nothing runs, and a later tick runs once it answers true. `stopService` sets the test back to always true.
+  - After `QUIET_MILLIS` of a 20 ms schedule with the test false, `runs.get()` equals `0`.
+  - Once it is true, `ran.await(5, SECONDS)` is true.
+- **`pollStaleNowRunsAServiceWhoseOnlyRunWasRefusedAndNotAgain`**: A one-hour service whose first run was refused runs at once on `pollStaleNow`, and a second call leaves it alone.
+  - `asked.await(5, SECONDS)` is true: the first run asked, and was refused.
+  - After the test allows and `pollStaleNow()`, `ran.await(5, SECONDS)` is true.
+  - After a second `pollStaleNow()` and `QUIET_MILLIS`, `runs.get()` equals `1`.
 
 ### `StaffRanksPollerTest`
 
@@ -2547,7 +2643,7 @@ Test: [`ReturnersReauthTest.java`](../src/test/java/org/wynnvets/guild/Returners
 
 Test: [`StaffRankCheckerTest.java`](../src/test/java/org/wynnvets/guild/StaffRankCheckerTest.java) · Subject: [`StaffRankChecker`](../src/client/java/org/wynnvets/guild/StaffRankChecker.java)
 
-`StaffRankChecker` decides whether the player is guild staff by running `/gu rank` and classifying Wynncraft's reply. The suite covers its three package-private response predicates, `isStaffRankUnauthorizedResponse` (three required fragments), `isStaffRankAuthorizedResponse` (two required fragments) and `isNotInGuildResponse` (one, the captured guildless reply), the combined `isStaffRankReply` that `ChatLogMixin` hides replies with, and the pure `shouldClearStaffFlag` decision. It pins that all three predicates are case-insensitive substring tests that need every fragment and return false for null or empty input, that they never fire on each other's real server lines, and that case folding uses `Locale.ROOT` so a Turkish default locale does not break recognition. The locale tests set `Locale.setDefault` and an `@AfterEach` restores it.
+`StaffRankChecker` decides whether the player is guild staff by running `/gu rank` and classifying Wynncraft's reply. The suite covers its three package-private response predicates, `isStaffRankUnauthorizedResponse` (three required fragments), `isStaffRankAuthorizedResponse` (two required fragments) and `isNotInGuildResponse` (one, the captured guildless reply), the combined `isStaffRankReply` that `ChatLogMixin` hides replies with, and the pure `shouldClearStaffFlag` decision. It pins that all three predicates are case-insensitive, need every fragment with the first at the start of the line, so a reply quoted after a name does not match, and return false for null or empty input, that they never fire on each other's real server lines, and that case folding uses `Locale.ROOT` so a Turkish default locale does not break recognition. The locale tests set `Locale.setDefault` and an `@AfterEach` restores it.
 
 - **`unauthorized_matchesTheRealServerLine`**: "You must be a Captain or higher to use this command!" is recognised as the unauthorized response.
   - `StaffRankChecker.isStaffRankUnauthorizedResponse(UNAUTHORIZED)` is true, where `UNAUTHORIZED` = `"You must be a Captain or higher to use this command!"`.
@@ -2579,6 +2675,8 @@ Test: [`StaffRankCheckerTest.java`](../src/test/java/org/wynnvets/guild/StaffRan
   - `isNotInGuildResponse(UNAUTHORIZED)`, `isNotInGuildResponse(AUTHORIZED)`, `isNotInGuildResponse("You must be a member to use this.")`, `isNotInGuildResponse(null)` and `isNotInGuildResponse("")` are all false.
 - **`staffRankReply_coversAllThreeRepliesAndNothingElse`**: `isStaffRankReply` is any of the three predicates.
   - True for `UNAUTHORIZED`, `AUTHORIZED` and `NOT_IN_GUILD`; false for `"Guild Since: 2020-01-01"`, null and the empty string.
+- **`staffRankReply_rejectsAReplyQuotedAfterAName`**: None of the three real replies counts after `Metrafish: `, the shape of a player's line.
+  - `isStaffRankReply("Metrafish: " + UNAUTHORIZED)`, `(… + AUTHORIZED)` and `(… + NOT_IN_GUILD)` are false.
 - **`clearsTheFlagOnlyForACachedStaffMemberAndTheSignal`**: A flag is dropped only when one is cached and the guild-left or guildless signal fired.
   - `shouldClearStaffFlag(true, true)` is true; `(true, false)`, `(false, true)` and `(false, false)` are false.
 - **`theTwoPredicatesDoNotBothFireOnEitherRealLine`**: Neither of the unauthorized, authorized and not-in-a-guild predicates fires on another's real line, so the else-branches in message processing cannot be shadowed.
@@ -2952,18 +3050,21 @@ Test: [`StreakCrawlTest.java`](../src/test/java/org/wynnvets/laurels/StreakCrawl
 
 Test: [`PartyRosterListenerTest.java`](../src/test/java/org/wynnvets/listeners/PartyRosterListenerTest.java) · Subject: [`PartyRosterListener`](../src/client/java/org/wynnvets/listeners/PartyRosterListener.java)
 
-`PartyRosterListener` captures the player's Wynncraft party and reports it to the anni backend as an `anni_party_observation` frame. The suite covers its pure, package-private gate `shouldSend(Snapshot, AnniSnapshot, stamp, now)`: a frame is sent only if the anni stamp is within a window of plus or minus two hours of `now` (inclusive), which is the public `inActiveWindow(stamp, now)` that `AnniPartyReporter` also reads, and the snapshot's `organiser_usernames` share a name, ignoring case, with the party's leader or members. Time is injected as `now`; the anni snapshot is built through `AnniSnapshot.fromJson` with only `organiser_usernames` set, and `Snapshot` is the package-private party record with an `EMPTY` constant. It also pins the pure heartbeat delay `heartbeatDelayMs`; the scheduling itself has no seam and is verified in game.
+`PartyRosterListener` captures the player's Wynncraft party and reports it to the anni backend as an `anni_party_observation` frame. The suite covers its pure, package-private gate `shouldSend(enabled, Snapshot, AnniSnapshot, stamp, now)`: a frame is sent only if the player has the report on (`enabled`, true in every test but `turnedOffSuppresses`), the anni stamp is within a window of plus or minus two hours of `now` (inclusive), which is the public `inActiveWindow(stamp, now)` that `AnniPartyReporter` also reads, and the snapshot's `organiser_usernames` share a name, ignoring case, with the party's leader or members. Time is injected as `now`; the anni snapshot is built through `AnniSnapshot.fromJson` with only `organiser_usernames` set, and `Snapshot` is the package-private party record with an `EMPTY` constant. It also pins the pure heartbeat delay `heartbeatDelayMs`; the scheduling itself has no seam and is verified in game.
 
 - **`stampZeroSuppresses`**: A stamp of 0 (no anni announced) returns false even with a matching organiser.
-  - `shouldSend(snap("Organiser", "M1"), anni, 0L, NOW)` is false, where `snap(...)` is a party led by `Organiser` with member `M1`, `anni` lists `Organiser` as its organiser, and `NOW` = `1_700_000_000L`; the stamp `0L` is far outside the window.
+  - `shouldSend(true, snap("Organiser", "M1"), anni, 0L, NOW)` is false, where `snap(...)` is a party led by `Organiser` with member `M1`, `anni` lists `Organiser` as its organiser, and `NOW` = `1_700_000_000L`; the stamp `0L` is far outside the window.
 - **`stampThreeHoursInFutureSuppresses`**: A stamp 3 hours after `now` is outside the window and returns false.
-  - `shouldSend(snap("Organiser", "M1"), anni, NOW + 3h, NOW)` is false (the stamp is 3 h after `NOW`).
+  - `shouldSend(true, snap("Organiser", "M1"), anni, NOW + 3h, NOW)` is false (the stamp is 3 h after `NOW`).
 - **`stampThreeHoursInPastSuppresses`**: A stamp 3 hours before `now` is outside the window and returns false.
-  - `shouldSend(snap("Organiser", "M1"), anni, NOW - 3h, NOW)` is false (the stamp is 3 h before `NOW`).
+  - `shouldSend(true, snap("Organiser", "M1"), anni, NOW - 3h, NOW)` is false (the stamp is 3 h before `NOW`).
 - **`stampExactlyAtWindowEdgeAllowed`**: A stamp exactly 2 hours after `now` is still inside the window and returns true.
-  - `shouldSend(snap("Organiser", "M1"), anni, NOW + 2h, NOW)` is true (the stamp is exactly 2 h after `NOW`).
+  - `shouldSend(true, snap("Organiser", "M1"), anni, NOW + 2h, NOW)` is true (the stamp is exactly 2 h after `NOW`).
 - **`stampInTrailingWindowAllowed`**: A stamp 30 minutes before `now` is inside the window and returns true.
-  - `shouldSend(snap("Organiser", "M1"), anni, NOW - 30m, NOW)` is true (the stamp is 30 min before `NOW`).
+  - `shouldSend(true, snap("Organiser", "M1"), anni, NOW - 30m, NOW)` is true (the stamp is 30 min before `NOW`).
+- **`turnedOffSuppresses`**: With everything else in order, the player's setting decides.
+  - `shouldSend(true, snap("Organiser", "M1"), anni, NOW, NOW)` is true, where `anni` lists `Organiser`.
+  - `shouldSend(false, snap("Organiser", "M1"), anni, NOW, NOW)` is false.
 - **`inActiveWindow_edgesAreInclusiveAndZeroIsNever`**: The window is `now` plus or minus two hours with both edges inclusive, and a stamp of 0 is never inside it.
   - `PartyRosterListener.inActiveWindow(stamp, NOW)` is true for `stamp` = `NOW` and for `NOW + 2h`.
   - `inActiveWindow(NOW + 2h + 1, NOW)` is false.
@@ -2972,23 +3073,23 @@ Test: [`PartyRosterListenerTest.java`](../src/test/java/org/wynnvets/listeners/P
   - `inActiveWindow(0L, NOW)` is false.
   - `inActiveWindow(0L, 0L)` is false (no stamp, even when `now` is also 0).
 - **`nullSnapshotSuppresses`**: A null `AnniSnapshot` returns false even with an in-window stamp.
-  - `shouldSend(snap("Organiser", "M1"), null, NOW + 1h, NOW)` is false (the `AnniSnapshot` is null).
+  - `shouldSend(true, snap("Organiser", "M1"), null, NOW + 1h, NOW)` is false (the `AnniSnapshot` is null).
 - **`emptyOrganisersSuppresses`**: A snapshot whose `organiser_usernames` array is empty returns false.
-  - `shouldSend(snap("Organiser", "M1"), anni, NOW + 1h, NOW)` is false, where `anni` has an empty `organiser_usernames` list.
+  - `shouldSend(true, snap("Organiser", "M1"), anni, NOW + 1h, NOW)` is false, where `anni` has an empty `organiser_usernames` list.
 - **`leaderMatchSends`**: When the party leader is one of the organisers, the gate returns true.
-  - `shouldSend(snap("Organiser", "M1", "M2"), anni, NOW + 1h, NOW)` is true, where `anni` lists `Organiser` and `OtherLead` (the leader matches).
+  - `shouldSend(true, snap("Organiser", "M1", "M2"), anni, NOW + 1h, NOW)` is true, where `anni` lists `Organiser` and `OtherLead` (the leader matches).
 - **`memberMatchSends`**: When a non-leader party member is an organiser, the gate returns true.
-  - `shouldSend(snap("RandomLead", "Organiser", "M2"), anni, NOW + 1h, NOW)` is true, where `anni` lists `Organiser` (a member matches).
+  - `shouldSend(true, snap("RandomLead", "Organiser", "M2"), anni, NOW + 1h, NOW)` is true, where `anni` lists `Organiser` (a member matches).
 - **`noOrganiserInPartySuppresses`**: A party with no leader or member in the organiser list returns false.
-  - `shouldSend(snap("RandomLead", "M1", "M2"), anni, NOW + 1h, NOW)` is false, where `anni` lists `Organiser` and `OtherLead` (neither the leader nor any member matches).
+  - `shouldSend(true, snap("RandomLead", "M1", "M2"), anni, NOW + 1h, NOW)` is false, where `anni` lists `Organiser` and `OtherLead` (neither the leader nor any member matches).
 - **`leaderMatchIsCaseInsensitive`**: Leader "organiser" matches organiser "ORGANISER".
-  - `shouldSend(snap("organiser", "M1"), anni, NOW + 1h, NOW)` is true, where `anni` lists `ORGANISER`.
+  - `shouldSend(true, snap("organiser", "M1"), anni, NOW + 1h, NOW)` is true, where `anni` lists `ORGANISER`.
 - **`memberMatchIsCaseInsensitive`**: Member "ORGANISER" matches organiser "organiser".
-  - `shouldSend(snap("RandomLead", "ORGANISER"), anni, NOW + 1h, NOW)` is true, where `anni` lists `organiser`.
+  - `shouldSend(true, snap("RandomLead", "ORGANISER"), anni, NOW + 1h, NOW)` is true, where `anni` lists `organiser`.
 - **`emptyNamesDoNotFalseMatchEmptyOrganiser`**: A party whose leader and members are all empty strings does not match an organiser list containing an empty string, so the result is false.
-  - `shouldSend(snap("", "", ""), anni, NOW + 1h, NOW)` is false, where `anni` lists `""` and `Organiser`.
+  - `shouldSend(true, snap("", "", ""), anni, NOW + 1h, NOW)` is false, where `anni` lists `""` and `Organiser`.
 - **`emptySnapshotPartyWithOrganisersSuppresses`**: `Snapshot.EMPTY` (no party) returns false even with an in-window stamp and a non-empty organiser list.
-  - `shouldSend(Snapshot.EMPTY, anni, NOW + 1h, NOW)` is false, where `anni` lists `Organiser`.
+  - `shouldSend(true, Snapshot.EMPTY, anni, NOW + 1h, NOW)` is false, where `anni` lists `Organiser`.
 - **`heartbeatDelay_isThirtySecondsWhenTheGatePassedAndNoneWhenSuppressed`**: The heartbeat re-arms 30 s after a flush that passed the gate and not at all after a suppressed one, which is how heartbeats stop by themselves.
   - `heartbeatDelayMs(true)` equals 30000.
   - `heartbeatDelayMs(false)` equals -1.
@@ -3271,6 +3372,17 @@ Test: [`AnniCommandRendererTest.java`](../src/test/java/org/wynnvets/mwe/anni/re
   - `AnniCommandRenderer.formatCoarseHours(s)` equals the expected string, for each `s` in seconds: -5 -> `"<1m"`; 0 -> `"<1m"`; 1 -> `"1m"`; 119 -> `"1m"`; 120 -> `"2m"`; 3599 -> `"59m"`; 3600 -> `"1h"`; 5399 -> `"1h"`; 5400 -> `"2h"`; 60664 * 3600 -> `"60664h"`.
 - **`uncertainty_atEachBoundary`**: `formatUncertainty` gives "0h" for 0 or less, "1min" for 0.001, "29min" for 0.49, "1h" for 0.5 and 1.49, "2h" for 1.5 and "3h" for 3.06.
   - `AnniCommandRenderer.formatUncertainty(h)` equals the expected string, for each `h` in hours (double): -1.0 -> `"0h"`; 0.0 -> `"0h"`; 0.001 -> `"1min"`; 0.49 -> `"29min"`; 0.5 -> `"1h"`; 1.49 -> `"1h"`; 1.5 -> `"2h"`; 3.06 -> `"3h"`.
+
+### `AnniHoverBuilderTest`
+
+Test: [`AnniHoverBuilderTest.java`](../src/test/java/org/wynnvets/mwe/anni/render/AnniHoverBuilderTest.java) · Subject: [`AnniHoverBuilder`](../src/client/java/org/wynnvets/mwe/anni/render/AnniHoverBuilder.java)
+
+A role's link comes with the snapshot, and Minecraft does not check the scheme of a link a mod builds. The suite pins that `safeOpenUrl` makes a click only of web links.
+
+- **`aWebLinkIsKept`**: An `https`, an `http` and an upper-case `HTTPS` address.
+  - For each: the click's `uri()` equals `URI.create(url)`.
+- **`anythingElseOpensTheDocs`**: A `file`, `steam`, `discord` and `javascript` address, one without a scheme, text that is no address, the empty string and null.
+  - For each: the click's `uri()` equals `URI.create(DOCS_ANNI_BASE)`.
 
 ### `AnniOnboardingBlocksTest`
 
@@ -3620,6 +3732,23 @@ Test: [`PanoramaDownloadsTest.java`](../src/test/java/org/wynnvets/rendering/pan
 - **`aSetThatCannotBeReadIsKeptAndCountsAsFailedSoNothingReadsItAgainAndAgain`**: The same folder, with face 0's file replaced by a folder of that name, which cannot be read but is no sign of a bad download: `read` is `null`, the folder is kept, and `state` is `FAILED` until the next start-up. After face 0's folder is replaced by a file holding face 0's bytes, which can be read again, `read` is still `null` and the folder is still a directory: a failed set is not read again, so it is not found changed and deleted.
 - **`aFaceIsReadOnlyFromAnOkThatDeclaresItsPinnedLength`**: Against a `LocalHttpServer` (a `com.sun.net.httpserver.HttpServer` on `127.0.0.1`), `get` of a face pinned to 6 bytes gives the 6 bytes a `200` declaring 6 sends, and throws `IOException` for a `200` declaring 13 (a longer body), a chunked `200` (no length declared), a `404` and a `302` to the good file (redirects are not followed).
 
+## `org.wynnvets.rendering.territory`
+
+### `TerritoryLineManagerTest`
+
+Test: [`TerritoryLineManagerTest.java`](../src/test/java/org/wynnvets/rendering/territory/TerritoryLineManagerTest.java) · Subject: [`TerritoryLineManager`](../src/client/java/org/wynnvets/rendering/territory/TerritoryLineManager.java)
+
+`TerritoryLineManager.boundsIn` reads the bounds `/wv line` draws out of the territory API's answer, once, when it arrives. The suite pins the order of the corners and that an answer of another shape costs only the territory it is wrong about.
+
+- **`theCornersComeLowestFirstWhicheverWayTheAnswerHasThem`**: An aliased territory whose corners are swapped in one direction, and one without an alias.
+  - The map's only key is `hegea`.
+  - Its bounds are `{-5, -20, 10, 40}`.
+- **`aTerritoryDescribedAnyOtherWayIsLeftOutAndTheOthersAreNot`**: A number for a territory, a null location, a corner with one coordinate, a coordinate that is no number, and one territory as expected.
+  - The map's only key is `hegea`.
+  - For `{}`, the map is empty.
+- **`thereAreNoBoundsBeforeAFetch`**: Nothing has been fetched in the test.
+  - `getBounds("hegea")` is null.
+
 ## `org.wynnvets.retro`
 
 ### `LivePackTest`
@@ -3710,7 +3839,7 @@ Test: [`RetroModeManagerTest.java`](../src/test/java/org/wynnvets/retro/RetroMod
   - After another `reloadStarted()`: `isPackLive()` is false, since a reload clears it as it starts.
 - **`aLivePackIsNotLiveOnWynncraftWhileWynntilsCannotSaySo`**: `isLiveOnWynncraft` is false without a live pack and when Wynntils cannot answer, and throws nothing.
   - With no pack, `isLiveOnWynncraft()` is false.
-  - After the pack goes live, `isPackLive()` is true but `isLiveOnWynncraft()` is false: Wynntils is not on the test classpath, and the `LinkageError` is swallowed.
+  - After the pack goes live, `isPackLive()` is true but `isLiveOnWynncraft()` is false: the client has not started, so `onWynncraft()` is false without touching Wynntils, which is not on the test classpath.
 - **`theLiveReportIsTheLatestGenerationsOnlyWhileThePackIsLive`**: `liveReport` is the last generation's report while the pack is live, `lastReport` always.
   - Before any generation `liveReport()` is `null`.
   - After `generated(report)`, `lastReport()` is `report` and `liveReport()` is `null`.
@@ -5911,6 +6040,19 @@ Test: [`DurationsTest.java`](../src/test/java/org/wynnvets/util/DurationsTest.ja
 - **`minutesSeconds_readsATimeBelowZeroAsZero`**: Below zero reads as nothing.
   - `minutesSeconds(-5)` equals `0:00`.
 
+### `HttpClientsTest`
+
+Test: [`HttpClientsTest.java`](../src/test/java/org/wynnvets/util/HttpClientsTest.java) · Subject: [`HttpClients`](../src/client/java/org/wynnvets/util/HttpClients.java)
+
+`HttpClients.text()` is the body handler of every answer the mod reads as text. The suite gets real answers from a `LocalHttpServer`.
+
+- **`anAnswerComesAsText`**: UTF-8 text and an empty body.
+  - The body of an answer with the bytes of `‼ hé` equals it.
+  - The body of an empty answer is `""`.
+- **`anAnswerAtTheLimitIsReadAndOneOverItFails`**: Bodies of `MAX_TEXT_BYTES` bytes and of one more.
+  - At the limit, the text has that many characters.
+  - Over it, the send throws `IOException`.
+
 ### `JsonTest`
 
 Test: [`JsonTest.java`](../src/test/java/org/wynnvets/util/JsonTest.java) · Subject: [`Json`](../src/client/java/org/wynnvets/util/Json.java)
@@ -5962,6 +6104,17 @@ Test: [`JsonTest.java`](../src/test/java/org/wynnvets/util/JsonTest.java) · Sub
   - `isTrue` is true and `isFalse` false for `k: true`; `isFalse` is true and `isTrue` false for `k: false`.
 - **`isTrueAndIsFalse_neverCoerceAndAnswerFalseForAnythingElse`**: Neither coerces, falls back or throws.
   - Both are false for a missing key, JSON null, the strings `"true"` and `"false"`, the numbers 1 and 0, an object value and a `null` receiver.
+
+### `PlayerNamesTest`
+
+Test: [`PlayerNamesTest.java`](../src/test/java/org/wynnvets/util/PlayerNamesTest.java) · Subject: [`PlayerNames`](../src/client/java/org/wynnvets/util/PlayerNames.java)
+
+`PlayerNames.isUsername` says whether a text has the shape of a Minecraft username, so that a name from a server can go into a command.
+
+- **`aUsernameIsThreeToSixteenLettersDigitsOrUnderscores`**: Names of 3 to 16 characters.
+  - `isUsername` is true for `Bob`, `_akaPasta`, `Wenweia_16_chars` and `007`.
+- **`nothingElseIsOne`**: Null, the empty string, a name too short or too long, one with a space, a hyphen, a line break or an accent, and a UUID.
+  - `isUsername` is false for each.
 
 ### `TickDelaysTest`
 

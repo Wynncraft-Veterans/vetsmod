@@ -19,6 +19,7 @@ import org.wynnvets.fetcher.polling.AnniSnapshotPoller;
 import org.wynnvets.fetcher.polling.AnniStampPoller;
 import org.wynnvets.fetcher.polling.LaurelPoller;
 import org.wynnvets.fetcher.polling.PolledJsonMap;
+import org.wynnvets.fetcher.polling.PollingService;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.fetcher.polling.SupportersPoller;
 import org.wynnvets.guild.GuildStateManager;
@@ -112,6 +113,8 @@ public class VetsmodClient implements ClientModInitializer {
         AggressiveAlertDispatcher.register();
         AnniZoneLineRenderer.register();
         GhostsPromptHandler.register();
+        // Each poll asks first, so nothing is fetched off Wynncraft. A join catches up.
+        PollingService.pollOnlyWhile(ServerConnectionListener::onWynncraft);
         AnniZone.start();
         SupportersPoller.start();
         StaffRanksPoller.start();
@@ -127,8 +130,14 @@ public class VetsmodClient implements ClientModInitializer {
         RetroHud.register();
         DebugKeyHandler.register();
 
-        // Register the /wv command tree (and standalone /motd alias)
-        ClientCommandRegistrationCallback.EVENT.register(CommandRegistry::register);
+        // Register the /wv command tree (and standalone /motd alias). Fabric asks at each login,
+        // so another server's login gets a tree without them.
+        ClientCommandRegistrationCallback.EVENT.register(
+                (dispatcher, registryAccess) -> {
+                    if (ServerConnectionListener.onWynncraft()) {
+                        CommandRegistry.register(dispatcher, registryAccess);
+                    }
+                });
         CommandCompletionSync.register();
 
         VetsLogger.info("Client initialized");
@@ -161,6 +170,7 @@ public class VetsmodClient implements ClientModInitializer {
      * here is kept as it is.</p>
      */
     private static void onClientStarted() {
+        ServerConnectionListener.clientStarted();
         WynntilsEventListener.register();
         GuildManageOpener.register();
         MembersListSearcher.register();

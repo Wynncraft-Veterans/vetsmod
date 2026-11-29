@@ -130,12 +130,7 @@ public final class RetroModeManager {
      * @return {@code true} while {@link #isPackLive()} and Wynntils says the game is on Wynncraft
      */
     public static boolean isLiveOnWynncraft() {
-        if (!packLive) return false;
-        try {
-            return ServerConnectionListener.onWynncraft();
-        } catch (RuntimeException | LinkageError e) {
-            return false;
-        }
+        return packLive && ServerConnectionListener.onWynncraft();
     }
 
     /**

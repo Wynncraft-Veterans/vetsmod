@@ -54,7 +54,7 @@ class RetroModeManagerTest {
         assertTrue(RetroModeManager.isPackLive());
         assertFalse(
                 RetroModeManager.isLiveOnWynncraft(),
-                "Wynntils is not on the test classpath, and nothing is thrown");
+                "the client has not started, so Wynntils, absent here, is not asked");
     }
 
     @Test
@@ -189,6 +189,6 @@ class RetroModeManagerTest {
         assertFalse(RetroModeManager.isPartLive(RetroPart.HUD), "the part is off");
         assertFalse(
                 RetroModeManager.isPartLiveOnWynncraft(RetroPart.WEAPONS),
-                "Wynntils is not on the test classpath, and nothing is thrown");
+                "the client has not started, so Wynntils, absent here, is not asked");
     }
 }

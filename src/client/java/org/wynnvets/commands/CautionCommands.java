@@ -7,11 +7,8 @@ import com.wynntils.utils.mc.McUtils;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import org.wynnvets.api.V1ApiManager;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.dispatcher.GuildChatDispatcher;
@@ -166,7 +163,8 @@ public final class CautionCommands {
      * whichever of {@code /gu kick} or {@code /gu rank ... recruit} the
      * ack's {@code suggested_dispatch} field names, over the local game
      * connection. The client never evaluates the actor's rank -- that
-     * choice is made server-side.
+     * choice is made server-side. The target is the typed name: an ack
+     * that names another is put to the player instead ({@link NameMismatch}).
      *
      * <p>That dispatch is not exclusive to this command: it lives in the
      * shared {@code renderCommitResult}, so a {@code /caution} or
@@ -263,21 +261,21 @@ public final class CautionCommands {
             MutableComponent prompt = Component.literal("  ").withStyle(ChatFormatting.GRAY);
             if (haveReason) {
                 prompt.append(
-                        clickSuggest(
+                        ChatUtils.clickSuggest(
                                 "[Confirm and send]",
                                 "/caution-go " + resolved + " " + requestedMessage,
                                 "Click to fill /caution-go with your reason, then press Enter to send.",
                                 ChatFormatting.GREEN));
             } else {
                 prompt.append(
-                                clickSuggest(
+                                ChatUtils.clickSuggest(
                                         "[Send generic warning]",
                                         "/caution-go " + resolved,
                                         "Click to fill /caution-go, then press Enter to send a generic warning DM.",
                                         ChatFormatting.GREEN))
                         .append(Component.literal("  ").withStyle(ChatFormatting.GRAY))
                         .append(
-                                clickSuggest(
+                                ChatUtils.clickSuggest(
                                         "[Type a custom warning]",
                                         "/caution-go " + resolved + " ",
                                         "This will fill /caution-go, which you can use to type your warning-text.",
@@ -363,7 +361,7 @@ public final class CautionCommands {
         }
 
         if ("eject".equals(triggered) && !suggested.isEmpty()) {
-            dispatchEjectAction(suggested, resolved);
+            dispatchEjectAction(suggested, target, resolved);
         }
     }
 
@@ -473,31 +471,41 @@ public final class CautionCommands {
 
     // ── /eject in-game dispatch ─────────────────────────────────────────
 
-    private static void dispatchEjectAction(String suggested, String target) {
+    private static void dispatchEjectAction(String suggested, String typed, String resolved) {
         LocalPlayer player = McUtils.player();
         if (player == null || player.connection == null) {
             VetsLogger.warn("Eject dispatch: no live player connection");
             return;
         }
-        String command;
-        if ("kick".equals(suggested)) {
-            command = "gu kick " + target;
-            ChatUtils.sendLocalMessage(
-                    Component.literal("Dispatching /gu kick " + target)
-                            .withStyle(ChatFormatting.RED));
-        } else if ("demote".equals(suggested)) {
-            command = "gu rank " + target + " recruit";
-            ChatUtils.sendLocalMessage(
-                    Component.literal(
-                                    "Dispatching /gu rank "
-                                            + target
-                                            + " recruit (owners will see a kick ping on discord).")
-                            .withStyle(ChatFormatting.RED));
-        } else {
+        String command = ejectCommand(suggested, resolved);
+        if (command == null) {
             VetsLogger.warn("Eject dispatch: unknown suggestion {}", suggested);
             return;
         }
+        if (NameMismatch.differs(typed, resolved)) {
+            NameMismatch.ask(
+                    typed,
+                    resolved,
+                    command,
+                    "It is recorded against them; only the guild command was not sent.");
+            return;
+        }
+        String note =
+                "demote".equals(suggested) ? " (owners will see a kick ping on discord)." : "";
+        ChatUtils.sendLocalMessage(
+                Component.literal("Dispatching /" + command + note).withStyle(ChatFormatting.RED));
         GuildChatDispatcher.sendCommandBypassed(command);
+    }
+
+    /** The guild command an ack's {@code suggested_dispatch} means, or {@code null} for one this
+     *  build does not know. */
+    // Package-private for unit tests. See CautionCommandsTest.
+    static String ejectCommand(String suggested, String name) {
+        return switch (suggested) {
+            case "kick" -> "gu kick " + name;
+            case "demote" -> "gu rank " + name + " recruit";
+            default -> null;
+        };
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────
@@ -514,15 +522,5 @@ public final class CautionCommands {
         int sp = trimmed.indexOf(' ');
         if (sp < 0) return new ParsedArgs(trimmed, "");
         return new ParsedArgs(trimmed.substring(0, sp), trimmed.substring(sp + 1).trim());
-    }
-
-    private static MutableComponent clickSuggest(
-            String text, String suggestion, String hover, ChatFormatting color) {
-        Style style =
-                Style.EMPTY
-                        .withColor(color)
-                        .withClickEvent(new ClickEvent.SuggestCommand(suggestion))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover)));
-        return Component.literal(text).withStyle(style);
     }
 }

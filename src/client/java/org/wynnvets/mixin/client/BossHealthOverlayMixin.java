@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.LerpingBossEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.bossbar.VetsBossBarManager;
 
 /**
@@ -60,7 +61,9 @@ public abstract class BossHealthOverlayMixin {
             at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private Collection<LerpingBossEvent> vetsmod$filterRenderToOurs(
             Map<UUID, LerpingBossEvent> events) {
-        if (!VetsBossBarManager.isActive()) return events.values();
+        if (!ServerConnectionListener.onWynncraft() || !VetsBossBarManager.isActive()) {
+            return events.values();
+        }
         LerpingBossEvent ours = events.get(VetsBossBarManager.barUuid());
         if (ours == null) return Collections.emptyList();
         return Collections.singletonList(ours);
