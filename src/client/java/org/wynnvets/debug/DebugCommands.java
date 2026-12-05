@@ -6,7 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.wynntils.utils.mc.McUtils;
 import java.util.Locale;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -117,14 +117,14 @@ public final class DebugCommands {
      * {@code .then(DebugCommands.buildCommandTree())}.
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("debug")
+        return ClientCommands.literal("debug")
                 .executes(
                         ctx -> {
                             DiagnosticsHandler.execute(null);
                             return 1;
                         })
                 .then(
-                        ClientCommandManager.argument("enabled", StringArgumentType.word())
+                        ClientCommands.argument("enabled", StringArgumentType.word())
                                 .executes(
                                         ctx -> {
                                             DiagnosticsHandler.execute(
@@ -132,15 +132,14 @@ public final class DebugCommands {
                                             return 1;
                                         }))
                 .then(
-                        ClientCommandManager.literal("set")
+                        ClientCommands.literal("set")
                                 .executes(DebugCommands::debugConfigList)
                                 .then(
-                                        ClientCommandManager.argument(
-                                                        "key", StringArgumentType.word())
+                                        ClientCommands.argument("key", StringArgumentType.word())
                                                 .suggests(SUGGEST_DEBUG_CONFIG_KEYS)
                                                 .executes(DebugCommands::debugConfigGet)
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "value",
                                                                         StringArgumentType.word())
                                                                 .suggests(SUGGEST_BOOLEAN_VALUES)
@@ -148,28 +147,28 @@ public final class DebugCommands {
                                                                         DebugCommands
                                                                                 ::debugConfigSet))))
                 .then(
-                        ClientCommandManager.literal("trigger")
+                        ClientCommands.literal("trigger")
                                 .then(
-                                        ClientCommandManager.literal("charDump")
+                                        ClientCommands.literal("charDump")
                                                 .executes(DebugCommands::triggerCharDump))
                                 .then(
-                                        ClientCommandManager.literal("forceChecks")
+                                        ClientCommands.literal("forceChecks")
                                                 .executes(DebugCommands::triggerForceChecks))
                                 .then(
-                                        ClientCommandManager.literal("tabDump")
+                                        ClientCommands.literal("tabDump")
                                                 .executes(
                                                         ctx -> {
                                                             TabDumpHandler.execute();
                                                             return 1;
                                                         }))
                                 .then(
-                                        ClientCommandManager.literal("bossBarsDump")
+                                        ClientCommands.literal("bossBarsDump")
                                                 .executes(DebugCommands::triggerBossBarsDump))
                                 .then(
-                                        ClientCommandManager.literal("nametagsDump")
+                                        ClientCommands.literal("nametagsDump")
                                                 .executes(DebugCommands::triggerNametagsDump))
                                 .then(
-                                        ClientCommandManager.literal("ghostsPromptDump")
+                                        ClientCommands.literal("ghostsPromptDump")
                                                 .executes(
                                                         ctx -> {
                                                             org.wynnvets.mwe.anni.aggressive
@@ -178,14 +177,14 @@ public final class DebugCommands {
                                                             return 1;
                                                         }))
                                 .then(
-                                        ClientCommandManager.literal("zoneLinesDump")
+                                        ClientCommands.literal("zoneLinesDump")
                                                 .executes(
                                                         ctx -> {
                                                             DebugCommands.triggerZoneLinesDump();
                                                             return 1;
                                                         }))
                                 .then(
-                                        ClientCommandManager.literal("rsvpDump")
+                                        ClientCommands.literal("rsvpDump")
                                                 .executes(
                                                         ctx -> {
                                                             org.wynnvets.mwe.anni.network
@@ -193,13 +192,13 @@ public final class DebugCommands {
                                                             return 1;
                                                         }))
                                 .then(
-                                        ClientCommandManager.literal("retroDump")
+                                        ClientCommands.literal("retroDump")
                                                 .executes(ctx -> RetroDebugCommands.dump())))
                 // Subsystem trees nest under `tree` — they're neither toggles
                 // nor triggers, so they don't belong at the top level alongside
                 // `set` / `trigger`.
                 .then(
-                        ClientCommandManager.literal("tree")
+                        ClientCommands.literal("tree")
                                 .then(AnniDebugCommands.buildCommandTree())
                                 .then(RetroDebugCommands.buildCommandTree()));
     }
@@ -442,7 +441,13 @@ public final class DebugCommands {
                 line.append(Component.literal("  → ").withStyle(ChatFormatting.DARK_GRAY))
                         .append(Component.literal(username).withStyle(fmt))
                         .append(
-                                Component.literal("  (" + fmt.getName() + " via " + fmtSource + ")")
+                                Component.literal(
+                                                "  ("
+                                                        + fmt.name()
+                                                                .toLowerCase(java.util.Locale.ROOT)
+                                                        + " via "
+                                                        + fmtSource
+                                                        + ")")
                                         .withStyle(ChatFormatting.DARK_GRAY));
             } else {
                 line.append(Component.literal("  → ").withStyle(ChatFormatting.DARK_GRAY))
@@ -478,7 +483,7 @@ public final class DebugCommands {
 
         net.minecraft.client.Minecraft mc = McUtils.mc();
         net.minecraft.client.gui.components.BossHealthOverlay overlay =
-                (mc != null && mc.gui != null) ? mc.gui.getBossOverlay() : null;
+                (mc != null && mc.gui != null) ? mc.gui.hud.getBossOverlay() : null;
         if (overlay == null) {
             ChatUtils.sendLocalMessage(
                     Component.literal("bossBarsDump: no BossHealthOverlay (mc.gui not initialised)")

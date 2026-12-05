@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.repository.Pack;
@@ -30,9 +31,9 @@ class RetroSourcesTest {
         }
 
         @Override
-        public PackResources open() {
+        public Stream<PackResources> open() {
             if (contents == null) throw new IllegalStateException("cannot open");
-            return contents;
+            return Stream.of(contents);
         }
     }
 

@@ -7,7 +7,7 @@ import com.wynntils.models.items.items.gui.AbilityTreeItem;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -88,7 +88,7 @@ public final class RetroSlotIcons {
      * @param screen the screen drawing the slot
      * @param slot the slot
      */
-    public static void drawOverSlot(GuiGraphics graphics, Screen screen, Slot slot) {
+    public static void drawOverSlot(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
         if (GUARD.stopped() || !RetroModeManager.isPackLive()) return;
         GUARD.run(
                 () -> {
@@ -105,7 +105,8 @@ public final class RetroSlotIcons {
      * @param x the left of the slot's item square
      * @param y the top of the slot's item square
      */
-    public static void drawOverHotbarSlot(GuiGraphics graphics, ItemStack stack, int x, int y) {
+    public static void drawOverHotbarSlot(
+            GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
         if (GUARD.stopped() || !RetroModeManager.isPackLive()) return;
         GUARD.run(() -> draw(graphics, overlayFor(stack, false), x, y));
     }
@@ -141,19 +142,19 @@ public final class RetroSlotIcons {
     }
 
     /** Draws the overlay: nothing, the glinting book, or the icon, over the book if it glints. */
-    private static void draw(GuiGraphics graphics, SlotOverlay overlay, int x, int y) {
+    private static void draw(GuiGraphicsExtractor graphics, SlotOverlay overlay, int x, int y) {
         switch (overlay) {
             case SlotOverlay.None none -> {}
-            case SlotOverlay.Glint glint ->
-                    graphics.renderFakeItem(RetroStacks.glintingBook(), x, y);
+            case SlotOverlay.Glint glint -> graphics.fakeItem(RetroStacks.glintingBook(), x, y);
             case SlotOverlay.Icon icon -> {
-                if (icon.glint()) graphics.renderFakeItem(RetroStacks.glintingBook(), x, y);
+                if (icon.glint()) graphics.fakeItem(RetroStacks.glintingBook(), x, y);
                 drawIcon(graphics, icon, x, y);
             }
         }
     }
 
-    private static void drawIcon(GuiGraphics graphics, SlotOverlay.Icon icon, int x, int y) {
+    private static void drawIcon(
+            GuiGraphicsExtractor graphics, SlotOverlay.Icon icon, int x, int y) {
         ItemStack stack = stackFor(icon.type());
         if (stack.isEmpty()) return;
         float scale = icon.scale();
@@ -162,7 +163,7 @@ public final class RetroSlotIcons {
         try {
             pose.translate(x + iconOffset(scale), y + iconOffset(scale));
             pose.scale(scale, scale);
-            graphics.renderFakeItem(stack, 0, 0);
+            graphics.fakeItem(stack, 0, 0);
         } finally {
             pose.popMatrix();
         }

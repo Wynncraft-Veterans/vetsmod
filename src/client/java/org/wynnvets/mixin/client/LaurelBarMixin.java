@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,7 +27,8 @@ import org.wynnvets.listeners.ServerConnectionListener;
  *
  * <p><b>This mixin is in its own, non-required config</b>, {@code vetsmod.laurels.mixins.json},
  * with {@code require = 0} on both wraps, so a Wynntils refactor of {@code drawBadges} costs the
- * laurels and not the game. {@code remap = false} because the target is Wynntils' own class.</p>
+ * laurels and not the game. {@code remap = false} marks the target as Wynntils' own class; with
+ * Minecraft unobfuscated nothing is remapped either way.</p>
  */
 @Mixin(value = CustomNametagRendererFeature.class, remap = false)
 public class LaurelBarMixin {
@@ -50,7 +51,7 @@ public class LaurelBarMixin {
                 : badges;
     }
 
-    // Name-only target: the descriptor holds Minecraft types, which remap = false would not remap.
+    // Name-only target, kept from when the descriptor's Minecraft types needed remapping.
     @WrapOperation(
             method = "drawBadges",
             require = 0,

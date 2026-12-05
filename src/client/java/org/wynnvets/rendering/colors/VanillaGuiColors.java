@@ -2,11 +2,12 @@ package org.wynnvets.rendering.colors;
 
 /**
  * The colours of vanilla's container screens that the mod draws in, as opaque ARGB
- * ({@code 0xAARRGGBB}) for {@code GuiGraphics}, read off 1.21.11's
+ * ({@code 0xAARRGGBB}) for {@code GuiGraphicsExtractor}, read off 1.21.11's
  * {@code gui/container/inventory.png}.
  *
- * <p>Every constant has alpha {@code 0xFF}. {@code GuiGraphics.fill} and {@code drawString} skip
- * a colour whose alpha is 0, so an RGB value passed where they take ARGB draws nothing at all;
+ * <p>Every constant has alpha {@code 0xFF}. {@code GuiGraphicsExtractor.text} skips a colour whose
+ * alpha is 0 and {@code fill} blends one in at alpha 0, so an RGB value passed where they take
+ * ARGB draws nothing at all;
  * {@code VanillaGuiColorsTest} pins the alpha. They are not {@link ShaderColorPalette}'s, which
  * are RGB text colours, and they need no {@link ColorMath}.</p>
  *

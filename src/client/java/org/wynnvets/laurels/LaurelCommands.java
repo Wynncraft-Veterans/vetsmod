@@ -9,7 +9,7 @@ import com.wynntils.utils.mc.McUtils;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -83,27 +83,25 @@ public final class LaurelCommands {
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
         LiteralArgumentBuilder<FabricClientCommandSource> returnNode =
-                ClientCommandManager.literal("return")
+                ClientCommands.literal("return")
                         .executes(CommandUsage.usage(USAGE_RETURN))
-                        .then(
-                                ClientCommandManager.literal("clear")
-                                        .executes(LaurelCommands::clear));
+                        .then(ClientCommands.literal("clear").executes(LaurelCommands::clear));
         for (int place = 1; place <= Laurel.PLACES; place++) {
             returnNode.then(placeLeaf(place));
         }
-        return ClientCommandManager.literal("laurels")
+        return ClientCommands.literal("laurels")
                 .requires(src -> GuildStateManager.isConfirmedStaff())
                 .executes(CommandUsage.usage(USAGE))
-                .then(ClientCommandManager.literal("update").executes(LaurelCommands::update))
+                .then(ClientCommands.literal("update").executes(LaurelCommands::update))
                 .then(returnNode);
     }
 
     /** Builds the {@code <place> <playerName>} branch under {@code return}. */
     private static LiteralArgumentBuilder<FabricClientCommandSource> placeLeaf(int place) {
-        return ClientCommandManager.literal(Integer.toString(place))
+        return ClientCommands.literal(Integer.toString(place))
                 .executes(CommandUsage.usage("/wv laurels return " + place + " <playerName>"))
                 .then(
-                        ClientCommandManager.argument("playerName", StringArgumentType.string())
+                        ClientCommands.argument("playerName", StringArgumentType.string())
                                 .executes(ctx -> setPlace(ctx, place)));
     }
 

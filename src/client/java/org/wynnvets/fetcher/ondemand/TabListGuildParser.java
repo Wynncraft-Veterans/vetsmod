@@ -73,7 +73,7 @@ public final class TabListGuildParser {
                 return result;
             }
 
-            PlayerTabOverlay tabOverlay = McUtils.mc().gui.getTabList();
+            PlayerTabOverlay tabOverlay = McUtils.mc().gui.hud.getTabList();
             List<PlayerInfo> sorted =
                     McUtils.player().connection.getListedOnlinePlayers().stream()
                             .sorted(TAB_SORT)
@@ -124,7 +124,7 @@ public final class TabListGuildParser {
                 return result;
             }
 
-            PlayerTabOverlay tabOverlay = McUtils.mc().gui.getTabList();
+            PlayerTabOverlay tabOverlay = McUtils.mc().gui.hud.getTabList();
             List<PlayerInfo> sorted =
                     McUtils.player().connection.getListedOnlinePlayers().stream()
                             .sorted(TAB_SORT)

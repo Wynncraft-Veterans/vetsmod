@@ -9,7 +9,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
@@ -33,10 +33,10 @@ import org.wynnvets.util.ModCompat;
  * populating the state.
  *
  * <p><b>Why {@code extractRenderState} TAIL instead of
- * {@code submitNameTag} HEAD.</b> Wynntils'
+ * {@code submitNameDisplay} HEAD.</b> Wynntils'
  * {@code CustomNametagRendererFeature.onPlayerNameTagRender} (subscribed
  * to {@code PlayerNametagRenderEvent}, dispatched from Wynntils'
- * own HEAD inject on {@code submitNameTag}) reads {@code state.nameTag}
+ * own HEAD inject on {@code submitNameDisplay}) reads {@code state.nameTag}
  * directly and then <em>cancels</em> the vanilla submit whenever it
  * draws the nametag itself — when it adds gear-hover lines for the
  * hovered player, or when the player is a Wynntils user, in both cases
@@ -47,7 +47,7 @@ import org.wynnvets.util.ModCompat;
  * applies in ascending order and prepends at HEAD —
  * on the same method via the mixin processor's generated
  * {@code if (ci.isCancelled()) return;} guard — which is exactly the
- * earlier {@code submitNameTag} HEAD design's failure mode (observed in
+ * earlier HEAD design's failure mode, on 1.21.11's {@code submitNameTag} (observed in
  * S4 testing 2026-06-17: party tier outlines applied, nametag colours
  * did not, because Wynntils intercepted before our inject ran).</p>
  *
@@ -66,7 +66,7 @@ import org.wynnvets.util.ModCompat;
  *
  * <p><b>wynnmod interop ({@link #vetsmod$reapplyAfterWrap}).</b>
  * wynnmod's {@code PlayerNametagFeature} (config "Wynncraft Rank") wraps
- * the {@code submitNameTag(EntityRenderState→AvatarRenderState)} call
+ * the {@code submitNameDisplay(EntityRenderState→AvatarRenderState)} call
  * inside the bridge method with {@code @WrapOperation}. Its PRE listener
  * uses {@code state.nameTag} as a {@code badgeNameCache} key, and on
  * cache hit rebuilds {@code state.nameTag} from {@code playerName.toString()}
@@ -75,7 +75,7 @@ import org.wynnvets.util.ModCompat;
  * wrapping the same call site at mixin priority 900, vetsmod becomes the
  * <em>inner</em> wrap (wynnmod default 1000 → outer), so vetsmod's wrap
  * runs after wynnmod's PRE event handler but before the real
- * {@code submitNameTag} draws. We just re-run the same anni/supporter
+ * {@code submitNameDisplay} draws. We just re-run the same anni/supporter
  * override logic on whatever Component wynnmod left behind —
  * {@link NametagAnimator#tryAnimate} locates the username substring with
  * {@code lastIndexOf} and only rewrites segments inside it, so the rank
@@ -97,7 +97,7 @@ public class NametagMixin {
      * {@code fromWrap = false} on the state vanilla has just populated.
      * The anni branch is unaffected by that flag; the supporter branch is
      * skipped when wynnmod is loaded (see {@link #applyOverride}). Why
-     * TAIL rather than a {@code submitNameTag} HEAD inject: see the class
+     * TAIL rather than a {@code submitNameDisplay} HEAD inject: see the class
      * doc.
      */
     @Inject(
@@ -114,7 +114,7 @@ public class NametagMixin {
 
     /**
      * Wraps the bridge method's call into the {@code AvatarRenderState}
-     * overload of {@code submitNameTag}: runs {@code applyOverride} with
+     * overload of {@code submitNameDisplay}: runs {@code applyOverride} with
      * {@code fromWrap = true} on whatever {@code state.nameTag} holds at
      * that point, then makes the original call with its arguments
      * unchanged. The entity is read from Wynntils'
@@ -125,21 +125,21 @@ public class NametagMixin {
      */
     @WrapOperation(
             method =
-                    "submitNameTag("
+                    "submitNameDisplay("
                             + "Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"
                             + "Lcom/mojang/blaze3d/vertex/PoseStack;"
                             + "Lnet/minecraft/client/renderer/SubmitNodeCollector;"
-                            + "Lnet/minecraft/client/renderer/state/CameraRenderState;"
+                            + "Lnet/minecraft/client/renderer/state/level/CameraRenderState;"
                             + ")V",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/renderer/entity/player/AvatarRenderer;submitNameTag("
+                                    "Lnet/minecraft/client/renderer/entity/player/AvatarRenderer;submitNameDisplay("
                                             + "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;"
                                             + "Lcom/mojang/blaze3d/vertex/PoseStack;"
                                             + "Lnet/minecraft/client/renderer/SubmitNodeCollector;"
-                                            + "Lnet/minecraft/client/renderer/state/CameraRenderState;"
+                                            + "Lnet/minecraft/client/renderer/state/level/CameraRenderState;"
                                             + ")V"))
     private void vetsmod$reapplyAfterWrap(
             AvatarRenderer<?> instance,
@@ -155,7 +155,7 @@ public class NametagMixin {
 
     /**
      * Anni-first / supporter-second nametag override, shared between the
-     * extractRenderState TAIL inject and the submitNameTag inner-wrap.
+     * extractRenderState TAIL inject and the submitNameDisplay inner-wrap.
      * Both call sites pass a non-null {@code state} but {@code entity} may
      * be {@code null} from the wrap path if the render-state extension was
      * never populated.

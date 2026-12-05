@@ -11,10 +11,9 @@ import org.wynnvets.logging.VetsLogger;
  * Lets {@code ChatLogMixin} run once per chat line instead of once per {@link ChatComponent}.
  *
  * <p>The mixin targets the {@link ChatComponent} class, so every instance carries the hook.
- * With Wynntils' Chat Tabs on, {@code minecraft.gui.chat} is Wynntils' {@code
+ * With Wynntils' Chat Tabs on, {@code minecraft.gui.hud.chat} is Wynntils' {@code
  * WrappingChatComponent}: it forwards each message to the hidden vanilla component, then calls
- * the one-argument {@code addMessage(Component)} on every matching tab's own
- * {@link ChatComponent}. The hook therefore ran once on the HUD component and once per
+ * {@code addClientSystemMessage(Component)} on every matching tab's own {@link ChatComponent}. The hook therefore ran once on the HUD component and once per
  * matching tab. {@link #shouldRun} lets only the HUD component's pass through; the tab re-adds
  * are skipped. Messages a rewriter cancels and re-displays re-enter through the HUD component
  * with the internal-dispatch flag set, so the primary pass still sees every line.</p>
@@ -42,7 +41,8 @@ public final class ChatHookGate {
      * Whether the hook running on {@code self} should process {@code message}.
      *
      * @param self the {@code ChatComponent} the hook is running on
-     * @param message the line passed to {@code addMessage(Component)}
+     * @param message the line passed to {@code addServerSystemMessage} or
+     *     {@code addClientSystemMessage}
      */
     public static boolean shouldRun(Object self, Component message) {
         boolean primary = isPrimary(self, hudChat());
@@ -64,7 +64,7 @@ public final class ChatHookGate {
 
     private static ChatComponent hudChat() {
         Minecraft minecraft = McUtils.mc();
-        return minecraft == null || minecraft.gui == null ? null : minecraft.gui.getChat();
+        return minecraft == null || minecraft.gui == null ? null : minecraft.gui.hud.getChat();
     }
 
     private static String preview(Component message) {

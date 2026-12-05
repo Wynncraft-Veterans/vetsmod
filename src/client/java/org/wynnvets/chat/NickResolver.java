@@ -108,7 +108,7 @@ public final class NickResolver {
         StringBuilder sb = new StringBuilder();
         component
                 .getContents()
-                .visit(
+                .visitUnbounded(
                         s -> {
                             sb.append(s);
                             return java.util.Optional.empty();

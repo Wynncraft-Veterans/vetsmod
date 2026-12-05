@@ -3,7 +3,7 @@ package org.wynnvets.items;
 import com.wynntils.utils.colors.CustomColor;
 import com.wynntils.utils.render.RenderUtils;
 import com.wynntils.utils.render.Texture;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 import org.wynnvets.config.LegacyItemStyle;
 import org.wynnvets.retro.RetroModeManager;
@@ -33,7 +33,7 @@ import org.wynnvets.retro.manifest.RetroPart;
  * the player's saved style is left alone.</p>
  *
  * <p>There is no unit test, and none is possible: both draw statements need a live
- * {@link GuiGraphics}; one of them also needs Wynntils' {@link RenderUtils} and
+ * {@link GuiGraphicsExtractor}; one of them also needs Wynntils' {@link RenderUtils} and
  * {@link CustomColor}, which are {@code modCompileOnly} and so absent from the test runtime
  * classpath; and the guards take an {@link ItemStack}, which nothing under {@code src/test}
  * can construct without the Minecraft bootstrap. It is checked in game, on a legacy item in
@@ -52,7 +52,8 @@ public final class LegacyHighlightPainter {
      * @param x           the slot's left edge, in GUI-scaled pixels
      * @param y           the slot's top edge, in GUI-scaled pixels
      */
-    public static void paintIfLegacy(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
+    public static void paintIfLegacy(
+            GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y) {
         if (stack.isEmpty()) return;
         if (!LegacyItemHandler.isLegacyItem(stack)) return;
 

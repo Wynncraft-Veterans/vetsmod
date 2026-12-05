@@ -288,7 +288,7 @@ final class UnlockManager {
                 // the screen, so a config-driven line falls back to chat then too.
                 ChatUtils.sendLocalMessage(msg);
             } else {
-                player.displayClientMessage(msg, true);
+                player.sendOverlayMessage(msg);
             }
             // Latch off so the message doesn't re-fire on every WS reconnect.
             // onAuthFailure() flips it back on so a transient error→recovery

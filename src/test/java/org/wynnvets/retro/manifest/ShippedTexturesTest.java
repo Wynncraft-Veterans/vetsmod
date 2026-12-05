@@ -720,7 +720,7 @@ class ShippedTexturesTest {
                         "particle/sga_k",
                         "mob_effect/haste",
                         "mob_effect/mining_fatigue",
-                        "entity/trident",
+                        "entity/trident/trident",
                         "entity/iron_golem/iron_golem_crackiness_low",
                         "entity/equipment/humanoid/copper",
                         "entity/equipment/humanoid_leggings/copper")) {

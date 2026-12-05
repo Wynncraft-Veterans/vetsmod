@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import org.wynnvets.config.VetsConfig;
@@ -457,7 +458,7 @@ final class LegacyTooltipRenderer {
         for (int i = suffixStart - 1; i >= 1; i--) {
             if (raw.charAt(i - 1) == '\u00A7') {
                 ChatFormatting fmt = ChatFormatting.getByCode(raw.charAt(i));
-                if (fmt != null && fmt.isColor()) {
+                if (fmt != null && TextColor.fromLegacyFormat(fmt) != null) {
                     return Component.literal(" " + suffix).withStyle(fmt);
                 }
             }

@@ -1,10 +1,11 @@
 package org.wynnvets.debug.dump;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.debug.DebugConfigManager;
@@ -62,23 +63,20 @@ public final class DebugKeyHandler {
                         return;
                     }
 
-                    long window = client.getWindow().handle();
-                    if (window == 0L) {
+                    Window window = client.getWindow();
+                    if (window.handle() == 0L) {
                         itemDumpKeyWasDown = false;
                         suppressUntilKeyRelease = true;
                         return;
                     }
 
-                    boolean isFocused =
-                            GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
-                    if (!isFocused) {
+                    if (!window.isFocused()) {
                         itemDumpKeyWasDown = false;
                         suppressUntilKeyRelease = true;
                         return;
                     }
 
-                    boolean isDown =
-                            GLFW.glfwGetKey(window, GLFW.GLFW_KEY_KP_ADD) == GLFW.GLFW_PRESS;
+                    boolean isDown = InputConstants.isKeyDown(InputConstants.KEY_ADD);
 
                     if (suppressUntilKeyRelease) {
                         if (!isDown) {

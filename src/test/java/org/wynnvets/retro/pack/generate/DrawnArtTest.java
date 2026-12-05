@@ -364,11 +364,11 @@ class DrawnArtTest {
         GenerationContext gen = gen(RetroManifest.load(), RetroPart.all());
 
         assertEquals(
-                Set.of("minecraft:entity/shield_base_nopattern"),
+                Set.of("minecraft:entity/shield/shield_base_nopattern"),
                 DrawnArt.itemArt(gen, "minecraft:shield"));
         assertNotNull(
                 DrawnArtTest.class.getResource(
-                        "/assets/minecraft/textures/entity/shield_base_nopattern.png"));
+                        "/assets/minecraft/textures/entity/shield/shield_base_nopattern.png"));
     }
 
     @Test

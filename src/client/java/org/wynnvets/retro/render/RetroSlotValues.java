@@ -4,7 +4,7 @@ import com.wynntils.utils.mc.McUtils;
 import java.util.List;
 import java.util.regex.Matcher;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -41,14 +41,14 @@ public final class RetroSlotValues {
      * @param screen the screen drawing the slot
      * @param slot the slot
      */
-    public static void drawValue(GuiGraphics graphics, Screen screen, Slot slot) {
+    public static void drawValue(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
         if (GUARD.stopped() || !RetroModeManager.isPartLive(RetroPart.SCREENS) || !slot.hasItem()) {
             return;
         }
         GUARD.run(() -> draw(graphics, screen, slot));
     }
 
-    private static void draw(GuiGraphics graphics, Screen screen, Slot slot) {
+    private static void draw(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
         RetroContainerTitles.Relabelled drawn = RetroContainerTitles.relabelled(screen);
         if (drawn == null || drawn.containerClass() == null) return;
         ItemStack stack = slot.getItem();
@@ -62,7 +62,7 @@ public final class RetroSlotValues {
         String value = value(row, lore.lines().stream().map(Component::getString).toList());
         if (value == null) return;
         Font font = McUtils.mc().font;
-        graphics.drawString(
+        graphics.text(
                 font,
                 value,
                 slot.x + (RetroStacks.SLOT_SIZE - font.width(value)) / 2,

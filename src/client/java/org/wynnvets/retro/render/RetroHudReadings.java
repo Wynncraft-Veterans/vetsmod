@@ -20,7 +20,7 @@ final class RetroHudReadings {
     /** What a row answers when it is not drawn. */
     static final int NO_ROW = -1;
 
-    /** How long vanilla keeps an action bar on screen: {@code Gui.setOverlayMessage}'s 60 ticks. */
+    /** How long vanilla keeps an action bar on screen: {@code Hud.setOverlayMessage}'s 60 ticks. */
     // Package-private for unit tests. See RetroHudReadingsTest.
     static final long BAR_LIFE_MILLIS = 3000;
 

@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -165,7 +165,7 @@ public final class RetroSlots {
      * @param screen the screen drawing the slot
      * @param slot the slot
      */
-    public static void paintIfPanel(GuiGraphics graphics, Screen screen, Slot slot) {
+    public static void paintIfPanel(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
         if (!RetroModeManager.isPartLive(RetroPart.GLASS)
                 || !(screen instanceof AbstractContainerScreen<?> container)) {
             return;
@@ -174,12 +174,12 @@ public final class RetroSlots {
     }
 
     private static void paint(
-            GuiGraphics graphics, AbstractContainerScreen<?> container, Slot slot) {
+            GuiGraphicsExtractor graphics, AbstractContainerScreen<?> container, Slot slot) {
         Panels found = panels(container);
         if (!found.picked().get(slot.index)) return;
         Pane pane = found.glass().get(slot.index);
         if (pane != null) {
-            graphics.renderFakeItem(RetroStacks.glass(pane.colour()), slot.x, slot.y);
+            graphics.fakeItem(RetroStacks.glass(pane.colour()), slot.x, slot.y);
             return;
         }
         int right = slot.x + RetroStacks.SLOT_SIZE;

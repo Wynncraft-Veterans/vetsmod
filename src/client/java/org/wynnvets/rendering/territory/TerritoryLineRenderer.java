@@ -1,7 +1,7 @@
 package org.wynnvets.rendering.territory;
 
 import com.wynntils.utils.mc.McUtils;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
@@ -28,7 +28,9 @@ public final class TerritoryLineRenderer {
 
     /** Register the world render callback. Call once during client init. */
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> render());
+        // 26.4: WorldRenderEvents.AFTER_ENTITIES is gone; BEFORE_GIZMOS runs while this frame's
+        // gizmos are still being collected, so the cage draws in the same frame.
+        LevelRenderEvents.BEFORE_GIZMOS.register(context -> render());
     }
 
     private static void render() {

@@ -3,7 +3,6 @@ package org.wynnvets.chat.rewriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
@@ -58,7 +57,7 @@ public final class ServerGuildChatRewriter {
                     .withoutShadow();
 
     /** Aqua color value used by the server for pill background glyphs (§b). */
-    private static final int SERVER_AQUA = ChatFormatting.AQUA.getColor();
+    private static final int SERVER_AQUA = TextColor.AQUA.getValue();
 
     /** Dark foreground style for pill letter glyphs (preserves legibility). */
     private static final Style DARK_FG_STYLE = PILL_FONT.withColor(TextColor.fromRgb(0x000000));

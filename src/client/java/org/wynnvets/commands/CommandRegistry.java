@@ -3,7 +3,7 @@ package org.wynnvets.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
@@ -68,65 +68,64 @@ public final class CommandRegistry {
     public static void register(
             CommandDispatcher<FabricClientCommandSource> dispatcher,
             CommandBuildContext registryAccess) {
-        dispatcher.register(ClientCommandManager.literal("motd").executes(CommandRegistry::motd));
+        dispatcher.register(ClientCommands.literal("motd").executes(CommandRegistry::motd));
 
         dispatcher.register(
-                ClientCommandManager.literal(WV)
+                ClientCommands.literal(WV)
                         // /wv help
                         .then(
-                                ClientCommandManager.literal("help")
+                                ClientCommands.literal("help")
                                         .executes(HelpCommands::help)
                                         .then(
-                                                ClientCommandManager.literal("config")
+                                                ClientCommands.literal("config")
                                                         .executes(HelpCommands::helpConfig))
                                         .then(
-                                                ClientCommandManager.literal("check")
+                                                ClientCommands.literal("check")
                                                         .executes(HelpCommands::helpCheck))
                                         .then(
-                                                ClientCommandManager.literal("laurels")
+                                                ClientCommands.literal("laurels")
                                                         .executes(HelpCommands::helpLaurels))
                                         .then(
-                                                ClientCommandManager.literal("return")
+                                                ClientCommands.literal("return")
                                                         .executes(HelpCommands::helpReturn))
                                         .then(
-                                                ClientCommandManager.literal("staff")
+                                                ClientCommands.literal("staff")
                                                         .executes(HelpCommands::helpStaff))
                                         .then(
-                                                ClientCommandManager.literal("list")
+                                                ClientCommands.literal("list")
                                                         .executes(HelpCommands::helpList))
                                         .then(
-                                                ClientCommandManager.literal("motd")
+                                                ClientCommands.literal("motd")
                                                         .executes(HelpCommands::helpMotd))
                                         .then(
-                                                ClientCommandManager.literal("anni")
+                                                ClientCommands.literal("anni")
                                                         .executes(HelpCommands::helpAnni))
                                         .then(
-                                                ClientCommandManager.literal("line")
+                                                ClientCommands.literal("line")
                                                         .executes(HelpCommands::helpLine))
                                         .then(
-                                                ClientCommandManager.literal("retro")
+                                                ClientCommands.literal("retro")
                                                         .executes(HelpCommands::helpRetro))
                                         .then(
-                                                ClientCommandManager.literal("debug")
+                                                ClientCommands.literal("debug")
                                                         .executes(HelpCommands::helpDebug)
                                                         .then(
-                                                                ClientCommandManager.literal("set")
+                                                                ClientCommands.literal("set")
                                                                         .executes(
                                                                                 HelpCommands
                                                                                         ::helpDebugSet))
                                                         .then(
-                                                                ClientCommandManager.literal(
-                                                                                "trigger")
+                                                                ClientCommands.literal("trigger")
                                                                         .executes(
                                                                                 HelpCommands
                                                                                         ::helpDebugTrigger))))
 
                         // /wv check <playerName>
                         .then(
-                                ClientCommandManager.literal("check")
+                                ClientCommands.literal("check")
                                         .requires(src -> GuildStateManager.isConfirmedStaff())
                                         .then(
-                                                ClientCommandManager.argument(
+                                                ClientCommands.argument(
                                                                 "playerName",
                                                                 StringArgumentType.string())
                                                         .executes(CommandRegistry::check)))
@@ -135,37 +134,37 @@ public final class CommandRegistry {
                         // /gu invite gate. Wired up to the [Invite anyway] click in
                         // InviteGate's warning UI; also typeable directly.
                         .then(
-                                ClientCommandManager.literal("invite-force")
+                                ClientCommands.literal("invite-force")
                                         .requires(src -> GuildStateManager.isConfirmedStaff())
                                         .then(
-                                                ClientCommandManager.argument(
+                                                ClientCommands.argument(
                                                                 "playerName",
                                                                 StringArgumentType.string())
                                                         .executes(CommandRegistry::inviteForce)))
 
                         // /wv return
                         .then(
-                                ClientCommandManager.literal("return")
+                                ClientCommands.literal("return")
                                         .executes(CommandRegistry::returnInfo))
 
                         // /wv list, /wv list world|xp|graids
                         .then(
-                                ClientCommandManager.literal("list")
+                                ClientCommands.literal("list")
                                         .requires(CommandRegistry::userIsVet)
                                         .executes(CommandRegistry::list)
                                         .then(
-                                                ClientCommandManager.literal("world")
+                                                ClientCommands.literal("world")
                                                         .requires(CommandRegistry::userIsCaptain)
                                                         .executes(CommandRegistry::listWorld))
                                         .then(
-                                                ClientCommandManager.literal("xp")
+                                                ClientCommands.literal("xp")
                                                         .executes(
                                                                 ctx ->
                                                                         listLeaderboard(
                                                                                 ctx,
                                                                                 LaurelMetric.XP)))
                                         .then(
-                                                ClientCommandManager.literal("graids")
+                                                ClientCommands.literal("graids")
                                                         .executes(
                                                                 ctx ->
                                                                         listLeaderboard(
@@ -175,36 +174,36 @@ public final class CommandRegistry {
 
                         // /wv staff
                         .then(
-                                ClientCommandManager.literal("staff")
+                                ClientCommands.literal("staff")
                                         .requires(CommandRegistry::userIsVet)
                                         .executes(CommandRegistry::staff))
 
                         // /wv motd
-                        .then(ClientCommandManager.literal("motd").executes(CommandRegistry::motd))
+                        .then(ClientCommands.literal("motd").executes(CommandRegistry::motd))
 
                         // /wv anni — base form runs the dispatcher; mode subcommands
                         // route through AnniModeManager.transitionTo so the /stream
                         // mutex is enforced and the boss-bar / outline subsystems
                         // pick up the change on the next tick.
                         .then(
-                                ClientCommandManager.literal("anni")
+                                ClientCommands.literal("anni")
                                         .executes(CommandRegistry::anni)
                                         .then(
-                                                ClientCommandManager.literal("silent")
+                                                ClientCommands.literal("silent")
                                                         .executes(
                                                                 ctx ->
                                                                         anniMode(
                                                                                 ctx,
                                                                                 AnniMode.SILENT)))
                                         .then(
-                                                ClientCommandManager.literal("passive")
+                                                ClientCommands.literal("passive")
                                                         .executes(
                                                                 ctx ->
                                                                         anniMode(
                                                                                 ctx,
                                                                                 AnniMode.PASSIVE)))
                                         .then(
-                                                ClientCommandManager.literal("aggressive")
+                                                ClientCommands.literal("aggressive")
                                                         .executes(
                                                                 ctx ->
                                                                         anniMode(
@@ -212,20 +211,19 @@ public final class CommandRegistry {
                                                                                 AnniMode
                                                                                         .AGGRESSIVE)))
                                         .then(
-                                                ClientCommandManager.literal("rsvp")
+                                                ClientCommands.literal("rsvp")
                                                         .then(
-                                                                ClientCommandManager.literal("hard")
+                                                                ClientCommands.literal("hard")
                                                                         .executes(
                                                                                 AnniRsvpCommand
                                                                                         ::hard))
                                                         .then(
-                                                                ClientCommandManager.literal("soft")
+                                                                ClientCommands.literal("soft")
                                                                         .executes(
                                                                                 AnniRsvpCommand
                                                                                         ::soft))
                                                         .then(
-                                                                ClientCommandManager.literal(
-                                                                                "revoke")
+                                                                ClientCommands.literal("revoke")
                                                                         .executes(
                                                                                 AnniRsvpCommand
                                                                                         ::revoke))))
@@ -238,16 +236,16 @@ public final class CommandRegistry {
 
                         // /wv config
                         .then(
-                                ClientCommandManager.literal("config")
+                                ClientCommands.literal("config")
                                         .executes(ConfigCommands::configList)
                                         .then(
-                                                ClientCommandManager.argument(
+                                                ClientCommands.argument(
                                                                 "key", StringArgumentType.word())
                                                         .suggests(
                                                                 ConfigCommands.SUGGEST_CONFIG_KEYS)
                                                         .executes(ConfigCommands::configGet)
                                                         .then(
-                                                                ClientCommandManager.argument(
+                                                                ClientCommands.argument(
                                                                                 "value",
                                                                                 StringArgumentType
                                                                                         .word())
@@ -260,21 +258,21 @@ public final class CommandRegistry {
 
                         // /wv line church|scrap|bat|hegea|lighthouse
                         .then(
-                                ClientCommandManager.literal("line")
+                                ClientCommands.literal("line")
                                         .then(
-                                                ClientCommandManager.literal("church")
+                                                ClientCommands.literal("church")
                                                         .executes(ctx -> lineToggle(ctx, "church")))
                                         .then(
-                                                ClientCommandManager.literal("scrap")
+                                                ClientCommands.literal("scrap")
                                                         .executes(ctx -> lineToggle(ctx, "scrap")))
                                         .then(
-                                                ClientCommandManager.literal("bat")
+                                                ClientCommands.literal("bat")
                                                         .executes(ctx -> lineToggle(ctx, "bat")))
                                         .then(
-                                                ClientCommandManager.literal("hegea")
+                                                ClientCommands.literal("hegea")
                                                         .executes(ctx -> lineToggle(ctx, "hegea")))
                                         .then(
-                                                ClientCommandManager.literal("lighthouse")
+                                                ClientCommands.literal("lighthouse")
                                                         .executes(
                                                                 ctx ->
                                                                         lineToggle(

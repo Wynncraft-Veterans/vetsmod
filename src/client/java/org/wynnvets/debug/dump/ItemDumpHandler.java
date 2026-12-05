@@ -277,7 +277,7 @@ public final class ItemDumpHandler {
         //                      on getTooltipLines), but does NOT trigger
         //                      render-time wraps. We never call
         //                      setTooltipForNextFrame, so Wynntils'
-        //                      ItemTooltipRenderEvent.Pre (posted from its
+        //                      ItemTooltipRenderEvent (posted from its
         //                      wraps of that call, where features such as
         //                      ItemStatInfoFeature rewrite the list) does
         //                      not fire; nor does wynnmod's
@@ -307,7 +307,7 @@ public final class ItemDumpHandler {
         JsonObject probes = new JsonObject();
         try {
             Minecraft mc = McUtils.mc();
-            if (mc != null && mc.screen != null) {
+            if (mc != null && McUtils.screen() != null) {
                 List<Component> fresh = Screen.getTooltipFromItem(mc, stack);
                 probes.addProperty("freshLineCount", fresh.size());
                 probes.addProperty("isNewFormatItem", ComponentDumps.containsNewFormatFont(fresh));

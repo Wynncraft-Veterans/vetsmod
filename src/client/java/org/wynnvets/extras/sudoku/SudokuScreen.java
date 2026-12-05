@@ -1,5 +1,6 @@
 package org.wynnvets.extras.sudoku;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.wynntils.core.text.StyledText;
 import com.wynntils.screens.base.WynntilsMenuScreenBase;
 import com.wynntils.utils.colors.CommonColors;
@@ -12,13 +13,12 @@ import com.wynntils.utils.render.type.VerticalAlignment;
 import java.time.Instant;
 import java.util.BitSet;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
 import org.wynnvets.util.Durations;
 
 /**
@@ -117,16 +117,19 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
     /** Behind a digit's pane: Wynncraft's glass is half see-through, and the digits are white. */
     private static final CustomColor DIGIT_BACKING = new CustomColor(0x2B, 0x2B, 0x2B);
 
-    private static final ItemStack EMPTY_GLASS = new ItemStack(Items.LIGHT_GRAY_STAINED_GLASS_PANE);
-    private static final ItemStack PEER_GLASS = new ItemStack(Items.WHITE_STAINED_GLASS_PANE);
-    private static final ItemStack GIVEN_GLASS = new ItemStack(Items.GRAY_STAINED_GLASS_PANE);
-    private static final ItemStack ENTRY_GLASS = new ItemStack(Items.BLUE_STAINED_GLASS_PANE);
-    private static final ItemStack SAME_DIGIT_GLASS = new ItemStack(Items.CYAN_STAINED_GLASS_PANE);
-    private static final ItemStack CONFLICT_GLASS = new ItemStack(Items.RED_STAINED_GLASS_PANE);
-    private static final ItemStack SELECTED_GLASS = new ItemStack(Items.YELLOW_STAINED_GLASS_PANE);
+    private static final ItemStack EMPTY_GLASS =
+            new ItemStack(Items.STAINED_GLASS_PANE.lightGray());
+    private static final ItemStack PEER_GLASS = new ItemStack(Items.STAINED_GLASS_PANE.white());
+    private static final ItemStack GIVEN_GLASS = new ItemStack(Items.STAINED_GLASS_PANE.gray());
+    private static final ItemStack ENTRY_GLASS = new ItemStack(Items.STAINED_GLASS_PANE.blue());
+    private static final ItemStack SAME_DIGIT_GLASS =
+            new ItemStack(Items.STAINED_GLASS_PANE.cyan());
+    private static final ItemStack CONFLICT_GLASS = new ItemStack(Items.STAINED_GLASS_PANE.red());
+    private static final ItemStack SELECTED_GLASS =
+            new ItemStack(Items.STAINED_GLASS_PANE.yellow());
 
     /** The selection while numbers make pencil marks. */
-    private static final ItemStack PENCIL_GLASS = new ItemStack(Items.ORANGE_STAINED_GLASS_PANE);
+    private static final ItemStack PENCIL_GLASS = new ItemStack(Items.STAINED_GLASS_PANE.orange());
 
     private final SudokuBoard board;
     private final String difficulty;
@@ -215,7 +218,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         int cell = cellUnder(event);
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT || !dragging || cell < 0) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !dragging || cell < 0) {
             return super.mouseDragged(event, dragX, dragY);
         }
         selection.set(cell);
@@ -273,11 +276,11 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
             return true;
         }
         switch (key) {
-            case GLFW.GLFW_KEY_N -> pencil = !pencil;
-            case GLFW.GLFW_KEY_A -> {
+            case InputConstants.KEY_N -> pencil = !pencil;
+            case InputConstants.KEY_A -> {
                 if (board.fillNotes()) SudokuClient.saveProgress(board);
             }
-            case GLFW.GLFW_KEY_H -> hint();
+            case InputConstants.KEY_H -> hint();
             default -> {
                 return false;
             }
@@ -307,7 +310,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
     // ── Drawing ──────────────────────────────────────────────────────────
 
     @Override
-    public void doRender(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void doExtractRenderState(GuiGraphicsExtractor graphics) {
         renderBackgroundTexture(graphics);
         renderTitle(graphics, "Sudoku");
         renderLeftPage(graphics);
@@ -317,7 +320,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
         renderRibbon(graphics);
     }
 
-    private void renderPencilMode(GuiGraphics graphics) {
+    private void renderPencilMode(GuiGraphicsExtractor graphics) {
         FontRenderer.getInstance()
                 .renderText(
                         graphics,
@@ -330,7 +333,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
                         TextShadow.NONE);
     }
 
-    private void renderLeftPage(GuiGraphics graphics) {
+    private void renderLeftPage(GuiGraphicsExtractor graphics) {
         float y = renderParagraph(graphics, "Difficulty: " + value(difficulty), TEXT_Y + offsetY);
         // A solved board's time is the one the server works out, not the banked milliseconds.
         long seconds = board.isSolved() ? board.seconds() : activeMs() / 1000L;
@@ -367,7 +370,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
      *
      * @return where the next paragraph starts
      */
-    private float renderParagraph(GuiGraphics graphics, String text, float y) {
+    private float renderParagraph(GuiGraphicsExtractor graphics, String text, float y) {
         StyledText styled = StyledText.fromString(text);
         FontRenderer fonts = FontRenderer.getInstance();
         fonts.renderAlignedTextInBox(
@@ -383,7 +386,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
         return y + fonts.calculateRenderHeight(styled, TEXT_WIDTH);
     }
 
-    private void renderRibbon(GuiGraphics graphics) {
+    private void renderRibbon(GuiGraphicsExtractor graphics) {
         boolean canSend = SudokuClient.sendState() != SudokuClient.SendState.NEVER;
         FontRenderer.getInstance()
                 .renderAlignedTextInBox(
@@ -401,7 +404,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
                         RIBBON_SCALE);
     }
 
-    private void renderGrid(GuiGraphics graphics) {
+    private void renderGrid(GuiGraphicsExtractor graphics) {
         int size = BOARD_SIZE;
         for (int line = 0; line <= SudokuGrid.SIZE; line++) {
             int start = lineStart(line);
@@ -412,7 +415,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
         }
     }
 
-    private void renderCells(GuiGraphics graphics) {
+    private void renderCells(GuiGraphicsExtractor graphics) {
         for (int i = 0; i < SudokuGrid.CELLS; i++) {
             int x = cellX(i);
             int y = cellY(i);
@@ -421,20 +424,20 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
                     role == SudokuBoard.CellRole.SELECTED && pencil ? PENCIL_GLASS : glass(role);
             int digit = board.cell(i);
             if (digit == 0) {
-                graphics.renderFakeItem(glass, x, y);
+                graphics.fakeItem(glass, x, y);
                 renderNotes(graphics, i, x, y);
                 continue;
             }
             RenderUtils.drawRect(graphics, DIGIT_BACKING, x, y, CELL_SIZE, CELL_SIZE);
             // Twice, so the colour holds up over the dark backing.
-            graphics.renderFakeItem(glass, x, y);
-            graphics.renderFakeItem(glass, x, y);
+            graphics.fakeItem(glass, x, y);
+            graphics.fakeItem(glass, x, y);
             renderDigit(graphics, digit, x, y);
         }
     }
 
     /** Each mark keeps its digit's place on a number pad's three rows, read from the top. */
-    private void renderNotes(GuiGraphics graphics, int index, int x, int y) {
+    private void renderNotes(GuiGraphicsExtractor graphics, int index, int x, int y) {
         for (int digit = 1; digit <= SudokuGrid.SIZE; digit++) {
             if (!board.hasNote(index, digit)) continue;
             int column = (digit - 1) % SudokuGrid.BOX;
@@ -471,7 +474,7 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
         };
     }
 
-    private static void renderDigit(GuiGraphics graphics, int digit, int x, int y) {
+    private static void renderDigit(GuiGraphicsExtractor graphics, int digit, int x, int y) {
         FontRenderer.getInstance()
                 .renderText(
                         graphics,
@@ -543,20 +546,26 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
     /**
      * What a key does to the selected cell.
      *
-     * @param key a GLFW key code
+     * @param key an SDL scancode, as {@link InputConstants} names them
      * @return the digit a number key sets, 0 for a key that clears the cell, or -1 for any other
      */
     private static int digitForKey(int key) {
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) return key - GLFW.GLFW_KEY_0;
-        if (key >= GLFW.GLFW_KEY_KP_1 && key <= GLFW.GLFW_KEY_KP_9) return key - GLFW.GLFW_KEY_KP_0;
-        return key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE ? 0 : -1;
+        // 26.4: SDL scancodes put 0 after 9 on both rows (KEY_0 = 39, KEY_NUMPAD0 = 98), unlike
+        // GLFW's key codes, so each digit counts from 1.
+        if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) {
+            return key - InputConstants.KEY_1 + 1;
+        }
+        if (key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD9) {
+            return key - InputConstants.KEY_NUMPAD1 + 1;
+        }
+        return key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE ? 0 : -1;
     }
 
     /**
      * Where an arrow key moves the selection: one cell over, stopping at the edge.
      *
      * @param cell the selected cell, or -1, which starts in the centre
-     * @param key a GLFW key code
+     * @param key an SDL scancode, as {@link InputConstants} names them
      * @return the new cell, or -1 for a key that is not an arrow
      */
     private static int moved(int cell, int key) {
@@ -564,10 +573,11 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
         int row = cell < 0 ? SudokuGrid.SIZE / 2 : cell / SudokuGrid.SIZE;
         int column = cell < 0 ? SudokuGrid.SIZE / 2 : cell % SudokuGrid.SIZE;
         switch (key) {
-            case GLFW.GLFW_KEY_UP -> row = cell < 0 ? row : Math.max(0, row - 1);
-            case GLFW.GLFW_KEY_DOWN -> row = cell < 0 ? row : Math.min(last, row + 1);
-            case GLFW.GLFW_KEY_LEFT -> column = cell < 0 ? column : Math.max(0, column - 1);
-            case GLFW.GLFW_KEY_RIGHT -> column = cell < 0 ? column : Math.min(last, column + 1);
+            case InputConstants.KEY_UP -> row = cell < 0 ? row : Math.max(0, row - 1);
+            case InputConstants.KEY_DOWN -> row = cell < 0 ? row : Math.min(last, row + 1);
+            case InputConstants.KEY_LEFT -> column = cell < 0 ? column : Math.max(0, column - 1);
+            case InputConstants.KEY_RIGHT ->
+                    column = cell < 0 ? column : Math.min(last, column + 1);
             default -> {
                 return -1;
             }

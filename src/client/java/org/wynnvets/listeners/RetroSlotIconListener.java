@@ -3,6 +3,7 @@ package org.wynnvets.listeners;
 import com.wynntils.core.WynntilsMod;
 import com.wynntils.mc.event.HotbarSlotRenderEvent;
 import com.wynntils.mc.event.SlotRenderEvent;
+import com.wynntils.utils.mc.McUtils;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.retro.render.RetroSlotIcons;
@@ -27,7 +28,7 @@ public final class RetroSlotIconListener {
 
     @SubscribeEvent
     public void onSlotRenderPost(SlotRenderEvent.Post event) {
-        RetroSlotIcons.drawOverSlot(event.getGuiGraphics(), event.getScreen(), event.getSlot());
+        RetroSlotIcons.drawOverSlot(event.getGuiGraphics(), McUtils.screen(), event.getSlot());
     }
 
     @SubscribeEvent

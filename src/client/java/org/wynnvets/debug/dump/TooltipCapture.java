@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
  * Static debug-only capture of the most recent tooltip list seen by
  * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin}.
  *
- * <p>The mixin runs at the inner {@code GuiGraphics.setTooltipForNextFrame}
+ * <p>The mixin runs at the inner {@code GuiGraphicsExtractor.setTooltipForNextFrame}
  * overload, which sits <em>after</em> any third-party processor that
  * intercepts {@code AbstractContainerScreen.renderTooltip}'s call site
  * (e.g. wynnmod's {@code LowAbstractContainerScreenMixin} {@code @WrapOperation}).
@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>Used by {@link HoverDumps} to compare the captured list against
  * a freshly-built tooltip ({@code Screen.getTooltipFromItem}).  That path
  * fires Wynntils' {@code ItemTooltipFlagsEvent} but none of the render-time
- * call-site wraps: neither Wynntils' own {@code ItemTooltipRenderEvent.Pre},
+ * call-site wraps: neither Wynntils' own {@code ItemTooltipRenderEvent},
  * where its tooltip features rewrite the list, nor wynnmod's wrap.  The
  * difference between the two is therefore a fingerprint of render-time
  * tooltip rewrites, Wynntils' included.</p>

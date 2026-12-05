@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 import org.wynnvets.distribute.DistributeRuns;
 
@@ -52,7 +53,9 @@ class LaurelCommandsTest {
     }
 
     private static void assertColour(ChatFormatting expected, Component line) {
-        assertEquals(expected.getColor().intValue(), line.getStyle().getColor().getValue());
+        assertEquals(
+                TextColor.fromLegacyFormat(expected).getValue(),
+                line.getStyle().getColor().getValue());
     }
 
     // ----- selectSteps -----

@@ -298,7 +298,7 @@ public final class VetsBossBarManager {
     private static Map<UUID, LerpingBossEvent> events() {
         Minecraft mc = McUtils.mc();
         if (mc == null || mc.gui == null) return null;
-        BossHealthOverlay overlay = mc.gui.getBossOverlay();
+        BossHealthOverlay overlay = mc.gui.hud.getBossOverlay();
         if (overlay == null) return null;
         try {
             return ((BossHealthOverlayAccessor) (Object) overlay).getEvents();

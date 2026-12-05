@@ -356,7 +356,7 @@ public final class RetroModeManager {
         Minecraft mc = McUtils.mc();
         return OldClientFetch.start(
                 manifest(),
-                mc.getVanillaPackResources(),
+                mc.getVanillaPackResources().fullResources(),
                 result -> mc.execute(() -> oldClientsFetched(mc, result)));
     }
 

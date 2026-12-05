@@ -3,8 +3,8 @@ package org.wynnvets.items;
 import com.wynntils.core.components.Models;
 import com.wynntils.models.gear.type.GearInfo;
 import com.wynntils.models.items.items.game.GearItem;
-import com.wynntils.models.wynnitem.parsing.WynnItemParseResult;
 import com.wynntils.models.wynnitem.parsing.WynnItemParser;
+import com.wynntils.models.wynnitem.parsing.WynnItemStatsParseResult;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,16 +28,16 @@ import org.wynnvets.logging.VetsLogger;
  * Level divider and the identifications, and draws no line at all at 0 rerolls. The line is a
  * gold {@code banner/box} chip ({@code U+E060}, a boxed digit {@code U+E050}+n per digit,
  * {@code U+E062}), the same digits in black at {@code U+E020}+n, and the {@code tooltip/banner}
- * reroll badge ending in {@code U+F005}. Wynntils' {@code WynnItemParser} decodes it from every
- * line, so the count is taken from {@link WynnItemParser#parseItemStack} on the current stack.</p>
+ * reroll badge ending in {@code U+F005}. Wynntils' {@code WynnItemParser} decodes it, so the
+ * count is taken from {@link WynnItemParser#parseItemStackStatsPage} on the current stack.</p>
  *
- * <p>Wynntils' own {@code GearItem.getRerollCount()} is not used: its {@code GearInstance} is
- * parsed once, when the item is annotated, and a page flip keeps the same {@code GearItem}, so
- * an item first annotated on page 2 or 3 reads 0 for good. The parse result's
- * {@code currentPage()} reads 0 while F3+H is on, so page 1 is told by content instead: a parse
- * that found the counter or any identification. Wynntils matches identifications only while
- * its page reads 0, and F3+H only ever forces that page to 0, so pages 2 and 3 never pass. An
- * item never seen on page 1 stays {@link Verdict#UNKNOWN}, which is never flagged.</p>
+ * <p>Wynntils' own {@code GearItem.getRerollCount()} is not used: Wynntils reads the count only
+ * from page 1 and keeps one {@code GearItem} across same-named stacks in a slot, so another item
+ * first shown on page 2 or 3 reads the previous one's count (see Caching). Wynntils' stats-page parse no longer
+ * checks the page itself, so it runs only while {@link WynnItemParser#parseTooltipPage(ItemStack)}
+ * reads 0, as Wynntils' own page annotator does, and page 1 is then told by content: a parse
+ * that found the counter or any identification. An item never seen on page 1 stays
+ * {@link Verdict#UNKNOWN}, which is never flagged.</p>
  *
  * <h2>Caching</h2>
  * <p>Two identity-keyed {@link WeakHashMap}s ({@link ItemStack} and Wynntils' {@link GearItem}
@@ -179,9 +179,12 @@ final class UnderrollDetector {
             ITEM_ENTRIES.put(item, entry);
         }
 
-        WynnItemParseResult parsed =
-                WynnItemParser.parseItemStack(stack, info.getVariableStatsMap());
-        if (parsed.rerolls() > 0 || !parsed.identifications().isEmpty()) {
+        // 26.4: Wynntils' parser lost its own page check; gate on the page as its annotator does.
+        WynnItemStatsParseResult parsed =
+                WynnItemParser.parseTooltipPage(stack) == 0
+                        ? WynnItemParser.parseItemStackStatsPage(stack, info.getVariableStatsMap())
+                        : null;
+        if (parsed != null && (parsed.rerolls() > 0 || !parsed.identifications().isEmpty())) {
             entry.rerolls = parsed.rerolls();
             return decide(STATS_PAGE, entry.rerolls, min);
         }

@@ -164,18 +164,17 @@ public final class ExtrasPanorama {
         // null (read deletes it or marks it failed).
         Decoded decoded = done.join();
         if (decoded == null) return null;
-        HostedCubeMapTexture texture = null;
+        textures.registerProvider(
+                LOCATION, new HostedCubeMapTexture(decoded.faces(), decoded.layers()));
+        registered = true;
         try {
-            texture = new HostedCubeMapTexture(LOCATION, decoded.faces());
-            texture.apply(decoded.layers());
+            // Uploads the layers: the texture's first load takes them rather than decoding.
+            textures.getTexture(LOCATION);
         } catch (RuntimeException e) {
-            if (texture != null) texture.close();
-            // apply closes the layers itself unless it throws before it reaches them.
+            // The load closes the layers itself unless it throws before it reaches them.
             decoded.layers().close();
             throw e;
         }
-        textures.register(LOCATION, texture);
-        registered = true;
         return new CubeMap(LOCATION);
     }
 
@@ -191,12 +190,13 @@ public final class ExtrasPanorama {
     }
 
     /**
-     * Whether a resource reload is running. Nothing is let go meanwhile: the reload took Vetlas's
-     * texture into its list as it started and would upload it again at its end, into a texture
-     * nothing holds any more, which would keep its memory until the game exits.
+     * Whether a resource reload is running. Nothing is let go meanwhile. On 1.21.11 the reload
+     * uploaded Vetlas's texture again at its end even once released, into a texture nothing held,
+     * which kept its memory until the game exited; 26.4's {@code TextureManager.release} drops the
+     * entry's pending reload, so the wait is now only cautious.
      */
     private static boolean reloadRunning(Minecraft minecraft) {
-        return minecraft.getOverlay() instanceof LoadingOverlay;
+        return minecraft.gui.overlay() instanceof LoadingOverlay;
     }
 
     /**

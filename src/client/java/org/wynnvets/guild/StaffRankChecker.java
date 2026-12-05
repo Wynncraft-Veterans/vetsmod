@@ -40,7 +40,7 @@ final class StaffRankChecker {
 
     /**
      * Grace period after a check completes during which duplicate
-     * {@code addMessage} calls are still suppressed by
+     * chat lines are still suppressed by
      * {@link #isProcessingModStaffRankCheck()}.
      */
     private static final long SUPPRESSION_GRACE_MS = 500L;

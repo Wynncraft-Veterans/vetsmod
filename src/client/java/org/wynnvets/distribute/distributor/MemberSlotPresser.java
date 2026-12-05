@@ -22,7 +22,7 @@ import org.wynnvets.logging.VetsLogger;
  * packets against a target player-head slot.
  *
  * <p>The number keys 1, 2, 3 in the GUI correspond to Minecraft hotbar
- * button indices 0, 1, 2 &mdash; sent as {@code ClickType.SWAP} click
+ * button indices 0, 1, 2 &mdash; sent as {@code ContainerInput.SWAP} click
  * packets and intercepted by the Wynncraft server, which interprets each
  * press as one resource-send action (1 Aspect, 1 Guild Tome, 1024
  * Emeralds respectively).</p>
@@ -42,7 +42,7 @@ import org.wynnvets.logging.VetsLogger;
 public final class MemberSlotPresser {
 
     /** Maps a resource label to the hotbar button index used by the
-     *  {@code ClickType.SWAP} click, and says whether the NoAspects opt-out
+     *  {@code ContainerInput.SWAP} click, and says whether the NoAspects opt-out
      *  list gates it ({@link #gatedByNoAspects()}). */
     public enum Resource {
         ASPECTS(0, "Aspect"),

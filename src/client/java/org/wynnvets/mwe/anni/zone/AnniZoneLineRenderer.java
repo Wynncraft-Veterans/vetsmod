@@ -2,7 +2,7 @@ package org.wynnvets.mwe.anni.zone;
 
 import com.wynntils.utils.mc.McUtils;
 import java.util.List;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.gizmos.GizmoStyle;
@@ -18,7 +18,7 @@ import org.wynnvets.mwe.anni.aggressive.AnniAggressiveTicker;
  * in-world so aggressive-mode users can see the anni zone boundary while
  * approaching.
  *
- * <p>Render hook: {@link WorldRenderEvents#AFTER_ENTITIES} — same as
+ * <p>Render hook: {@link LevelRenderEvents#BEFORE_GIZMOS} — same as
  * {@link org.wynnvets.rendering.territory.TerritoryLineRenderer}. Uses
  * vanilla's {@link Gizmos#circle(Vec3, float, GizmoStyle)} primitive to
  * draw a stack of horizontal circles — one every {@link #Y_STEP} blocks
@@ -81,7 +81,9 @@ public final class AnniZoneLineRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        WorldRenderEvents.AFTER_ENTITIES.register(ctx -> render());
+        // 26.4: WorldRenderEvents.AFTER_ENTITIES is gone; BEFORE_GIZMOS fires right after the
+        // entity submits and before the frame's gizmos are collected, so Gizmos.circle lands in it.
+        LevelRenderEvents.BEFORE_GIZMOS.register(ctx -> render());
         VetsLogger.debug("AnniZoneLineRenderer registered");
     }
 

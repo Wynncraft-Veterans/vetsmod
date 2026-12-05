@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
- * Reach into the package-private {@code BossHealthOverlay#events} map so the
+ * Reach into the private {@code BossHealthOverlay#events} map so the
  * vets-anni boss-bar manager can insert and remove its synthetic
  * {@link LerpingBossEvent} without going through the vanilla packet
  * pipeline. That pipeline is deliberately left running: the earlier

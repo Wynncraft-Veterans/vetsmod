@@ -171,9 +171,7 @@ class ShippedItemModelsTest {
                     entry(
                             "economy/woodcutting/plank_pine",
                             "vetsmod:item/retro/material/plank_pine"),
-                    entry(
-                            "economy/woodcutting/plank_willow",
-                            "vetsmod:item/retro/material/plank_willow"),
+                    entry("economy/woodcutting/plank_willow", "item/poplar_door"),
                     entry("economy/woodcutting/plank_oak", "item/oak_door"),
                     entry("gui/slot/ring", "vetsmod:item/retro/accessory/ring_empty"),
                     entry("gui/slot/bracelet", "vetsmod:item/retro/accessory/bracelet_empty"),
@@ -302,15 +300,14 @@ class ShippedItemModelsTest {
                             .art(),
                     wood);
         }
-        // Poplar's door came in 26.3, so willow, which stands for it, is a tint of oak's. Pine's
-        // art is darker than any door's, so it is a tint of spruce's.
-        assertFalse(textureInClientJar("minecraft:item/poplar_door"));
+        // Willow stands for poplar, whose door is new since 1.21.11. Pine's art is darker than any
+        // door's,
+        // so it is a tint of spruce's.
+        assertTrue(textureInClientJar("minecraft:item/poplar_door"));
+        assertFalse(copySources(manifest).containsKey("vetsmod:item/retro/material/plank_willow"));
         assertEquals(
                 "minecraft:item/spruce_door",
                 copySources(manifest).get("vetsmod:item/retro/material/plank_pine"));
-        assertEquals(
-                "minecraft:item/oak_door",
-                copySources(manifest).get("vetsmod:item/retro/material/plank_willow"));
     }
 
     @Test

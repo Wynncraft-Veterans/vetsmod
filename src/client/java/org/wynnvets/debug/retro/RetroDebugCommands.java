@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -65,13 +65,13 @@ public final class RetroDebugCommands {
      * @return the node
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("retro")
+        return ClientCommands.literal("retro")
                 .executes(CommandUsage.usage("/wv debug tree retro report [ingredients]"))
                 .then(
-                        ClientCommandManager.literal("report")
+                        ClientCommands.literal("report")
                                 .executes(ctx -> report(false))
                                 .then(
-                                        ClientCommandManager.literal("ingredients")
+                                        ClientCommands.literal("ingredients")
                                                 .executes(ctx -> report(true))));
     }
 
@@ -140,7 +140,7 @@ public final class RetroDebugCommands {
         }
         Minecraft mc = McUtils.mc();
         ResourceManager resources = mc.getResourceManager();
-        PackResources vanilla = mc.getVanillaPackResources();
+        PackResources vanilla = mc.getVanillaPackResources().fullResources();
         Map<String, ItemStack> ingredients = allIngredients ? wynntilsIngredients() : Map.of();
         if (!WRITING.compareAndSet(false, true)) {
             ChatUtils.sendLocalMessage(

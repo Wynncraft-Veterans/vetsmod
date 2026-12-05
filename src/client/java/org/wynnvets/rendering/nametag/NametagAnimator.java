@@ -201,7 +201,7 @@ public final class NametagAnimator {
      */
     private static List<StyledSegment> collectSegments(Component component) {
         List<StyledSegment> segments = new ArrayList<>();
-        component.visit(
+        component.visitUnbounded(
                 (Style style, String text) -> {
                     if (!text.isEmpty()) {
                         segments.add(new StyledSegment(text, style));

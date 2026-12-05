@@ -6,7 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.wynntils.utils.mc.McUtils;
 import java.util.Locale;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -67,11 +67,11 @@ public final class AnniDebugCommands {
      *  Caller is {@link org.wynnvets.debug.DebugCommands#buildCommandTree()
      *  DebugCommands#buildCommandTree()}. */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("anni")
+        return ClientCommands.literal("anni")
                 .then(
-                        ClientCommandManager.literal("snapshot")
+                        ClientCommands.literal("snapshot")
                                 .then(
-                                        ClientCommandManager.literal("inject")
+                                        ClientCommands.literal("inject")
                                                 .executes(
                                                         usage(
                                                                 "snapshot inject file <name> | preset <name> | <json>"))
@@ -80,13 +80,12 @@ public final class AnniDebugCommands {
                                                 // and `inject preset …` resolve cleanly even
                                                 // though the inline form accepts anything.
                                                 .then(
-                                                        ClientCommandManager.literal("file")
+                                                        ClientCommands.literal("file")
                                                                 .executes(
                                                                         usage(
                                                                                 "snapshot inject file <name>"))
                                                                 .then(
-                                                                        ClientCommandManager
-                                                                                .argument(
+                                                                        ClientCommands.argument(
                                                                                         "name",
                                                                                         StringArgumentType
                                                                                                 .word())
@@ -97,13 +96,12 @@ public final class AnniDebugCommands {
                                                                                         AnniSnapshotDebugCommands
                                                                                                 ::snapshotInjectFile)))
                                                 .then(
-                                                        ClientCommandManager.literal("preset")
+                                                        ClientCommands.literal("preset")
                                                                 .executes(
                                                                         usage(
                                                                                 "snapshot inject preset <name>"))
                                                                 .then(
-                                                                        ClientCommandManager
-                                                                                .argument(
+                                                                        ClientCommands.argument(
                                                                                         "name",
                                                                                         StringArgumentType
                                                                                                 .word())
@@ -114,7 +112,7 @@ public final class AnniDebugCommands {
                                                                                         AnniSnapshotDebugCommands
                                                                                                 ::snapshotInjectPreset)))
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "json",
                                                                         StringArgumentType
                                                                                 .greedyString())
@@ -122,61 +120,56 @@ public final class AnniDebugCommands {
                                                                         AnniSnapshotDebugCommands
                                                                                 ::snapshotInject)))
                                 .then(
-                                        ClientCommandManager.literal("dump")
+                                        ClientCommands.literal("dump")
                                                 .executes(AnniSnapshotDebugCommands::snapshotDump))
                                 .then(
-                                        ClientCommandManager.literal("clear")
+                                        ClientCommands.literal("clear")
                                                 .executes(AnniSnapshotDebugCommands::snapshotClear))
                                 .then(
-                                        ClientCommandManager.literal("refresh")
+                                        ClientCommands.literal("refresh")
                                                 .executes(
                                                         AnniSnapshotDebugCommands
                                                                 ::snapshotRefresh)))
+                .then(ClientCommands.literal("guess").executes(AnniSnapshotDebugCommands::guess))
                 .then(
-                        ClientCommandManager.literal("guess")
-                                .executes(AnniSnapshotDebugCommands::guess))
-                .then(
-                        ClientCommandManager.literal("external")
+                        ClientCommands.literal("external")
                                 .executes(usage("external <auto|true|false>"))
                                 .then(
-                                        ClientCommandManager.argument(
-                                                        "mode", StringArgumentType.word())
+                                        ClientCommands.argument("mode", StringArgumentType.word())
                                                 .suggests(
                                                         AnniDebugSuggestions.SUGGEST_EXTERNAL_MODES)
                                                 .executes(AnniSnapshotDebugCommands::externalSet)))
                 .then(
-                        ClientCommandManager.literal("time")
+                        ClientCommands.literal("time")
                                 .executes(usage("time <seconds>"))
                                 .then(
-                                        ClientCommandManager.argument(
+                                        ClientCommands.argument(
                                                         "seconds", StringArgumentType.word())
                                                 .suggests(AnniDebugSuggestions.SUGGEST_TIME_OFFSETS)
                                                 .executes(AnniSnapshotDebugCommands::timeSet)))
                 .then(
-                        ClientCommandManager.literal("zone")
+                        ClientCommands.literal("zone")
                                 .executes(usage("zone <enter|exit>"))
                                 .then(
-                                        ClientCommandManager.argument(
-                                                        "action", StringArgumentType.word())
+                                        ClientCommands.argument("action", StringArgumentType.word())
                                                 .suggests(AnniDebugSuggestions.SUGGEST_ZONE_ACTIONS)
                                                 .executes(AnniHighlightDebugCommands::zone)))
                 .then(
-                        ClientCommandManager.literal("flash")
+                        ClientCommands.literal("flash")
                                 .executes(usage("flash <role|party|world|rsvp>"))
                                 .then(
-                                        ClientCommandManager.argument(
-                                                        "field", StringArgumentType.word())
+                                        ClientCommands.argument("field", StringArgumentType.word())
                                                 .suggests(AnniDebugSuggestions.SUGGEST_FLASH_FIELDS)
                                                 .executes(AnniDebugCommands::flash)))
                 .then(
-                        ClientCommandManager.literal("mode")
+                        ClientCommands.literal("mode")
                                 .then(
-                                        ClientCommandManager.literal("set")
+                                        ClientCommands.literal("set")
                                                 .executes(
                                                         usage(
                                                                 "mode set <silent|passive|aggressive>"))
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "mode",
                                                                         StringArgumentType.word())
                                                                 .suggests(
@@ -192,12 +185,12 @@ public final class AnniDebugCommands {
                 // `here`/`clear` round-trip the server; `localinject` /
                 // `localclear` bypass it for visual testing.
                 .then(
-                        ClientCommandManager.literal("scrollspot")
+                        ClientCommands.literal("scrollspot")
                                 .then(
-                                        ClientCommandManager.literal("set")
+                                        ClientCommands.literal("set")
                                                 .executes(usage("scrollspot set <x> <y> <z>"))
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "x",
                                                                         com.mojang.brigadier
                                                                                 .arguments
@@ -207,8 +200,7 @@ public final class AnniDebugCommands {
                                                                         usage(
                                                                                 "scrollspot set <x> <y> <z>"))
                                                                 .then(
-                                                                        ClientCommandManager
-                                                                                .argument(
+                                                                        ClientCommands.argument(
                                                                                         "y",
                                                                                         com.mojang
                                                                                                 .brigadier
@@ -219,7 +211,7 @@ public final class AnniDebugCommands {
                                                                                         usage(
                                                                                                 "scrollspot set <x> <y> <z>"))
                                                                                 .then(
-                                                                                        ClientCommandManager
+                                                                                        ClientCommands
                                                                                                 .argument(
                                                                                                         "z",
                                                                                                         com
@@ -232,17 +224,17 @@ public final class AnniDebugCommands {
                                                                                                         AnniDebugCommands
                                                                                                                 ::scrollspotSet)))))
                                 .then(
-                                        ClientCommandManager.literal("here")
+                                        ClientCommands.literal("here")
                                                 .executes(AnniDebugCommands::scrollspotHere))
                                 .then(
-                                        ClientCommandManager.literal("clear")
+                                        ClientCommands.literal("clear")
                                                 .executes(AnniDebugCommands::scrollspotClear))
                                 .then(
-                                        ClientCommandManager.literal("localinject")
+                                        ClientCommands.literal("localinject")
                                                 .executes(
                                                         usage("scrollspot localinject <x> <y> <z>"))
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "x",
                                                                         com.mojang.brigadier
                                                                                 .arguments
@@ -252,8 +244,7 @@ public final class AnniDebugCommands {
                                                                         usage(
                                                                                 "scrollspot localinject <x> <y> <z>"))
                                                                 .then(
-                                                                        ClientCommandManager
-                                                                                .argument(
+                                                                        ClientCommands.argument(
                                                                                         "y",
                                                                                         com.mojang
                                                                                                 .brigadier
@@ -264,7 +255,7 @@ public final class AnniDebugCommands {
                                                                                         usage(
                                                                                                 "scrollspot localinject <x> <y> <z>"))
                                                                                 .then(
-                                                                                        ClientCommandManager
+                                                                                        ClientCommands
                                                                                                 .argument(
                                                                                                         "z",
                                                                                                         com
@@ -277,17 +268,16 @@ public final class AnniDebugCommands {
                                                                                                         AnniDebugCommands
                                                                                                                 ::scrollspotLocalInject)))))
                                 .then(
-                                        ClientCommandManager.literal("localclear")
+                                        ClientCommands.literal("localclear")
                                                 .executes(AnniDebugCommands::scrollspotLocalClear)))
                 // S5 — alert debug: fire a synthesised chat alert
                 // without contriving a snapshot diff. Bypasses the 5s
                 // cooldown so back-to-back invocations work.
                 .then(
-                        ClientCommandManager.literal("alert")
+                        ClientCommands.literal("alert")
                                 .executes(usage("alert <role|world|party|rsvp|zone|world_ready>"))
                                 .then(
-                                        ClientCommandManager.argument(
-                                                        "field", StringArgumentType.word())
+                                        ClientCommands.argument("field", StringArgumentType.word())
                                                 .suggests(AnniDebugSuggestions.SUGGEST_ALERT_FIELDS)
                                                 .executes(AnniDebugCommands::alert)))
                 // S6 — rsvp debug mirror. Same three subcommands as the
@@ -298,35 +288,34 @@ public final class AnniDebugCommands {
                 // above, has no main-tree registration and lives only
                 // here, while rsvp is registered in both trees.
                 .then(
-                        ClientCommandManager.literal("rsvp")
+                        ClientCommands.literal("rsvp")
                                 .then(
-                                        ClientCommandManager.literal("hard")
+                                        ClientCommands.literal("hard")
                                                 .executes(AnniDebugCommands::rsvpHard))
                                 .then(
-                                        ClientCommandManager.literal("soft")
+                                        ClientCommands.literal("soft")
                                                 .executes(AnniDebugCommands::rsvpSoft))
                                 .then(
-                                        ClientCommandManager.literal("revoke")
+                                        ClientCommands.literal("revoke")
                                                 .executes(AnniDebugCommands::rsvpRevoke)))
                 // Arbitrary registry injection for visually verifying the
                 // S4 highlight + nametag branches without coordinating a
                 // real anni party. Wiped on the next snapshot rebuild —
                 // re-inject after `snapshot inject` / `snapshot clear`.
                 .then(
-                        ClientCommandManager.literal("registry")
+                        ClientCommands.literal("registry")
                                 .then(
-                                        ClientCommandManager.literal("set")
+                                        ClientCommands.literal("set")
                                                 .executes(usage("registry set <username> <role>"))
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "username",
                                                                         StringArgumentType.word())
                                                                 .executes(
                                                                         usage(
                                                                                 "registry set <username> <role>"))
                                                                 .then(
-                                                                        ClientCommandManager
-                                                                                .argument(
+                                                                        ClientCommands.argument(
                                                                                         "role",
                                                                                         StringArgumentType
                                                                                                 .word())
@@ -337,17 +326,17 @@ public final class AnniDebugCommands {
                                                                                         AnniHighlightDebugCommands
                                                                                                 ::registrySet))))
                                 .then(
-                                        ClientCommandManager.literal("clear")
+                                        ClientCommands.literal("clear")
                                                 .executes(usage("registry clear <username>"))
                                                 .then(
-                                                        ClientCommandManager.argument(
+                                                        ClientCommands.argument(
                                                                         "username",
                                                                         StringArgumentType.word())
                                                                 .executes(
                                                                         AnniHighlightDebugCommands
                                                                                 ::registryClear)))
                                 .then(
-                                        ClientCommandManager.literal("clearall")
+                                        ClientCommands.literal("clearall")
                                                 .executes(
                                                         AnniHighlightDebugCommands
                                                                 ::registryClearAll)));

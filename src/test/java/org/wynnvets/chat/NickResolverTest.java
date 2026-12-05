@@ -13,6 +13,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
@@ -106,7 +107,7 @@ class NickResolverTest {
 
         assertNotNull(resolved.getColor(), "color must be preserved");
         assertEquals(
-                ChatFormatting.DARK_AQUA.getColor().intValue(),
+                TextColor.DARK_AQUA.getValue(),
                 resolved.getColor().getValue(),
                 "child DARK_AQUA must win over parent AQUA");
         assertTrue(resolved.isItalic(), "child italic must be preserved");
@@ -172,13 +173,12 @@ class NickResolverTest {
 
         NickResolver.FlatPart badge = parts.get(0);
         assertEquals("badge ", badge.text());
-        assertEquals(
-                ChatFormatting.AQUA.getColor().intValue(), badge.style().getColor().getValue());
+        assertEquals(TextColor.AQUA.getValue(), badge.style().getColor().getValue());
 
         NickResolver.FlatPart nick = parts.get(1);
         assertEquals(NICK, nick.text());
         assertEquals(
-                ChatFormatting.DARK_AQUA.getColor().intValue(),
+                TextColor.DARK_AQUA.getValue(),
                 nick.style().getColor().getValue(),
                 "child DARK_AQUA must win over parent AQUA");
         assertTrue(nick.style().isItalic(), "child italic must survive");
@@ -197,7 +197,7 @@ class NickResolverTest {
         assertEquals(1, parts.size(), "empty root literal contributes no FlatPart");
         NickResolver.FlatPart child = parts.get(0);
         assertEquals(
-                ChatFormatting.AQUA.getColor().intValue(),
+                TextColor.AQUA.getValue(),
                 child.style().getColor().getValue(),
                 "parent AQUA fills the gap when child has no color");
         assertTrue(child.style().isItalic(), "child italic must survive");

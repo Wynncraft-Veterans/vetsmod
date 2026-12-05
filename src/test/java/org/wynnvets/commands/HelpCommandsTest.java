@@ -9,6 +9,7 @@ import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -62,7 +63,7 @@ class HelpCommandsTest {
             Component sibling = actual.get(i);
             assertEquals(expected[i].text(), sibling.getString(), "sibling " + i + " text");
             assertEquals(
-                    expected[i].colour().getColor().intValue(),
+                    TextColor.fromLegacyFormat(expected[i].colour()).getValue(),
                     sibling.getStyle().getColor().getValue(),
                     "sibling " + i + " colour");
             assertEquals(expected[i].bold(), sibling.getStyle().isBold(), "sibling " + i + " bold");
@@ -83,11 +84,11 @@ class HelpCommandsTest {
         boolean afterHead = false;
         for (Component sibling : page.getSiblings()) {
             int colour = sibling.getStyle().getColor().getValue();
-            if (colour == ChatFormatting.YELLOW.getColor().intValue()) {
+            if (colour == TextColor.YELLOW.getValue()) {
                 rows.add(sibling.getString());
                 afterHead = true;
             } else if (afterHead
-                    && colour == ChatFormatting.GOLD.getColor().intValue()
+                    && colour == TextColor.GOLD.getValue()
                     && !sibling.getStyle().isBold()) {
                 rows.set(rows.size() - 1, rows.getLast() + sibling.getString());
                 afterHead = false;
@@ -658,7 +659,7 @@ class HelpCommandsTest {
         Component requirement = page.getSiblings().getLast();
         assertEquals(label, requirement.getString(), context + " label");
         assertEquals(
-                colour.getColor().intValue(),
+                TextColor.fromLegacyFormat(colour).getValue(),
                 requirement.getStyle().getColor().getValue(),
                 context + " colour");
     }

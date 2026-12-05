@@ -1,5 +1,6 @@
 package org.wynnvets.distribute.opener;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.wynntils.core.WynntilsMod;
 import com.wynntils.core.text.StyledText;
 import com.wynntils.mc.event.ContainerSetContentEvent;
@@ -13,7 +14,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
-import org.lwjgl.glfw.GLFW;
 import org.wynnvets.distribute.command.OutboundCommand;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.ContainerScreens;
@@ -186,7 +186,7 @@ public final class GuildManageOpener {
         ContainerUtils.clickOnSlot(
                 MEMBERS_SLOT,
                 event.getContainerId(),
-                GLFW.GLFW_MOUSE_BUTTON_LEFT,
+                InputConstants.MOUSE_BUTTON_LEFT,
                 container.getItems());
     }
 
@@ -218,7 +218,7 @@ public final class GuildManageOpener {
             if (hover.matches(GUILD_LOG_ITEM_PATTERN)) {
                 VetsLogger.debug("GuildManageOpener: Guild Log tile at slot {}, clicking", slot);
                 ContainerUtils.clickOnSlot(
-                        slot, manageContainerId, GLFW.GLFW_MOUSE_BUTTON_LEFT, items);
+                        slot, manageContainerId, InputConstants.MOUSE_BUTTON_LEFT, items);
                 target = null;
                 manageContainerId = -1;
                 return;

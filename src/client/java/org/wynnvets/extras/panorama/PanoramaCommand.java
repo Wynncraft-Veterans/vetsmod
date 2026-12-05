@@ -1,7 +1,7 @@
 package org.wynnvets.extras.panorama;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -23,10 +23,10 @@ public final class PanoramaCommand {
      * typed bare, so none of them goes to the server.
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("panorama")
+        return ClientCommands.literal("panorama")
                 .executes(ctx -> answer(ExtrasPanorama.isOn()))
-                .then(ClientCommandManager.literal("on").executes(ctx -> set(true)))
-                .then(ClientCommandManager.literal("off").executes(ctx -> set(false)));
+                .then(ClientCommands.literal("on").executes(ctx -> set(true)))
+                .then(ClientCommands.literal("off").executes(ctx -> set(false)));
     }
 
     private static int set(boolean on) {

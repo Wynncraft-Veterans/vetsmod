@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientRegistryLayer;
-import net.minecraft.client.renderer.item.BlockModelWrapper;
 import net.minecraft.client.renderer.item.ClientItem;
 import net.minecraft.client.renderer.item.CompositeModel;
 import net.minecraft.client.renderer.item.ConditionalItemModel;
+import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.RangeSelectItemModel;
 import net.minecraft.client.renderer.item.SelectItemModel;
@@ -42,7 +42,7 @@ import org.wynnvets.retro.pack.PackFiles;
  * every part, a condition, select or range dispatch draws the branch the stack picks (its
  * fallback when it picks none), a model draws its model id and a special model its base model;
  * an empty model draws nothing. It belongs on the render thread, as Minecraft's own: a property
- * may read the game's input there ({@code minecraft:extended_view} asks GLFW whether shift is
+ * may read the game's input there ({@code minecraft:extended_view} asks the keyboard whether shift is
  * down, which Wynncraft's {@code items/potion.json} uses). Parsing may run anywhere, and costs as
  * much as the file is long, so both callers parse off the render thread; Wynncraft's are long:
  * {@code items/potion.json}, behind its weapons and ingredients, is about 1.5 MB, and
@@ -112,7 +112,7 @@ public final class LiveItemModels {
             List<String> into) {
         Optional<ItemModel.Unbaked> branch =
                 switch (model) {
-                    case BlockModelWrapper.Unbaked leaf -> {
+                    case CuboidItemModelWrapper.Unbaked leaf -> {
                         into.add(leaf.model().toString());
                         yield Optional.empty();
                     }

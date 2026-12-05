@@ -3,11 +3,11 @@ package org.wynnvets.items;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.wynntils.mc.extension.MinecraftExtension;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.wynntils.mc.extension.GameRendererExtension;
 import com.wynntils.utils.SystemUtils;
 import com.wynntils.utils.mc.McUtils;
 import java.util.List;
@@ -16,17 +16,16 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector2i;
+import org.joml.Vector4f;
 import org.wynnvets.logging.VetsLogger;
 
 /**
@@ -161,44 +160,42 @@ final class LegacyScreenshotHandler {
             Identifier border,
             int width,
             int height) {
+        // 26.4: colour-only target, as Wynntils' capture now uses; GUI draws need no depth.
         TextureTarget framebuffer =
-                new TextureTarget("VetsMod Legacy Screenshot", width * 2, height * 2, true);
+                new TextureTarget(
+                        "VetsMod Legacy Screenshot",
+                        width * 2,
+                        height * 2,
+                        GpuFormat.RGBA8_UNORM,
+                        null);
         RenderSystem.getDevice()
                 .createCommandEncoder()
-                .clearColorAndDepthTextures(
-                        framebuffer.getColorTexture(), 0, framebuffer.getDepthTexture(), 1.0);
-
-        ((MinecraftExtension) McUtils.mc()).setOverridenRenderTarget(framebuffer);
-        RenderSystem.outputColorTextureOverride = framebuffer.getColorTextureView();
-        RenderSystem.outputDepthTextureOverride = framebuffer.getDepthTextureView();
+                .clearColorTexture(framebuffer.getColorTexture(), new Vector4f(0, 0, 0, 0));
 
         Minecraft mc = McUtils.mc();
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
-        GuiRenderState guiRenderState = new GuiRenderState();
-        GuiRenderer guiRenderer =
-                new GuiRenderer(
-                        guiRenderState,
-                        bufferSource,
-                        mc.gameRenderer.getSubmitNodeStorage(),
-                        mc.gameRenderer.getFeatureRenderDispatcher(),
-                        List.of());
-        GuiGraphics guiGraphics = new GuiGraphics(mc, guiRenderState, 0, 0);
+        ((GameRendererExtension) mc.gameRenderer).setOverridenRenderTarget(framebuffer);
+        try {
+            GuiRenderState guiRenderState = new GuiRenderState();
+            GuiRenderer guiRenderer =
+                    new GuiRenderer(
+                            guiRenderState, mc.gameRenderer.featureRenderDispatcher(), List.of());
+            GuiGraphicsExtractor guiGraphics = new GuiGraphicsExtractor(mc, guiRenderState, 0, 0);
 
-        float scaleh = (float) screen.height / height;
-        float scalew = (float) screen.width / width;
+            float scaleh = (float) screen.height / height;
+            float scalew = (float) screen.width / width;
 
-        guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().scale(scalew, scaleh);
-        guiGraphics.renderTooltip(mc.font, tooltip, 0, 0, SCREENSHOT_POSITIONER, border);
-        guiGraphics.pose().popMatrix();
+            guiGraphics.pose().pushMatrix();
+            guiGraphics.pose().scale(scalew, scaleh);
+            // 26.4: 1 keeps the 2-unit gap under the name that live item tooltips draw and the
+            // capture height above assumes (Wynntils passes 0 and drops it).
+            guiGraphics.tooltip(mc.font, tooltip, 0, 0, SCREENSHOT_POSITIONER, border, 1);
+            guiGraphics.pose().popMatrix();
 
-        bufferSource.endBatch();
-        guiRenderer.render(mc.gameRenderer.fogRenderer.getBuffer(FogRenderer.FogMode.NONE));
-        guiRenderer.close();
-
-        RenderSystem.outputColorTextureOverride = null;
-        RenderSystem.outputDepthTextureOverride = null;
-        ((MinecraftExtension) McUtils.mc()).setOverridenRenderTarget(null);
+            guiRenderer.render();
+            guiRenderer.close();
+        } finally {
+            ((GameRendererExtension) mc.gameRenderer).setOverridenRenderTarget(null);
+        }
         GpuTexture texture = cloneColorAttachment(framebuffer);
         framebuffer.destroyBuffers();
 
@@ -215,7 +212,7 @@ final class LegacyScreenshotHandler {
                                 | GpuTexture.USAGE_COPY_SRC
                                 | GpuTexture.USAGE_TEXTURE_BINDING
                                 | GpuTexture.USAGE_RENDER_ATTACHMENT,
-                        TextureFormat.RGBA8,
+                        GpuFormat.RGBA8_UNORM,
                         framebuffer.width,
                         framebuffer.height,
                         1,

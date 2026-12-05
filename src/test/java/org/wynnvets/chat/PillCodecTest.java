@@ -10,6 +10,7 @@ import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -299,11 +300,11 @@ class PillCodecTest {
         Style letter = pill.getSiblings().get(2).getStyle();
 
         assertEquals(
-                ChatFormatting.AQUA.getColor().intValue(),
+                TextColor.AQUA.getValue(),
                 frame.getColor().getValue(),
                 "the frame carries the caller's colour");
         assertEquals(
-                ChatFormatting.BLACK.getColor().intValue(),
+                TextColor.BLACK.getValue(),
                 letter.getColor().getValue(),
                 "letters are always black regardless of the frame colour");
     }

@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -165,7 +165,7 @@ public final class DistributeCommands {
      * unfinished command stays on the client instead of going to the server.
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("distribute")
+        return ClientCommands.literal("distribute")
                 // Visibility tier: any staff (Captain+) in any guild, with a
                 // vets-confirmed-staff bypass so the command shows for Returners
                 // staff even when Wynntils' live guild model is briefly null
@@ -175,8 +175,7 @@ public final class DistributeCommands {
                 .requires(src -> GuildStateManager.isStaffOfAnyGuild())
                 .executes(CommandUsage.usage(USAGE))
                 .then(
-                        ClientCommandManager.argument(
-                                        "name", NameOrSelectorArgument.nameOrSelector())
+                        ClientCommands.argument("name", NameOrSelectorArgument.nameOrSelector())
                                 .suggests(DistributeCommands::suggestGuildMembers)
                                 .executes(CommandUsage.usage(USAGE))
                                 .then(resourceLeaf("aspects", MemberSlotPresser.Resource.ASPECTS))
@@ -189,10 +188,10 @@ public final class DistributeCommands {
     /** Builds one {@code <literal> <count>} branch under the {@code name} argument. */
     private static LiteralArgumentBuilder<FabricClientCommandSource> resourceLeaf(
             String literal, MemberSlotPresser.Resource resource) {
-        return ClientCommandManager.literal(literal)
+        return ClientCommands.literal(literal)
                 .executes(CommandUsage.usage(USAGE_PREFIX + literal + " <count>"))
                 .then(
-                        ClientCommandManager.argument(
+                        ClientCommands.argument(
                                         "count", IntegerArgumentType.integer(COUNT_MIN, COUNT_MAX))
                                 .suggests(DistributeCommands::suggestCounts)
                                 .executes(ctx -> distribute(ctx, resource)));

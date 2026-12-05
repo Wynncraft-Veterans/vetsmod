@@ -13,13 +13,12 @@ import java.util.function.IntSupplier;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.contextualbar.ContextualBarRenderer;
-import net.minecraft.client.gui.contextualbar.ExperienceBarRenderer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.contextualbar.ContextualBar;
+import net.minecraft.client.gui.contextualbar.ExperienceBar;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -27,7 +26,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.wynnvets.listeners.ServerConnectionListener;
-import org.wynnvets.mixin.client.accessors.GuiAccessor;
+import org.wynnvets.mixin.client.accessors.HudAccessor;
 import org.wynnvets.retro.RetroModeManager;
 import org.wynnvets.retro.manifest.RetroPart;
 import org.wynnvets.retro.rules.RetroAssetIds;
@@ -57,8 +56,9 @@ import org.wynnvets.retro.rules.RetroAssetIds;
  *       ready.</li>
  *   <li>{@link VanillaHudElements#INFO_BAR}: the experience bar from Wynntils' combat experience
  *       ({@code Models.CombatXp}), when vanilla draws its experience bar this frame
- *       ({@link GuiAccessor}); a mount's jump bar and the locator bar stay vanilla's. Then the
- *       level number, wherever vanilla would draw its own.</li>
+ *       ({@link org.wynnvets.mixin.client.accessors.HudAccessor HudAccessor}); a mount's jump
+ *       bar and the locator bar stay vanilla's. Then the level number, wherever vanilla would
+ *       draw its own.</li>
  *   <li>{@link VanillaHudElements#EXPERIENCE_LEVEL}: nothing. Vanilla asks for it only while the
  *       player's vanilla level is above 0, which says nothing of Wynncraft's, so the info bar
  *       draws the level instead.</li>
@@ -162,7 +162,7 @@ public final class RetroHud {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
 
     /** Vanilla's experience fill is its progress times this, one more than the bar's width. */
-    private static final int PROGRESS_SCALE = ContextualBarRenderer.WIDTH + 1;
+    private static final int PROGRESS_SCALE = ContextualBar.WIDTH + 1;
 
     /** Package-private for {@link RetroActionBar}, whose failures stop the HUD too. */
     static final RetroGuard GUARD =
@@ -243,17 +243,16 @@ public final class RetroHud {
         replace(VanillaHudElements.FOOD_BAR, RetroHud::shanks);
         replace(VanillaHudElements.MOUNT_HEALTH, RetroHud::mountShanks);
         HudElementRegistry.replaceElement(
-                VanillaHudElements.INFO_BAR,
-                vanilla -> (graphics, delta) -> infoBar(graphics, delta, vanilla));
+                VanillaHudElements.INFO_BAR, vanilla -> graphics -> infoBar(graphics, vanilla));
         HudElementRegistry.replaceElement(
                 VanillaHudElements.EXPERIENCE_LEVEL,
-                vanilla -> (graphics, delta) -> experienceLevel(graphics, delta, vanilla));
+                vanilla -> graphics -> experienceLevel(graphics, vanilla));
     }
 
     /** Replaces one element with what {@link #draw} picks: vanilla's, {@code retro} or nothing. */
-    private static void replace(Identifier element, Consumer<GuiGraphics> retro) {
+    private static void replace(Identifier element, Consumer<GuiGraphicsExtractor> retro) {
         HudElementRegistry.replaceElement(
-                element, vanilla -> (graphics, delta) -> draw(graphics, delta, vanilla, retro));
+                element, vanilla -> graphics -> draw(graphics, vanilla, retro));
     }
 
     /**
@@ -290,54 +289,52 @@ public final class RetroHud {
 
     /** One replaced element: vanilla's, retro's, or nothing, as {@link #mode()} says. */
     private static void draw(
-            GuiGraphics graphics,
-            DeltaTracker delta,
+            GuiGraphicsExtractor graphics,
             HudElement vanilla,
-            Consumer<GuiGraphics> retro) {
+            Consumer<GuiGraphicsExtractor> retro) {
         switch (mode()) {
-            case VANILLA -> vanilla.render(graphics, delta);
+            case VANILLA -> vanilla.extractRenderState(graphics);
             case RETRO -> GUARD.run(() -> retro.accept(graphics));
             case NONE -> {}
         }
     }
 
     /** Vanilla swaps food for the mount's hearts while riding; mana stays where the food was. */
-    private static void mountShanks(GuiGraphics graphics) {
+    private static void mountShanks(GuiGraphicsExtractor graphics) {
         if (McUtils.player().getVehicle() instanceof LivingEntity mount
                 && mount.showVehicleHealth()) {
             shanks(graphics);
         }
     }
 
-    private static void infoBar(GuiGraphics graphics, DeltaTracker delta, HudElement vanilla) {
+    private static void infoBar(GuiGraphicsExtractor graphics, HudElement vanilla) {
         Mode mode = mode();
         if (mode == Mode.VANILLA) {
-            vanilla.render(graphics, delta);
+            vanilla.extractRenderState(graphics);
             return;
         }
         // Read even once stopped: only the experience bar gives way to nothing.
-        ContextualBarRenderer bar =
+        ContextualBar bar =
                 GUARD.callEvenIfStopped(
                         () ->
-                                ((GuiAccessor) McUtils.mc().gui)
+                                ((HudAccessor) McUtils.mc().gui.hud)
                                         .vetsmod$getContextualInfoBar()
-                                        .getValue(),
+                                        .getSecond(),
                         null);
         if (bar == null) {
-            vanilla.render(graphics, delta);
+            vanilla.extractRenderState(graphics);
             return;
         }
-        if (!(bar instanceof ExperienceBarRenderer)) {
-            vanilla.render(graphics, delta);
+        if (!(bar instanceof ExperienceBar)) {
+            vanilla.extractRenderState(graphics);
         } else if (mode == Mode.RETRO) {
             GUARD.run(() -> experienceBar(graphics, bar));
         }
         if (mode == Mode.RETRO) GUARD.run(() -> level(graphics));
     }
 
-    private static void experienceLevel(
-            GuiGraphics graphics, DeltaTracker delta, HudElement vanilla) {
-        if (mode() == Mode.VANILLA) vanilla.render(graphics, delta);
+    private static void experienceLevel(GuiGraphicsExtractor graphics, HudElement vanilla) {
+        if (mode() == Mode.VANILLA) vanilla.extractRenderState(graphics);
     }
 
     /**
@@ -348,7 +345,7 @@ public final class RetroHud {
      * though vanilla's absorption hearts wither. They flash as vanilla's do when the row falls
      * ({@link RetroHeartFlash}), and shake while it is low.
      */
-    private static void hearts(GuiGraphics graphics) {
+    private static void hearts(GuiGraphicsExtractor graphics) {
         healthNumber(graphics);
         Optional<CappedValue> health =
                 Models.WorldState.onWorld() ? Models.CharacterStats.getHealth() : Optional.empty();
@@ -359,7 +356,7 @@ public final class RetroHud {
         int current = health.get().current();
         int max = health.get().max();
         int halves = halves(current, max);
-        int tick = McUtils.mc().gui.getGuiTicks();
+        int tick = McUtils.mc().gui.hud.getGuiTicks();
         HEART_FLASH.update(current, halves, tick, Util.getMillis());
         boolean flashing = HEART_FLASH.flashing(tick);
         HeartType type =
@@ -393,7 +390,7 @@ public final class RetroHud {
     }
 
     /** The health number, outside the hotbar on the hearts' side. */
-    private static void healthNumber(GuiGraphics graphics) {
+    private static void healthNumber(GuiGraphicsExtractor graphics) {
         Component number = number(READINGS.healthNumber(Util.getMillis()));
         if (number == null) return;
         Font font = McUtils.mc().font;
@@ -402,7 +399,7 @@ public final class RetroHud {
     }
 
     /** The mana number, outside the hotbar on the food's side. */
-    private static void manaNumber(GuiGraphics graphics) {
+    private static void manaNumber(GuiGraphicsExtractor graphics) {
         Component number = number(READINGS.manaNumber(Util.getMillis()));
         if (number == null) return;
         int x = graphics.guiWidth() / 2 + HALF_HOTBAR + NUMBER_GAP;
@@ -416,9 +413,10 @@ public final class RetroHud {
     }
 
     /** With no shadow: the glyphs carry their own grey edge. */
-    private static void drawNumber(GuiGraphics graphics, Font font, Component number, int x) {
+    private static void drawNumber(
+            GuiGraphicsExtractor graphics, Font font, Component number, int x) {
         int y = graphics.guiHeight() - NUMBERS_ABOVE_BOTTOM - NUMBER_GLYPH_DROP;
-        graphics.drawString(font, number, x, y, OPAQUE_WHITE, false);
+        graphics.text(font, number, x, y, OPAQUE_WHITE, false);
     }
 
     /**
@@ -455,7 +453,7 @@ public final class RetroHud {
     }
 
     /** Wynntils' mana as shanks, filled from the right as vanilla's food is. */
-    private static void shanks(GuiGraphics graphics) {
+    private static void shanks(GuiGraphicsExtractor graphics) {
         manaNumber(graphics);
         if (!Models.WorldState.onWorld()) return;
         Optional<CappedValue> mana = Models.CharacterStats.getMana();
@@ -473,7 +471,7 @@ public final class RetroHud {
     }
 
     /** Wynncraft's sprint or breath meter as armour, filled from the left. */
-    private static void armour(GuiGraphics graphics) {
+    private static void armour(GuiGraphicsExtractor graphics) {
         if (!Models.WorldState.onWorld()) return;
         int halves = READINGS.armourHalves(Util.getMillis());
         if (halves == RetroHudReadings.NO_ROW) return;
@@ -492,7 +490,7 @@ public final class RetroHud {
      * The ultimate's charge as bubbles, filled from the right as vanilla's air is. A bubble is
      * whole or empty, and its hollow middle would show an empty one's dot, as vanilla's never does.
      */
-    private static void bubbles(GuiGraphics graphics) {
+    private static void bubbles(GuiGraphicsExtractor graphics) {
         if (!Models.WorldState.onWorld()) return;
         int bubbles = READINGS.bubbles(Util.getMillis());
         if (bubbles == RetroHudReadings.NO_ROW) return;
@@ -508,7 +506,7 @@ public final class RetroHud {
     }
 
     /** The left edge of the icon that ends level with the hotbar's right edge. */
-    private static int rightmostIcon(GuiGraphics graphics) {
+    private static int rightmostIcon(GuiGraphicsExtractor graphics) {
         return graphics.guiWidth() / 2 + HALF_HOTBAR - ICON_SIZE;
     }
 
@@ -526,7 +524,7 @@ public final class RetroHud {
      * @param shake how far down the next icon drawn goes
      */
     private static void row(
-            GuiGraphics graphics,
+            GuiGraphicsExtractor graphics,
             int first,
             int aboveBottom,
             int step,
@@ -540,8 +538,7 @@ public final class RetroHud {
             int x = first + icon * step;
             int y = top + shake.getAsInt();
             if (emptyUnderFill || unfilled(icon, layers)) {
-                graphics.blitSprite(
-                        RenderPipelines.GUI_TEXTURED, empty, x, y, ICON_SIZE, ICON_SIZE);
+                graphics.blitSprite(GuiPipeline.TEXTURED, empty, x, y, ICON_SIZE, ICON_SIZE);
             }
             for (Layer layer : layers) {
                 Identifier sprite =
@@ -551,8 +548,7 @@ public final class RetroHud {
                             case FULL -> layer.full();
                         };
                 if (sprite != null) {
-                    graphics.blitSprite(
-                            RenderPipelines.GUI_TEXTURED, sprite, x, y, ICON_SIZE, ICON_SIZE);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, ICON_SIZE, ICON_SIZE);
                 }
             }
         }
@@ -563,7 +559,7 @@ public final class RetroHud {
     }
 
     /** Wynntils' combat experience on vanilla's bar, where {@code bar} would draw vanilla's. */
-    private static void experienceBar(GuiGraphics graphics, ContextualBarRenderer bar) {
+    private static void experienceBar(GuiGraphicsExtractor graphics, ContextualBar bar) {
         if (!Models.WorldState.onWorld() || Models.CombatXp.getCombatLevel().current() <= 0) {
             return;
         }
@@ -571,34 +567,34 @@ public final class RetroHud {
         int left = bar.left(McUtils.window());
         int top = bar.top(McUtils.window());
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 EXPERIENCE_BACKGROUND,
                 left,
                 top,
-                ContextualBarRenderer.WIDTH,
-                ContextualBarRenderer.HEIGHT);
+                ContextualBar.WIDTH,
+                ContextualBar.HEIGHT);
         int width = progressWidth(xp.current(), xp.max());
         if (width > 0) {
             graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     EXPERIENCE_PROGRESS,
-                    ContextualBarRenderer.WIDTH,
-                    ContextualBarRenderer.HEIGHT,
+                    ContextualBar.WIDTH,
+                    ContextualBar.HEIGHT,
                     0,
                     0,
                     left,
                     top,
                     width,
-                    ContextualBarRenderer.HEIGHT);
+                    ContextualBar.HEIGHT);
         }
     }
 
     /** Wynntils' combat level as vanilla's green number, under vanilla's own conditions. */
-    private static void level(GuiGraphics graphics) {
+    private static void level(GuiGraphicsExtractor graphics) {
         Minecraft mc = McUtils.mc();
         if (!mc.gameMode.hasExperience() || !Models.WorldState.onWorld()) return;
         int level = Models.CombatXp.getCombatLevel().current();
-        if (level > 0) ContextualBarRenderer.renderExperienceLevel(graphics, mc.font, level);
+        if (level > 0) ContextualBar.extractExperienceLevel(graphics, mc.font, level);
     }
 
     /**
@@ -664,16 +660,16 @@ public final class RetroHud {
 
     /**
      * How wide the experience bar's fill is, as vanilla works it out
-     * ({@code ExperienceBarRenderer}: the progress times {@link #PROGRESS_SCALE}, in whole pixels),
+     * ({@code ExperienceBar}: the progress times {@link #PROGRESS_SCALE}, in whole pixels),
      * never wider than the bar.
      *
      * @param current the experience gained towards the next level
      * @param max the experience the level needs; no fill when it is 0 or below
-     * @return the fill's width in pixels, from 0 to {@code ContextualBarRenderer.WIDTH}
+     * @return the fill's width in pixels, from 0 to {@code ContextualBar.WIDTH}
      */
     // Package-private for unit tests. See RetroHudTest.
     static int progressWidth(int current, int max) {
         if (current <= 0 || max <= 0) return 0;
-        return (int) Math.min(ContextualBarRenderer.WIDTH, (long) PROGRESS_SCALE * current / max);
+        return (int) Math.min(ContextualBar.WIDTH, (long) PROGRESS_SCALE * current / max);
     }
 }

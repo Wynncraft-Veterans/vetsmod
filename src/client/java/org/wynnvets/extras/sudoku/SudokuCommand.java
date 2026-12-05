@@ -3,7 +3,7 @@ package org.wynnvets.extras.sudoku;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.wynntils.utils.mc.McUtils;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -28,7 +28,7 @@ public final class SudokuCommand {
 
     /** Builds the {@code sudoku} literal. Everyone can play, so nothing gates it. */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("sudoku").executes(SudokuCommand::run);
+        return ClientCommands.literal("sudoku").executes(SudokuCommand::run);
     }
 
     private static int run(CommandContext<FabricClientCommandSource> ctx) {

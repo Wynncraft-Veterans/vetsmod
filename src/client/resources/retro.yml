@@ -60,7 +60,7 @@ old_clients:
     'minecraft:block/tall_grass_(bottom|top)': 'minecraft:blocks/double_plant_grass_$1'
     'minecraft:block/peony_top': 'minecraft:blocks/double_plant_paeonia_top'
     'minecraft:block/water_(still|flow)': 'minecraft:blocks/water_$1'
-    'minecraft:entity/chicken/temperate_chicken': 'minecraft:entity/chicken'
+    'minecraft:entity/chicken/chicken_temperate': 'minecraft:entity/chicken'
     'minecraft:entity/skeleton/(skeleton|wither_skeleton)': 'minecraft:entity/skeleton/$1'
     # The five 2013 villagers, by the careers 1.8 gave them, and the green robe for any other.
     # 1.7 had no biome or level layers.
@@ -87,7 +87,9 @@ old_clients:
   '1.8.9':
     'minecraft:block/(acacia|birch|dark_oak|jungle)_door_bottom': 'minecraft:blocks/door_$1_lower'
     'minecraft:block/(acacia|birch|dark_oak|jungle)_door_top': 'minecraft:blocks/door_$1_upper'
-    'minecraft:entity/(banner_base|banner/\w+)': 'minecraft:entity/$1'
+    # 26.4 moved the base into the patterns' folder; 1.8.9 has it beside them.
+    'minecraft:entity/banner/banner_base': 'minecraft:entity/banner_base'
+    'minecraft:entity/banner/(\w+)': 'minecraft:entity/banner/$1'
   '1.9.4':
     'minecraft:block/(structure_block\w*|water_overlay)': 'minecraft:blocks/$1'
     'minecraft:entity/shield/(\w+)': 'minecraft:entity/shield/$1'
@@ -113,7 +115,7 @@ keep_wynncraft:
   # Blank: the offhand slot's silhouette, over the panel grey image_edits paints there.
   - 'minecraft:gui/sprites/container/slot/shield'
   - 'minecraft:mob_effect/(haste|mining_fatigue)'     # the "Attack Speed" up and down arrows
-  - 'minecraft:entity/trident'                        # blank
+  - 'minecraft:entity/trident/trident'                # blank
   - 'minecraft:entity/iron_golem/iron_golem_crackiness_\w+'   # blank: golems never crack
   - 'minecraft:entity/equipment/\w+/copper'           # no 2013 copper armour (equipment)
   - 'minecraft:particle/.*'                           # Wynncraft builds spell effects from these
@@ -244,7 +246,7 @@ layer_groups:
   - 'minecraft:entity/horse/horse_(white|creamy|chestnut|brown|black|gray|darkbrown|markings_\w+)'
   - 'minecraft:entity/wolf/.*'                        # body and collar
   - 'minecraft:entity/cat/.*'                         # body and collar
-  - 'minecraft:entity/(llama/(white|creamy|brown|gray)|equipment/llama_body/\w+)'   # body and decor
+  - 'minecraft:entity/(llama/llama_(white|creamy|brown|gray)|equipment/llama_body/\w+)'   # body and decor
   - 'minecraft:entity/sheep/.*'                       # body, wool and undercoat
 
 # ---- Image edits ----------------------------------------------------------------------------
@@ -354,7 +356,6 @@ recipes:
   cod: {art: 'minecraft:item/cod', scale_from: '#6B9F93'}
   salmon: {art: 'minecraft:item/salmon', scale_from: '#AB3533'}
   cooked_salmon: {art: 'minecraft:item/cooked_salmon', scale_from: '#BA4F23'}
-  oak_door: {art: 'minecraft:item/oak_door', scale_from: '#9F844D'}
   spruce_door: {art: 'minecraft:item/spruce_door', scale_from: '#7A5A36'}
   # Grey art Minecraft colours: a potion's liquid, leather horse armour, plants.
   potion_overlay: {art: 'minecraft:item/potion_overlay'}
@@ -453,8 +454,8 @@ materials:
     cod: {dernic: '#8D7889', ice: '#9CC4D8', piranha: '#4F6F9C', trout: '#6A91A6'}
     salmon: {gylia: '#B856BD'}
     cooked_salmon: {mahseer: '#E87830'}
-  # Each wood's door, the iron door for light. Pine's door would be far too dark, and poplar's
-  # (willow) is newer than 1.21.11, so those two are recoloured.
+  # Each wood's door, the iron door for light; willow is poplar's. Pine's door would be far too
+  # dark, so it is recoloured.
   plank:
     models: 'minecraft:item/wynn/economy/woodcutting/plank_'
     vanilla:
@@ -470,7 +471,7 @@ materials:
       redwood: 'minecraft:item/mangrove_door'
       maple: 'minecraft:item/cherry_door'
       avo: 'minecraft:item/bamboo_door'
-    oak_door: {willow: '#5A6E48'}
+      willow: 'minecraft:item/poplar_door'
     spruce_door: {pine: '#58452F'}
   # In the colour of that wood's planks; the plain papers are item_models' paper row.
   paper:
@@ -708,9 +709,10 @@ wynncraft_copies:
 # - border: the width of the corners and edges, in pixels.
 wynntils_textures:
   'wynntils:ui_components/emerald_count_background': blank
-  # The bank's page panel: the demo screen's plain panel.
+  # The bank's page panel: vanilla's plain panel. 26.4: the demo screen's background is gone; the
+  # recipe book's overlay is the same panel, edges and fill alike.
   'wynntils:ui_components/bank_panel':
-    - {source: 'minecraft:gui/demo_background', region: [0, 0, 248, 166], border: 4}
+    - {source: 'minecraft:gui/sprites/recipe_book/overlay_recipe', border: 4}
   # The bank's quick-jump buttons: vanilla's, normal over highlighted.
   'wynntils:ui_components/quick_jump_button':
     - {source: 'minecraft:gui/sprites/widget/button', border: 3}
@@ -1051,8 +1053,9 @@ parts:
     textures:
       - 'minecraft:block/.*'
       - 'minecraft:painting/.*'
-      - 'minecraft:entity/(banner|bed|bell|chest|conduit|decorated_pot|shulker|signs)/.*'
-      - 'minecraft:entity/(banner_base|beacon_beam|enchanting_table_book|end_gateway_beam|end_portal)'
+      - 'minecraft:entity/(banner|bell|chest|conduit|decorated_pot|shulker)/.*'
+      - 'minecraft:entity/(beacon/beacon_beam|enchantment/enchanting_table_book)'
+      - 'minecraft:entity/end_portal/(end_gateway_beam|end_portal)'
     models: ['minecraft:block/.*']
   # The worn layers are armour's, but for the llama's decor, drawn with its body (layer_groups).
   mobs:

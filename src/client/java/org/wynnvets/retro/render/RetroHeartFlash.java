@@ -1,7 +1,8 @@
 package org.wynnvets.retro.render;
 
 /**
- * When {@link RetroHud}'s hearts flash, by vanilla's rules ({@code Gui.renderPlayerHealth}) on
+ * When {@link RetroHud}'s hearts flash, by vanilla's rules ({@code Hud.tickPlayerHealth} for when
+ * a flash starts and the old row is held, {@code Hud.extractPlayerHealth} for the blink) on
  * Wynncraft's health: a row that falls flashes for a second, on and off every three ticks, and
  * while on shows the hearts from before the change behind the new ones.
  *

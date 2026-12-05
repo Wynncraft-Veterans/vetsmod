@@ -189,8 +189,9 @@ public final class FindDispatcher {
 
     /**
      * Reached from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin} on the render
-     * thread for incoming chat messages that reach its single-argument
-     * {@code ChatComponent#addMessage(Component)} hook and are not consumed by one of the
+     * thread for incoming chat messages that reach its system-message hooks
+     * ({@code ChatComponent#addServerSystemMessage} and {@code #addClientSystemMessage}) and are
+     * not consumed by one of the
      * suppression checks it runs before this one. Matches {@code /find} response lines,
      * suppresses them from display, and signals the dispatch thread with the result.
      *

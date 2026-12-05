@@ -131,7 +131,7 @@ final class ComponentDumps {
      */
     static JsonArray collectFontsAsArray(Component root) {
         Set<String> fonts = new LinkedHashSet<>();
-        root.visit(
+        root.visitUnbounded(
                 (Style style, String text) -> {
                     fonts.add(style.getFont().toString());
                     return Optional.empty();
@@ -153,7 +153,7 @@ final class ComponentDumps {
     static boolean containsNewFormatFont(List<Component> lines) {
         for (Component line : lines) {
             boolean[] hit = {false};
-            line.visit(
+            line.visitUnbounded(
                     (Style style, String text) -> {
                         String s = style.getFont().toString();
                         if (s.contains("tooltip/emblem/frame") || s.contains("banner/box")) {

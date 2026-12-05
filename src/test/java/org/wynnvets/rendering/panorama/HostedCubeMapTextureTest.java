@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import java.lang.reflect.Field;
 import java.util.Arrays;
-import net.minecraft.client.renderer.texture.CubeMapTexture;
+import net.minecraft.client.renderer.texture.CubemapTextureProvider;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -16,7 +16,7 @@ class HostedCubeMapTextureTest {
     @Test
     void eachLayerTakesTheFaceVanillasSuffixesGiveIt() throws ReflectiveOperationException {
         // Vanilla reads layer k from the file named by SUFFIXES[k], such as "_1.png".
-        Field field = CubeMapTexture.class.getDeclaredField("SUFFIXES");
+        Field field = CubemapTextureProvider.class.getDeclaredField("SUFFIXES");
         field.setAccessible(true);
         int[] vanilla =
                 Arrays.stream((String[]) field.get(null))

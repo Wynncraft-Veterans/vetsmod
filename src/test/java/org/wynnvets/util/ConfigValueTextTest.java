@@ -37,13 +37,13 @@ class ConfigValueTextTest {
         assertEquals(
                 1, line.getSiblings().size(), "a value line is a label plus one value sibling");
         assertEquals(
-                ChatFormatting.GRAY.getColor().intValue(),
+                TextColor.GRAY.getValue(),
                 line.getStyle().getColor().getValue(),
                 "the label is GRAY");
         Component value = line.getSiblings().get(0);
         assertEquals(valueText, value.getString(), "value text");
         assertEquals(
-                valueColour.getColor().intValue(),
+                TextColor.fromLegacyFormat(valueColour).getValue(),
                 value.getStyle().getColor().getValue(),
                 "value colour");
         assertEquals(0, value.getSiblings().size(), "the value is flat");
@@ -183,7 +183,7 @@ class ConfigValueTextTest {
         assertEquals("vetsAnniGradientTop reset to rebeccapurple", line.getString(), "text");
         assertEquals(1, line.getSiblings().size(), "label plus one value sibling");
         assertEquals(
-                ChatFormatting.GRAY.getColor().intValue(),
+                TextColor.GRAY.getValue(),
                 line.getStyle().getColor().getValue(),
                 "the label is GRAY");
         assertEquals(

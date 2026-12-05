@@ -170,7 +170,7 @@ public final class DiscordTimestamps {
     private static String ownText(Component node) {
         StringBuilder sb = new StringBuilder();
         node.getContents()
-                .visit(
+                .visitUnbounded(
                         part -> {
                             sb.append(part);
                             return Optional.empty();

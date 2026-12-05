@@ -5,6 +5,7 @@ import com.wynntils.mc.event.InventoryKeyPressEvent;
 import com.wynntils.mc.event.ItemTooltipRenderEvent;
 import com.wynntils.utils.mc.McUtils;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -16,10 +17,14 @@ import org.wynnvets.logging.VetsLogger;
  * Sets item-context fields ({@link LegacyItemHandler#currentItemStack},
  * {@link LegacyItemHandler#currentItemHasFoil}) via the Wynntils event bus.
  *
- * <p>Subscribes at {@link EventPriority#NORMAL} to capture the hovered item before any downstream
- * handler. Actual tooltip modification is deferred to
- * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin}, which
- * runs after the entire event chain and thus cannot be overwritten by later Wynntils handlers (e.g.
+ * <p>Subscribes at {@link EventPriority#NORMAL} to capture the item before any downstream
+ * handler; on a container screen that is also the slot the keyboard has selected, which
+ * {@code LegacyHighlightMixin}'s mouse-only capture misses. Actual tooltip modification is
+ * deferred to {@link org.wynnvets.mixin.client.legacy.LegacySlotTooltipMixin
+ * LegacySlotTooltipMixin} for container slots and to
+ * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin} for the
+ * tooltips that reach {@code GuiGraphicsExtractor} (chat items, for one). Both run after the
+ * entire event chain and thus cannot be overwritten by later Wynntils handlers (e.g.
  * {@code onTooltipPreFinalize} at LOWEST).</p>
  */
 public final class LegacyTooltipEventListener {
@@ -34,7 +39,7 @@ public final class LegacyTooltipEventListener {
     }
 
     @SubscribeEvent(priority = EventPriority.NORMAL)
-    public void onItemTooltipRender(ItemTooltipRenderEvent.Pre event) {
+    public void onItemTooltipRender(ItemTooltipRenderEvent event) {
         // LegacyHighlightMixin sets the hovered item only for AbstractContainerScreen tooltips;
         // this event also fires elsewhere (e.g. the creative inventory, the recipe book).
         ItemStack stack = event.getItemStack();
@@ -52,8 +57,8 @@ public final class LegacyTooltipEventListener {
      *
      * <p>Wynntils processes this same event in {@code KeyBindManager} and
      * passes it to {@code ItemScreenshotFeature.onInventoryPress}, which
-     * stores the slot for the next render frame.  By the time our mixin in
-     * {@code setTooltipForNextFrame} runs, the physical key state may already
+     * stores the slot for the next render frame.  By the time our tooltip
+     * mixin runs, the physical key state may already
      * be released, so we capture the press here instead of polling.</p>
      */
     @SubscribeEvent
@@ -61,7 +66,8 @@ public final class LegacyTooltipEventListener {
         for (KeyMapping km : McUtils.options().keyMappings) {
             if (km.getName().contains("screenshotItem")) {
                 if (km.matches(event.getKeyEvent())) {
-                    Slot slot = event.getHoveredSlot();
+                    SlotWidget hovered = event.getHoveredSlot();
+                    Slot slot = hovered == null ? null : hovered.slot();
                     if (slot == null
                             || !slot.hasItem()
                             || !LegacyItemHandler.isLegacyItem(slot.getItem())) {

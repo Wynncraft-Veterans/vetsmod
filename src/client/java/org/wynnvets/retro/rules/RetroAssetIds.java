@@ -60,7 +60,7 @@ public final class RetroAssetIds {
     public static final String SHIELD_RENDERER = "minecraft:shield";
 
     /** What {@link #SHIELD_RENDERER} draws, which the shield's item model does not name. */
-    public static final String SHIELD_ART = "minecraft:entity/shield_base_nopattern";
+    public static final String SHIELD_ART = "minecraft:entity/shield/shield_base_nopattern";
 
     /** The name {@link #accessoryPath} takes for the outline an empty slot of that type shows. */
     public static final String ACCESSORY_EMPTY = "empty";

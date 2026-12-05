@@ -105,7 +105,7 @@ public final class LocalChatDispatch {
      */
     private static MutableComponent toComponent(FormattedText text) {
         MutableComponent result = Component.empty();
-        text.visit(
+        text.visitUnbounded(
                 (style, content) -> {
                     if (!content.isEmpty()) {
                         result.append(Component.literal(content).setStyle(style));
@@ -261,7 +261,7 @@ public final class LocalChatDispatch {
                     AnimatedGradientSequence.DEFAULT_CYCLE_TIME_MS);
         }
         try {
-            minecraft.player.displayClientMessage(wrapped, false);
+            minecraft.player.sendSystemMessage(wrapped);
         } finally {
             if (animated) {
                 AnimatedGradientSequence.endAnimation();

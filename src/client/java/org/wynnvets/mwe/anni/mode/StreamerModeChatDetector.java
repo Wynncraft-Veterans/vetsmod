@@ -75,8 +75,8 @@ public final class StreamerModeChatDetector {
      * pipeline runs on the render thread, but we only touch a volatile
      * flag and call back into singletons that tolerate it).
      *
-     * <p>Called from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin}'s {@code
-     * addMessage} HEAD inject — the same hook used for guild detection.</p>
+     * <p>Called from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin}'s HEAD
+     * inject on the system-message methods — the same hook used for guild detection.</p>
      *
      * @param serverText the line's text if the server wrote it, else {@code null}
      */

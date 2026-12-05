@@ -48,10 +48,10 @@ import org.wynnvets.retro.pack.PackFiles;
  * <p>The decision is made at whichever comes first of the screen's background
  * ({@link #background}, from
  * {@link org.wynnvets.mixin.client.retro.RetroContainerBackgroundMixin
- * RetroContainerBackgroundMixin}, as {@code renderBg} draws the container texture) and its label
- * ({@link #relabel}, from
+ * RetroContainerBackgroundMixin}, as {@code extractBackground} draws the container texture) and
+ * its label ({@link #relabel}, from
  * {@link org.wynnvets.listeners.RetroContainerTitleListener RetroContainerTitleListener}, as
- * {@code renderLabels} draws it, after the background). Only the drawn label changes, in vanilla's
+ * {@code extractLabels} draws it, after the background). Only the drawn label changes, in vanilla's
  * label grey (Wynntils passes vanilla's colour on, and nothing here sets one); the screen's title,
  * which the rest of the mod and Wynntils match against, is untouched. A screen that keeps
  * Wynncraft's label is drawn on the pack's copy of Wynncraft's own container texture, where the
@@ -177,7 +177,7 @@ public final class RetroContainerTitles {
      * Wynncraft's label it would be drawn over Wynncraft's art, which is why Wynncraft blanks it,
      * and on a full-screen view retro relabels (the content book) the part below the label holds
      * Wynncraft's buttons, not the player's inventory. Wynntils posts this event right after the
-     * container's label, from the same {@code renderLabels}, so the screen's decision is already
+     * container's label, from the same {@code extractLabels}, so the screen's decision is already
      * made.
      *
      * @param event the label about to be drawn
@@ -292,7 +292,7 @@ public final class RetroContainerTitles {
      */
     // Package-private for unit tests. See RetroContainerTitlesTest.
     static String glyphTitle(Map<Integer, String> rows, Component title) {
-        return title.visit(
+        return title.visitUnbounded(
                         (Style style, String run) ->
                                 style.getFont().equals(INTERFACE_FONT)
                                         ? run.codePoints()
@@ -318,7 +318,7 @@ public final class RetroContainerTitles {
     // Package-private for unit tests. See RetroContainerTitlesTest.
     static String readableTitle(Component title) {
         StringBuilder text = new StringBuilder();
-        title.visit(
+        title.visitUnbounded(
                 (Style style, String run) -> {
                     if (style.getFont().equals(FontDescription.DEFAULT)) {
                         ChatFormatting.stripFormatting(run)

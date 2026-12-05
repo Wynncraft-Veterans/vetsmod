@@ -485,7 +485,7 @@ public final class LegacyItemHandler {
     public static boolean hasVintageBanner(List<Component> lines) {
         for (Component line : lines) {
             StringBuilder ribbon = new StringBuilder();
-            line.visit(
+            line.visitUnbounded(
                     (Style style, String text) -> {
                         if (BANNER_RIBBON_FONT.equals(style.getFont())) ribbon.append(text);
                         return Optional.empty();

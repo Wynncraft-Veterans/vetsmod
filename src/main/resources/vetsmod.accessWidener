@@ -1,4 +1,1 @@
 accessWidener v2 official
-
-# For legacy item screenshot rendering (mirroring Wynntils' ItemScreenshotFeature)
-accessible field net/minecraft/client/renderer/GameRenderer fogRenderer Lnet/minecraft/client/renderer/fog/FogRenderer;

@@ -1,8 +1,8 @@
 package org.wynnvets.mixin.client.chat;
 
 import java.util.List;
-import net.minecraft.client.GuiMessage;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -73,8 +73,7 @@ public class AnimatedChatMixin {
                             AnimatedGradientSequence.effectiveDefaultStart(),
                             AnimatedGradientSequence.effectiveDefaultEnd(),
                             AnimatedGradientSequence.DEFAULT_CYCLE_TIME_MS);
-            trimmedMessages.set(
-                    i, new GuiMessage.Line(old.addedTime(), animated, old.tag(), old.endOfEntry()));
+            trimmedMessages.set(i, new GuiMessage.Line(old.parent(), animated, old.endOfEntry()));
         }
 
         vetsmod$prevFirstLine = null;

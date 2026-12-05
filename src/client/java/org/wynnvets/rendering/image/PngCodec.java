@@ -31,8 +31,8 @@ public final class PngCodec {
      * @throws IOException when the bytes are not an image Minecraft can read
      */
     public static Pixels decode(byte[] png) throws IOException {
-        try (NativeImage image =
-                NativeImage.read(NativeImage.Format.RGBA, new ByteArrayInputStream(png))) {
+        // 26.4's NativeImage.read always decodes to RGBA, which the format argument chose before.
+        try (NativeImage image = NativeImage.read(new ByteArrayInputStream(png))) {
             return new Pixels(image.getWidth(), image.getHeight(), image.getPixels());
         }
     }

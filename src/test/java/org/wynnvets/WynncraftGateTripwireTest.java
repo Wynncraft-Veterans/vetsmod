@@ -48,6 +48,7 @@ class WynncraftGateTripwireTest {
                     "RetroContainerBackgroundMixin.java",
                     "RetroEffectsInInventoryMixin.java",
                     "RetroHoveredSlotMixin.java",
+                    "RetroSlotWidgetMixin.java",
                     "RetroItemModelResolverMixin.java",
                     // RetroPackInjector asks; a reload also runs at the main menu.
                     "RetroResourceReloadMixin.java");

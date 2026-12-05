@@ -3,11 +3,12 @@ package org.wynnvets.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import com.wynntils.utils.mc.McUtils;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.mixin.client.accessors.CommandBoxAccessor;
 
 /**
  * Keeps tab completion for the {@code /wv} tree in step with the tree's {@code .requires} gates.
@@ -22,7 +23,7 @@ import org.wynnvets.logging.VetsLogger;
  *
  * <p>Each client tick, while connected, this walks the {@code /wv} tree beside its copy. A node
  * whose gate passes but which has no copy, or whose gate fails but which has one, makes the copy
- * stale, and {@code ClientCommandManager.refreshCommandCompletions()} rebuilds it from the last
+ * stale, and {@code ClientCommands.refreshCommandCompletions()} rebuilds it from the last
  * packet with every gate tested again. Comparing against the copy itself, rather than against the
  * gates' last values, needs no list of the signals the gates read, and leaves no window in which
  * a packet can land between a gate's change and the check.</p>
@@ -61,14 +62,14 @@ public final class CommandCompletionSync {
     private static void syncIfStale() {
         ClientPacketListener connection = McUtils.mc().getConnection();
         CommandDispatcher<FabricClientCommandSource> dispatcher =
-                ClientCommandManager.getActiveDispatcher();
+                ClientCommands.getActiveDispatcher();
         if (connection == null || dispatcher == null || dispatcher == givenUpOn) return;
         // Fabric's own source for a client command, as its copy and its executor use.
         FabricClientCommandSource source =
                 (FabricClientCommandSource) connection.getSuggestionsProvider();
         if (!wvIsStale(connection, dispatcher, source)) return;
 
-        ClientCommandManager.refreshCommandCompletions();
+        ClientCommands.refreshCommandCompletions();
         if (wvIsStale(connection, dispatcher, source)) {
             givenUpOn = dispatcher;
             VetsLogger.warn(
@@ -88,7 +89,14 @@ public final class CommandCompletionSync {
             FabricClientCommandSource source) {
         CommandNode<FabricClientCommandSource> wv =
                 dispatcher.getRoot().getChild(CommandRegistry.WV);
-        CommandNode<?> copy = connection.getCommands().getRoot().getChild(CommandRegistry.WV);
+        // 26.4: the vanilla copy lives in the packet listener's SuggestionBox
+        // (CommandBox#dispatcher,
+        // protected), which ClientPacketListener#getCommands no longer exposes.
+        CommandNode<?> copy =
+                ((CommandBoxAccessor) connection.commandSuggestions())
+                        .vetsmod$getDispatcher()
+                        .getRoot()
+                        .getChild(CommandRegistry.WV);
         return wv != null && copy != null && isStale(wv, copy, source);
     }
 

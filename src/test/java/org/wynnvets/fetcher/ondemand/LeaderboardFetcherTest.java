@@ -11,6 +11,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 import org.wynnvets.laurels.LaurelMetric;
 
@@ -33,7 +34,9 @@ class LeaderboardFetcherTest {
     }
 
     private static void assertColour(ChatFormatting expected, Component part) {
-        assertEquals(expected.getColor().intValue(), part.getStyle().getColor().getValue());
+        assertEquals(
+                TextColor.fromLegacyFormat(expected).getValue(),
+                part.getStyle().getColor().getValue());
     }
 
     // ----- parse -----

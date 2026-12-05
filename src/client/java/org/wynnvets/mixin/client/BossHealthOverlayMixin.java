@@ -49,7 +49,7 @@ import org.wynnvets.mwe.anni.bossbar.VetsBossBarManager;
 public abstract class BossHealthOverlayMixin {
 
     /**
-     * Filter vanilla's events.values() iteration in render(GuiGraphics).
+     * Filter vanilla's events.values() iteration in extractRenderState(GuiGraphicsExtractor).
      * When we're active, return either a single-element collection
      * holding our synthetic bar, or empty if our bar isn't currently
      * in the map (defensive; shouldn't happen but a dropped tick won't
@@ -57,7 +57,7 @@ public abstract class BossHealthOverlayMixin {
      * collection — vanilla draws everything as usual.
      */
     @Redirect(
-            method = "render(Lnet/minecraft/client/gui/GuiGraphics;)V",
+            method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private Collection<LerpingBossEvent> vetsmod$filterRenderToOurs(
             Map<UUID, LerpingBossEvent> events) {

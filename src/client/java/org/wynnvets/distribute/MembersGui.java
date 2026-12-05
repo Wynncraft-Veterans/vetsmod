@@ -1,5 +1,6 @@
 package org.wynnvets.distribute;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.wynntils.core.text.StyledText;
 import com.wynntils.utils.mc.McUtils;
 import com.wynntils.utils.wynn.ContainerUtils;
@@ -9,7 +10,6 @@ import java.util.regex.Pattern;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.ContainerScreens;
 
@@ -213,7 +213,7 @@ public final class MembersGui {
         if (slot >= items.size()) return false;
         StyledText name = StyledText.fromComponent(items.get(slot).getHoverName());
         if (!name.matches(pattern)) return false;
-        ContainerUtils.clickOnSlot(slot, containerId, GLFW.GLFW_MOUSE_BUTTON_LEFT, items);
+        ContainerUtils.clickOnSlot(slot, containerId, InputConstants.MOUSE_BUTTON_LEFT, items);
         return true;
     }
 

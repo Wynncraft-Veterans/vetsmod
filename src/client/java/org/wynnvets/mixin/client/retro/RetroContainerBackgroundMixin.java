@@ -16,22 +16,23 @@ import org.wynnvets.retro.render.RetroContainerTitles;
  * <p>The retro pack copies vanilla's container textures over the ones Wynncraft repaints (the
  * chest, hopper and horse screens), which suits a container retro relabels; under a container
  * whose label keeps Wynncraft's art, the vanilla texture would show through that art.
- * {@link RetroContainerTitles#background} answers, for the texture {@code renderBg} draws, the live
- * pack's copy of Wynncraft's own texture on such a screen, and the texture unchanged otherwise.
- * {@code renderBg} runs before {@code renderLabels}, so the screen's decision is made here first.
+ * {@link RetroContainerTitles#background} answers, for the texture {@code extractBackground}
+ * draws, the live pack's copy of Wynncraft's own texture on such a screen, and the texture
+ * unchanged otherwise. {@code extractBackground} runs before {@code extractLabels}, so the
+ * screen's decision is made here first.
  * The body is one call into code that changes nothing while the pack is not live on Wynncraft.</p>
  */
 @Mixin({ContainerScreen.class, HopperScreen.class, AbstractMountInventoryScreen.class})
 public abstract class RetroContainerBackgroundMixin {
 
-    /** Hands each container texture {@code renderBg} draws to the retro decision. */
+    /** Hands each container texture {@code extractBackground} draws to the retro decision. */
     @ModifyArg(
-            method = "renderBg(Lnet/minecraft/client/gui/GuiGraphics;FII)V",
+            method = "extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphics;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V"),
             index = 1)
     private Identifier vetsmod$drawWynncraftsBackground(Identifier texture) {
         return RetroContainerTitles.background((AbstractContainerScreen<?>) (Object) this, texture);

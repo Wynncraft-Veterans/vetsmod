@@ -310,7 +310,7 @@ final class NewFormatRenderer {
      */
     static boolean containsFont(Component root, FontDescription target) {
         boolean[] found = {false};
-        root.visit(
+        root.visitUnbounded(
                 (Style style, String text) -> {
                     if (target.equals(style.getFont())) {
                         found[0] = true;

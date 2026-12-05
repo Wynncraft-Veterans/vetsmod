@@ -92,7 +92,7 @@ final class HoverDumps {
      * Builds a fresh tooltip via {@link Screen#getTooltipFromItem} and
      * serializes each line. Returns a JsonObject with status info and an
      * array of line dumps. The fresh tooltip bypasses every render-time
-     * wrap, Wynntils' {@code ItemTooltipRenderEvent.Pre} rewrites as well as
+     * wrap, Wynntils' {@code ItemTooltipRenderEvent} rewrites as well as
      * wynnmod's decoration, though Wynntils' {@code ItemTooltipFlagsEvent}
      * still fires (it hooks {@code ItemStack#getTooltipLines}).
      */
@@ -103,7 +103,7 @@ final class HoverDumps {
             obj.addProperty("status", "no Minecraft instance");
             return obj;
         }
-        if (mc.screen == null) {
+        if (McUtils.screen() == null) {
             obj.addProperty(
                     "status", "no screen open (the fresh dump is only taken under an open screen)");
             return obj;

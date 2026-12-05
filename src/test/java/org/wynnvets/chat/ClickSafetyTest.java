@@ -72,7 +72,7 @@ class ClickSafetyTest {
         MutableComponent out = ClickSafety.withoutActions(parent);
 
         assertEquals("parent child argument here", out.getString());
-        out.visit(
+        out.visitUnbounded(
                 (style, text) -> {
                     assertEquals(new ClickEvent.SuggestCommand("/a"), style.getClickEvent(), text);
                     return java.util.Optional.empty();

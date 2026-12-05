@@ -2,6 +2,7 @@ package org.wynnvets.listeners;
 
 import com.wynntils.core.WynntilsMod;
 import com.wynntils.mc.event.SlotRenderEvent;
+import com.wynntils.utils.mc.McUtils;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.logging.VetsLogger;
@@ -35,11 +36,11 @@ public final class RetroSlotListener {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public void onSlotRenderPre(SlotRenderEvent.Pre event) {
-        RetroSlots.paintIfPanel(event.getGuiGraphics(), event.getScreen(), event.getSlot());
+        RetroSlots.paintIfPanel(event.getGuiGraphics(), McUtils.screen(), event.getSlot());
     }
 
     @SubscribeEvent
     public void onSlotRenderPost(SlotRenderEvent.Post event) {
-        RetroSlotValues.drawValue(event.getGuiGraphics(), event.getScreen(), event.getSlot());
+        RetroSlotValues.drawValue(event.getGuiGraphics(), McUtils.screen(), event.getSlot());
     }
 }

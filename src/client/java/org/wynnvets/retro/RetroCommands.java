@@ -8,7 +8,7 @@ import java.net.URI;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -77,32 +77,32 @@ public final class RetroCommands {
      * @return the node, for {@code /wv} to mount
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
-        return ClientCommandManager.literal("retro")
+        return ClientCommands.literal("retro")
                 .executes(RetroCommands::state)
-                .then(ClientCommandManager.literal("on").executes(ctx -> toggle(true)))
-                .then(ClientCommandManager.literal("off").executes(ctx -> toggle(false)))
+                .then(ClientCommands.literal("on").executes(ctx -> toggle(true)))
+                .then(ClientCommands.literal("off").executes(ctx -> toggle(false)))
                 .then(
-                        ClientCommandManager.literal("parts")
+                        ClientCommands.literal("parts")
                                 .executes(RetroCommands::parts)
                                 .then(
-                                        ClientCommandManager.argument(
+                                        ClientCommands.argument(
                                                         PART_ARGUMENT, StringArgumentType.word())
                                                 .suggests(SUGGEST_PARTS_OR_ALL)
                                                 .then(
-                                                        ClientCommandManager.literal("on")
+                                                        ClientCommands.literal("on")
                                                                 .executes(
                                                                         ctx -> setPart(ctx, true)))
                                                 .then(
-                                                        ClientCommandManager.literal("off")
+                                                        ClientCommands.literal("off")
                                                                 .executes(
                                                                         ctx ->
                                                                                 setPart(
                                                                                         ctx,
                                                                                         false)))))
                 .then(
-                        ClientCommandManager.literal("only")
+                        ClientCommands.literal("only")
                                 .then(
-                                        ClientCommandManager.argument(
+                                        ClientCommands.argument(
                                                         PART_ARGUMENT, StringArgumentType.word())
                                                 .suggests(SUGGEST_PARTS)
                                                 .executes(RetroCommands::only)));

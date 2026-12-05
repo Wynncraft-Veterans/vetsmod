@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.OverlayedPackResources;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.repository.Pack;
 import org.wynnvets.logging.VetsLogger;
@@ -58,12 +59,22 @@ public final class RetroSources implements AutoCloseable {
         art.forEach(sources::addOwned);
         if (programmerArt != null) {
             try {
-                sources.addOwned(RetroSource.PROGRAMMER_ART, programmerArt.open());
+                sources.addOwned(RetroSource.PROGRAMMER_ART, single(programmerArt.open().toList()));
             } catch (RuntimeException e) {
                 VetsLogger.warn("Retro pack: could not read the programmer_art pack", e);
             }
         }
         return sources;
+    }
+
+    /**
+     * A pack's layers as one pack, the last on top. {@code Pack.open()} gives a pack's layers,
+     * bottom first; a folder or zip pack, as {@code programmer_art} is, opens as one, its overlays
+     * already inside it.
+     */
+    private static PackResources single(List<PackResources> layers) {
+        if (layers.size() == 1) return layers.getFirst();
+        return new OverlayedPackResources(layers.getFirst(), layers.subList(1, layers.size()));
     }
 
     /** Adds a pack to close later; one that cannot be listed is closed now and left out. */

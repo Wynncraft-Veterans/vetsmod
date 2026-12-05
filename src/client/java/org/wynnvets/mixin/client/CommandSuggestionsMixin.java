@@ -1,6 +1,6 @@
 package org.wynnvets.mixin.client;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,14 +23,15 @@ public class CommandSuggestionsMixin {
 
     /**
      * Prevents the error text from rendering above the chat input, along
-     * with the grey argument-usage hints {@code renderUsage} draws from the
+     * with the grey argument-usage hints {@code extractUsage} draws from the
      * same {@code commandUsage} list.
      */
     @Inject(
-            method = "renderUsage(Lnet/minecraft/client/gui/GuiGraphics;)V",
+            method = "extractUsage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At("HEAD"),
             cancellable = true)
-    private void vetsmod$suppressQueueUsageErrors(GuiGraphics guiGraphics, CallbackInfo ci) {
+    private void vetsmod$suppressQueueUsageErrors(
+            GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
         if (ServerConnectionListener.onWynncraft() && QueueStateManager.isInQueue()) {
             ci.cancel();
         }

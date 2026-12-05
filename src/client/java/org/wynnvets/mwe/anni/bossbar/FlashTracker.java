@@ -340,7 +340,7 @@ public final class FlashTracker {
             mc.getSoundManager()
                     .play(
                             SimpleSoundInstance.forUI(
-                                    SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, PING_VOLUME));
+                                    SoundEvents.NOTE_BLOCK_PLING, 1.0f, PING_VOLUME));
         } catch (Exception e) {
             VetsLogger.debug("FlashTracker.playPingSound failed: {}", e.getMessage());
         }
