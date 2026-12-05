@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
 	id 'com.diffplug.spotless' version "${spotless_version}"
 }
@@ -58,15 +58,25 @@ loom {
 
 dependencies {
 	// To change the versions see the gradle.properties file
+	// Minecraft ships unobfuscated from 26.1, so there are no mappings and nothing is remapped.
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-	
-	// Wynntils dependency (compile only - users must have Wynntils installed separately)
-	modCompileOnly "maven.modrinth:wynntils:v4.1.17-fabric"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Wynntils dependency (compile only - users must have Wynntils installed separately). Until
+	// Wynntils releases for 26.4 this is a jar built from its 26.4 branch (gradle.properties,
+	// wynntils_jar); localRuntime also puts it in Loom's dev runs, and never in the jar.
+	def wynntilsJar = rootProject.file(project.wynntils_jar)
+	if (!wynntilsJar.isFile()) {
+		throw new GradleException("Wynntils 26.4 is not on Modrinth yet, and there is no jar at " +
+				"${wynntilsJar}. Build Wynntils' 26.4 branch at ${project.wynntils_commit} " +
+				"(./gradlew :fabric:shadowJar, JDK 25) and pass -Pwynntils_jar=<path>; see " +
+				"gradle.properties.")
+	}
+	compileOnly files(wynntilsJar)
+	localRuntime files(wynntilsJar)
 
 	// SnakeYAML writes the shipped config.yml at build time (VetsConfigDefaults.main) and, in
 	// game, reads it (ShippedConfig) and definitions.yml (ItemDefinitions). include bundles it
@@ -89,7 +99,7 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 
 	// Several files carry raw UTF-8 bytes inside string and char literals: PUA
 	// glyphs in chat/, items/ and listeners/, a raw '§' in chat/, distribute/,
@@ -113,8 +123,8 @@ java {
 	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 // Make the unified `test` source set see both main + client outputs so

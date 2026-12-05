@@ -8,7 +8,7 @@
 def prismMods = file("C:/path/to/PrismLauncher/instances/<instance>/minecraft/mods")
 
 tasks.register('deployToPrism', Copy) {
-	dependsOn remapJar
+	dependsOn jar
 	// Scrub any older vetsmod-*.jar so Fabric doesn't refuse to load on
 	// duplicate mod IDs (e.g. previously-deployed versioned jars).
 	doFirst {
