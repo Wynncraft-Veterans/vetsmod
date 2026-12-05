@@ -254,7 +254,7 @@ classpath on the test source set so tests can build real `Component`/`Style`
 objects. (An earlier version of this paragraph claimed such a rule and
 attributed it to CLAUDE.md; that attribution was never true.) The limit is
 runtime, not imports: a test cannot boot Minecraft, and Wynntils is
-`modCompileOnly` and absent at test runtime.
+`compileOnly` and absent at test runtime.
 
 The test writes every codepoint numerically rather than pasting the glyphs. The
 sequences are invisible in an editor, and reading them back from `PillCodec`'s

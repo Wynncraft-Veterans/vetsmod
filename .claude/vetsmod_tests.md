@@ -79,7 +79,7 @@ This is a build tripwire, not a unit test of one class. vetsmod does nothing off
 `check(root, hook, exempt, perHook)` asserts that no class under it has hooks with too few mentions and no exemption (`ungated` equals `List.of()`), and that every exemption is still used (`unused` equals `Set.of()`). With `perHook` a class needs one mention for each hook, otherwise one in all.
 
 - **`everyMixinInjectorAsksForWynncraft`**: Each mixin injector (`@Inject`, `@Redirect`, `@Modify…`, `@Wrap…`, `@Overwrite`) has its own mention, or its class is exempt.
-  - `check` over the `mixin` package, per hook, with seven exempt classes: `GuildChatCommandMixin`, `PanoramaRendererMixin` and the five retro mixins.
+  - `check` over the `mixin` package, per hook, with eight exempt classes: `GuildChatCommandMixin`, `PanoramaRendererMixin` and the six retro mixins.
 - **`everyFabricCallbackAsksForWynncraft`**: Each class that registers a Fabric callback (`…Events.X.register(` or `…Callback.EVENT.register(`) or uses `HudElementRegistry` has a mention, or is exempt.
   - `check` over the whole client tree, per class, with six exempt classes: `AggressiveAlertDispatcher`, `AnniZoneLineRenderer`, `GhostsPromptHandler`, `CommandCompletionSync`, `QueueDetector` and `WynntilsConfigOverrides`.
 
@@ -533,7 +533,7 @@ Test: [`GuildChatLineTest.java`](../src/test/java/org/wynnvets/chat/GuildChatLin
 
 Test: [`LegacyTextParserTest.java`](../src/test/java/org/wynnvets/chat/LegacyTextParserTest.java) · Subject: [`LegacyTextParser`](../src/client/java/org/wynnvets/chat/LegacyTextParser.java)
 
-`LegacyTextParser.literalWithUrls` builds a chat `Component` from text with legacy section-sign (`§`) colour and format codes, turning URLs into clickable links that carry the accumulated style. The suite pins how each code changes the running style, how an unknown, upper-case or trailing code behaves, and how `§r` resets to the base style. Each expected value is a golden `Component.toString()` string for Minecraft 1.21.11, so a Minecraft update that changes that format needs the goldens regenerated. Every input is codes plus a URL only, because plain text goes through the spoiler formatter, which needs `VetsConfig` and cannot initialise in a test.
+`LegacyTextParser.literalWithUrls` builds a chat `Component` from text with legacy section-sign (`§`) colour and format codes, turning URLs into clickable links that carry the accumulated style. The suite pins how each code changes the running style, how an unknown, upper-case or trailing code behaves, and how `§r` resets to the base style. Each expected value is a golden `Component.toString()` string in Minecraft's own form, so a Minecraft update that changes that format needs the goldens regenerated. Every input is codes plus a URL only, because plain text goes through the spoiler formatter, which needs `VetsConfig` and cannot initialise in a test.
 
 - **`literalWithUrls_empty_isAnEmptyComponent`**: An empty string with an empty base style renders as `empty`.
   - `parse("", Style.EMPTY)`, which is `LegacyTextParser.literalWithUrls("", Style.EMPTY).toString()`, equals `"empty"`.
@@ -560,7 +560,7 @@ Test: [`LegacyTextParserTest.java`](../src/test/java/org/wynnvets/chat/LegacyTex
 
 Test: [`MessageBodyFormatterTest.java`](../src/test/java/org/wynnvets/chat/MessageBodyFormatterTest.java) · Subject: [`MessageBodyFormatter`](../src/client/java/org/wynnvets/chat/MessageBodyFormatter.java)
 
-`MessageBodyFormatter` turns a chat message body into a component: it drops the banned hard set, strips the server's wrap-continuation markers, draws an inline prefix marker as the separator glyph, and links URLs. The suite pins `formatMessageBody` with golden `Component.toString()` strings (Minecraft 1.21.11 format, so a Minecraft update may need them regenerated), the `isWrapStructure` predicate, and the package-private `stripServerContinuations` called directly, including an exhaustive property test. Bodies given to `formatMessageBody` contain only markers and URLs, because other text goes to the spoiler formatter, which needs `VetsConfig` and cannot initialise in a test.
+`MessageBodyFormatter` turns a chat message body into a component: it drops the banned hard set, strips the server's wrap-continuation markers, draws an inline prefix marker as the separator glyph, and links URLs. The suite pins `formatMessageBody` with golden `Component.toString()` strings (Minecraft's own form, so a Minecraft update may need them regenerated), the `isWrapStructure` predicate, and the package-private `stripServerContinuations` called directly, including an exhaustive property test. Bodies given to `formatMessageBody` contain only markers and URLs, because other text goes to the spoiler formatter, which needs `VetsConfig` and cannot initialise in a test.
 
 - **`formatMessageBody_nullOrEmpty_isEmpty`**: A null body and an empty body both render as `empty`.
   - `format(null, AQUA)`, which is `MessageBodyFormatter.formatMessageBody(null, AQUA).toString()` with `AQUA` = `Style.EMPTY` coloured aqua, equals `"empty"`.
@@ -626,7 +626,7 @@ Test: [`NickResolverTest.java`](../src/test/java/org/wynnvets/chat/NickResolverT
 
 - **`realNameSpanStyleOrFallback_childColorOverridesParent`**: The style of the real-name hover span keeps its dark-aqua colour (over the aqua parent), its italic and its hover event.
   - `resolved.getColor()` is not null, where `resolved` is `NickResolver.realNameSpanStyleOrFallback(root, FALLBACK)`; `root` is a literal `"badge "` styled aqua with a child literal `Nickname` styled dark aqua, italic, with a hover `ShowText("Nickname's real name is RealUser")`; `FALLBACK` is a white style.
-  - `resolved.getColor().getValue()` equals the dark-aqua colour value (`ChatFormatting.DARK_AQUA.getColor().intValue()`), so the child's colour beats the parent's aqua.
+  - `resolved.getColor().getValue()` equals the dark-aqua colour value (`TextColor.DARK_AQUA.getValue()`), so the child's colour beats the parent's aqua.
   - `resolved.isItalic()` is true.
   - `resolved.getHoverEvent()` is not null.
 - **`realNameSpanStyleOrFallback_fallsBackWhenNoHover`**: With no hover-carrying span, the caller-supplied fallback style is returned unchanged.
@@ -642,7 +642,7 @@ Test: [`NickResolverTest.java`](../src/test/java/org/wynnvets/chat/NickResolverT
 - **`flattenComponent_childFieldsOverrideParent`**: A root and a nick child flatten to two parts: the root part is aqua, and the child keeps dark aqua, italic and its own shadow colour.
   - `parts.size()` equals 2, where `parts` is filled by `NickResolver.flattenComponent(root, root.getStyle(), parts)` for an aqua `"badge "` root with a `Nickname` child styled dark aqua, italic, shadow colour 1.
   - `badge.text()` equals `"badge "`, where `badge` is `parts.get(0)`.
-  - `badge.style().getColor().getValue()` equals the aqua colour value (`ChatFormatting.AQUA.getColor().intValue()`).
+  - `badge.style().getColor().getValue()` equals the aqua colour value (`TextColor.AQUA.getValue()`).
   - `nick.text()` equals `"Nickname"`, where `nick` is `parts.get(1)`.
   - `nick.style().getColor().getValue()` equals the dark-aqua colour value, so the child's colour beats the parent's aqua.
   - `nick.style().isItalic()` is true.
@@ -759,8 +759,8 @@ Test: [`PillCodecTest.java`](../src/test/java/org/wynnvets/chat/PillCodecTest.ja
   - `pill.getString()`, where `pill` is `PillCodec.encodeLocal("AB", FRAME_STYLE)`, equals `LOCAL_FRAME_OPEN + LOCAL_FRAME_SEGMENT + upperGlyphs("A") + LOCAL_FRAME_SEGMENT + upperGlyphs("B") + LOCAL_FRAME_CLOSE`.
   - `pill.getSiblings().size()` equals 6: the open frame, a segment and a letter for each of two letters, and the close frame.
 - **`encodeLocal_lettersAreBlackAndTheFrameTakesTheCallerStyle`**: For `A`, the frame sibling carries the caller's aqua colour and the letter sibling is black.
-  - `frame.getColor().getValue()` equals the aqua colour value (`ChatFormatting.AQUA.getColor().intValue()`), where `frame` is the style of sibling 0 of `PillCodec.encodeLocal("A", FRAME_STYLE)`.
-  - `letter.getColor().getValue()` equals the black colour value (`ChatFormatting.BLACK.getColor().intValue()`), where `letter` is the style of sibling 2 of the same pill.
+  - `frame.getColor().getValue()` equals the aqua colour value (`TextColor.AQUA.getValue()`), where `frame` is the style of sibling 0 of `PillCodec.encodeLocal("A", FRAME_STYLE)`.
+  - `letter.getColor().getValue()` equals the black colour value (`TextColor.BLACK.getValue()`), where `letter` is the style of sibling 2 of the same pill.
 - **`encodeLocal_nullAndUnrepresentableLabelsYieldABareFrame`**: A null label and `12 -` both produce only the frame opener and closer.
   - `PillCodec.encodeLocal(null, FRAME_STYLE).getString()` equals `LOCAL_FRAME_OPEN + LOCAL_FRAME_CLOSE`.
   - `PillCodec.encodeLocal("12 -", FRAME_STYLE).getString()` equals `LOCAL_FRAME_OPEN + LOCAL_FRAME_CLOSE`.
@@ -3348,7 +3348,7 @@ Test: [`AnniOutlinePaletteTest.java`](../src/test/java/org/wynnvets/mwe/anni/out
 
 Test: [`AnniCommandRendererTest.java`](../src/test/java/org/wynnvets/mwe/anni/render/AnniCommandRendererTest.java) · Subject: [`AnniCommandRenderer`](../src/client/java/org/wynnvets/mwe/anni/render/AnniCommandRenderer.java)
 
-`AnniCommandRenderer` builds the chat output of `/wv anni`. The suite pins `render`'s null contract (an external user with an announced anni gets `null` so the caller falls back to the legacy stamp text), plus string-form goldens for the mode-switch block, the prediction line and the countdown, and boundary tables for the two hour formatters. It forces the external branch with `setExternalOverride(TRUE)` (reset to `null` after each test) to avoid reaching `VetsConfig`, and compares `Component.toString()` goldens, which are tied to Minecraft 1.21.11's string form. The prediction tests read the real clock and compute the expected date and time in the JVM's default zone, and skip via `assumeTrue` if the clock moved 30 minutes or more during the call.
+`AnniCommandRenderer` builds the chat output of `/wv anni`. The suite pins `render`'s null contract (an external user with an announced anni gets `null` so the caller falls back to the legacy stamp text), plus string-form goldens for the mode-switch block, the prediction line and the countdown, and boundary tables for the two hour formatters. It forces the external branch with `setExternalOverride(TRUE)` (reset to `null` after each test) to avoid reaching `VetsConfig`, and compares `Component.toString()` goldens, which are tied to Minecraft's string form. The prediction tests read the real clock and compute the expected date and time in the JVM's default zone, and skip via `assumeTrue` if the clock moved 30 minutes or more during the call.
 
 - **`render_returnsNullForAnExternalUserWithAnAnniMoreThanTwoHoursOut`**: With the external override on, `render` of an announced anni 8 hours away returns `null`.
   - `AnniCommandRenderer.render(announcedIn(8L * 3600L))` is null, with the external override set to `Boolean.TRUE`; `announcedIn(s)` is a snapshot whose event has `announced` true and `stamp_epoch` = now + `s` seconds, here 28800 s (8 h) out.
@@ -3388,7 +3388,7 @@ A role's link comes with the snapshot, and Minecraft does not check the scheme o
 
 Test: [`AnniOnboardingBlocksTest.java`](../src/test/java/org/wynnvets/mwe/anni/render/AnniOnboardingBlocksTest.java) · Subject: [`AnniOnboardingBlocks`](../src/client/java/org/wynnvets/mwe/anni/render/AnniOnboardingBlocks.java)
 
-`AnniOnboardingBlocks.vetsNotAnnouncedRegistrationBlock` builds the registration block shown by `/wv anni` when no anni is announced. The suite holds `Component.toString()` goldens for the two shapes a test can build: the nudge to choose roles on the anni registration page for a user without a registration or roles, and the fill-only explainer for a registered user with no roles. The goldens include text, colour, flags, click events and links, and are tied to Minecraft 1.21.11's string form. For a player with roles the block is `null` (their roles go beside the dashboard link), and `vetsNotAnnouncedRoles`, that roles line, is `null` for everyone else; both nulls are pinned, as is `showsUnregisteredNudge`, which tells the render to leave out its dashboard link line above the nudge. The roles line itself is not covered because its role chips reach `VetsConfig`. Snapshots are built from JSON strings via `AnniSnapshot.fromJson`.
+`AnniOnboardingBlocks.vetsNotAnnouncedRegistrationBlock` builds the registration block shown by `/wv anni` when no anni is announced. The suite holds `Component.toString()` goldens for the two shapes a test can build: the nudge to choose roles on the anni registration page for a user without a registration or roles, and the fill-only explainer for a registered user with no roles. The goldens include text, colour, flags, click events and links, and are tied to Minecraft's string form. For a player with roles the block is `null` (their roles go beside the dashboard link), and `vetsNotAnnouncedRoles`, that roles line, is `null` for everyone else; both nulls are pinned, as is `showsUnregisteredNudge`, which tells the render to leave out its dashboard link line above the nudge. The roles line itself is not covered because its role chips reach `VetsConfig`. Snapshots are built from JSON strings via `AnniSnapshot.fromJson`.
 
 - **`registrationBlock_withNoRegistration_isTheUnregisteredNudge`**: With an empty snapshot (`{}`), the block equals the golden nudge, with a clickable `anni.wynnvets.org/me` link and an italic dark-red explanation.
   - `AnniOnboardingBlocks.vetsNotAnnouncedRegistrationBlock(snapshot("{}")).toString()` equals the `UNREGISTERED_NUDGE` golden (snapshot with no registration). The golden is root `You have not yet chosen your roles on ` (red, bold) with siblings in order: `anni.wynnvets.org/me` (yellow, bold, underlined, click OpenUrl `https://anni.wynnvets.org/me`); `!` (red, not bold); a `\n` literal; `Doing so unlocks all sorts of features,` newline `and helps us organise vets guild annis!` (dark_red, not bold, italic; the break keeps "organise" from wrapping onto a line of its own).
@@ -3408,7 +3408,7 @@ Test: [`AnniOnboardingBlocksTest.java`](../src/test/java/org/wynnvets/mwe/anni/r
 
 Test: [`AnniStatusSectionsTest.java`](../src/test/java/org/wynnvets/mwe/anni/render/AnniStatusSectionsTest.java) · Subject: [`AnniStatusSections`](../src/client/java/org/wynnvets/mwe/anni/render/AnniStatusSections.java)
 
-`AnniStatusSections` builds the individual lines of the `/wv anni` status output: assigned role, attendance chance, party assignment, the RSVP upgrade prompt, and the own-role lookup. The suite holds `Component.toString()` goldens (text, colour, flags, click and hover) for the arms that do not reach `VetsConfig`, and checks `findOwnRole` directly. The goldens are tied to Minecraft 1.21.11's string form, and snapshots are built from JSON strings via `AnniSnapshot.fromJson`. Arms that need `VetsConfig`, such as the registration section, role chips, the RSVP section and party blocks with a party, are not covered.
+`AnniStatusSections` builds the individual lines of the `/wv anni` status output: assigned role, attendance chance, party assignment, the RSVP upgrade prompt, and the own-role lookup. The suite holds `Component.toString()` goldens (text, colour, flags, click and hover) for the arms that do not reach `VetsConfig`, and checks `findOwnRole` directly. The goldens are tied to Minecraft's string form, and snapshots are built from JSON strings via `AnniSnapshot.fromJson`. Arms that need `VetsConfig`, such as the registration section, role chips, the RSVP section and party blocks with a party, are not covered.
 
 - **`assignedRole_withNoRoleToShow_isTbd`**: Both an empty snapshot and one whose party does not contain the player's `mc_uuid` render "Assigned Role: TBD" in gray.
   - `AnniStatusSections.assignedRoleSection(snapshot("{}")).toString()` equals `literal{Assigned Role: }[style={color=gray}, siblings=[literal{TBD}[style={color=gray}]]]` (label `Assigned Role: ` gray, then `TBD` gray) for an empty snapshot.
@@ -3599,7 +3599,7 @@ Test: [`RecoloursTest.java`](../src/test/java/org/wynnvets/rendering/colors/Reco
 
 Test: [`VanillaGuiColorsTest.java`](../src/test/java/org/wynnvets/rendering/colors/VanillaGuiColorsTest.java) · Subject: [`VanillaGuiColors`](../src/client/java/org/wynnvets/rendering/colors/VanillaGuiColors.java)
 
-`VanillaGuiColors` holds the vanilla container colours the mod draws in, as ARGB for `GuiGraphics`. The suite pins that every one is opaque, since `fill` and `drawString` skip a colour whose alpha is 0. It finds the constants by reflection, so a colour added later is checked without touching the test. The class holds constants only, so the suite loads no Minecraft.
+`VanillaGuiColors` holds the vanilla container colours the mod draws in, as ARGB for `GuiGraphicsExtractor`. The suite pins that every one is opaque, since `text` skips a colour whose alpha is 0 and `fill` blends one in at alpha 0, so an RGB value draws nothing. It finds the constants by reflection, so a colour added later is checked without touching the test. The class holds constants only, so the suite loads no Minecraft.
 
 - **`everyColourIsOpaque`**: Every `public static final int` field of `VanillaGuiColors` has alpha `0xFF`.
   - For each such field: `field.getInt(null) >>> 24` equals `0xFF` (message: the field's name).
@@ -3700,9 +3700,9 @@ Test: [`PngCodecTest.java`](../src/test/java/org/wynnvets/rendering/image/PngCod
 
 Test: [`HostedCubeMapTextureTest.java`](../src/test/java/org/wynnvets/rendering/panorama/HostedCubeMapTextureTest.java) · Subject: [`HostedCubeMapTexture`](../src/client/java/org/wynnvets/rendering/panorama/HostedCubeMapTexture.java)
 
-`HostedCubeMapTexture` is Vetlas's cube map texture, built from six PNGs held in memory instead of files of the resource packs, so a resource reload never reads the disk. The suite pins the one part that needs no running client: which face each layer takes. Building the texture needs a client and is not tested.
+`HostedCubeMapTexture` is Vetlas's cube map texture (a `CubemapTextureProvider`), built from six PNGs held in memory instead of files of the resource packs, so a resource reload never reads the disk. The suite pins the one part that needs no running client: which face each layer takes. Building the texture needs a client and is not tested.
 
-- **`eachLayerTakesTheFaceVanillasSuffixesGiveIt`**: `LAYERS` is the order in which vanilla's `CubeMapTexture` reads its faces.
+- **`eachLayerTakesTheFaceVanillasSuffixesGiveIt`**: `LAYERS` is the order in which vanilla's `CubemapTextureProvider` reads its faces.
   - `HostedCubeMapTexture.LAYERS` equals the face numbers in vanilla's private `SUFFIXES` (read by reflection, the digit after the underscore of `_1.png`, `_3.png`, and so on), layer by layer.
 
 ### `HostedPanoramaTest`
@@ -4199,7 +4199,7 @@ The shipped asset rows against the client jar: the source copies and recipes, th
   - `decide("minecraft:block/tripwire_hook", EVERYTHING_BLANK)` equals `Keep(KEEP_WYNNCRAFT)`: the hook a stub could not draw from its own id.
   - For each copy: `textureInClientJar(original)` is true and, outside `vetsmod:gui/sprites/`, `Atlas.of(copy)` is present: a stub can draw it from an atlas.
   - `sourceOrder("minecraft:block/tripwire_hook")` and `sourceOrder("minecraft:entity/chest/normal")` each equal `sourceOrder("minecraft:block/stone")`, the order any block or entity texture reads its sources in (the old clients, Vanilla Tweaks, Programmer Art, vanilla), whatever the shipped list is.
-- **`everyImageEditFitsItsVanillaTextureAndPassesItsGuard`**: The client jar has the 1.21.11 textures the edits are written for (Programmer Art has no container textures, and the GUI reads vanilla only), so a rectangle the guard would refuse in game fails here first.
+- **`everyImageEditFitsItsVanillaTextureAndPassesItsGuard`**: The client jar has the textures the edits are written for (Programmer Art has no container textures, and the GUI reads vanilla only), so a rectangle the guard would refuse in game fails here first.
   - `RetroManifest.load().assets().imageEdits()` is not empty.
   - For each edited texture: `decide(texture, CLIENT_JAR)` equals `Copy(texture, VANILLA)`, so the edits apply.
   - For each fill: its sample lies inside `texture(id)`.
@@ -4244,7 +4244,7 @@ Test: [`ShippedBundledArtTest.java`](../src/test/java/org/wynnvets/retro/manifes
 
 The jar bundles Vanilla Tweaks' art, against the shipped rules: each texture is one this game has and one the retro pack draws from its bundle, so nothing ships unused. vetsmod's own art, the main menu's panorama, is downloaded and not bundled, so it is `ShippedPanoramaTest`'s. The suite walks each bundle's textures on the classpath (`ShippedFiles.bundledTextureIds`, over `ShippedFiles.BUNDLES`, which maps `VANILLA_TWEAKS` to `/retro/vanilla_tweaks` and holds nothing else).
 
-- **`everyBundleHoldsOnlyTexturesThisGameHas`**: For `VANILLA_TWEAKS`, the bundle is not empty and each id is in the 1.21.11 client jar.
+- **`everyBundleHoldsOnlyTexturesThisGameHas`**: For `VANILLA_TWEAKS`, the bundle is not empty and each id is in the client jar.
   - For each `source` in `BUNDLES.keySet()`: `bundledTextureIds(source)` is not empty.
   - For each `id` of it: `textureInClientJar(id)` is true.
 - **`everyBundledTextureIsCopiedFromItsBundle`**: Each id of each bundle decides `Copy(id, <its source>)` over `CLIENT_JAR`: no rule keeps or tints it away, and no other source stands in front of it.
@@ -4291,7 +4291,7 @@ The shipped item model rows and tables against the client jar and vetsmod's own 
 - **`eachWoodsPaperIsInItsPlanksColourAndItsPlankIsItsDoor`**:
   - `paper_oak` copies `item/paper` in `0x9C7F4E`, oak planks' mean, and `paper_willow` in `0x4B5C39`, the tinted planks' mean.
   - The papers of oak, dark, sky, dernic, willow and maple each show their own copy.
-  - `item/poplar_door` is not in the client jar, and `plank_willow` and `plank_pine` copy `item/oak_door` and `item/spruce_door`.
+  - `item/poplar_door` is in the client jar (it is new since 1.21.11) and `plank_willow` copies nothing, while `plank_pine` copies `item/spruce_door`.
 - **`everyItemModelRowOutsideTheTablesCoversAPinnedModel`**: Every `item_models` row the tables did not make matches at least one model in `PINNED_MODELS`, so no hand-written row goes unchecked.
   - For each row whose pattern is not a table row's, some pinned model under `minecraft:item/wynn/` matches the pattern.
 - **`everyTableFamilyHasAPinOfEachKind`**: Each `materials` family pins a name drawn from vanilla's art and one in a recipe's colour, and the content book pins an activity in every state.
@@ -4351,7 +4351,7 @@ The shipped item model rows and tables against the client jar and vetsmod's own 
 - **`everyPlantIngredientFallsThroughToItsGreenCopy`**: The plant ingredients in `greenCopies` have no `ingredients` row, so `item_models` draws each on its green copy.
   - For each stem, `modelStub` is a `TintProof` of `vetsmod:block/retro/green/<copy>`, parent `GENERATED`, atlas `BLOCKS`.
   - `ingredients()` has no key for the stem.
-- **`theGearBoxChestIsVanillasChestModelDrawnFromOneAtlas`**: `vetsmod:item/retro/chest` is 1.21.11's `ChestModel` (`createSingleBodyLayer`) as block-model elements in a template both chests share (`template_retro_chest`), held as vanilla's chest item is, every face on the chest's copy in the blocks atlas.
+- **`theGearBoxChestIsVanillasChestModelDrawnFromOneAtlas`**: `vetsmod:item/retro/chest` is vanilla's `ChestModel` (`createSingleBodyLayer`) as block-model elements in a template both chests share (`template_retro_chest`), held as vanilla's chest item is, every face on the chest's copy in the blocks atlas.
   - Its `parent`, and the ender chest's, equal `vetsmod:item/retro/template_retro_chest`; the template's `parent` equals `minecraft:item/template_chest` and it has no `textures`.
   - The client jar's `minecraft:item/template_chest` has a `display`.
   - The chest's `textures` are exactly `chest` and `particle`, each `vetsmod:block/retro/chest`, and `original("vetsmod:block/retro/chest")` equals `minecraft:entity/chest/normal`.
@@ -4366,7 +4366,7 @@ The shipped item model rows and tables against the client jar and vetsmod's own 
 
 Test: [`ShippedManifestTest.java`](../src/test/java/org/wynnvets/retro/manifest/ShippedManifestTest.java) · Subject: [`retro.yml`](../src/client/resources/retro.yml)
 
-The shipped rule file as a file: it loads, holds exactly the known sections, and the client jar's assets are on the test classpath. `ShippedFiles` holds what the `Shipped*Test` suites share: the files are read as production reads them (`src/client/resources` is on the test runtime classpath), and so is the client jar (Loom's `minecraft-clientOnly`, which carries the vanilla assets), so the suites check that every vanilla texture, model and equipment asset the files name exists in 1.21.11. vetsmod's own assets are on the classpath too. `BUNDLES` maps the one bundled source, `VANILLA_TWEAKS`, to its folder, and `downloaded(source)` is true for an old client and for `VETSMOD`: `CLIENT_JAR` gives those no textures (a game that has not downloaded them, or is offline), and `EVERYTHING_BLANK` gives every source but the downloaded ones every texture. `wynncraftShipsAll(has)` builds the pack facts in which Wynncraft ships every texture asked about, none of them blank, and `has` says who else has what (`CLIENT_JAR` is one). `textureIds(root)` lists the textures of a pack folder as the generator does, through `PackFiles.folder` and `PackFiles.textureIds`, and `clientJarTextureIds` and `bundledTextureIds` are it over the client jar and a bundle. The Wynncraft pack is not, so the suites pin ids taken from Wynncraft pack `a43ae4e6` and check that the rows cover them and send them where each row says. A new shipped family or section goes in a `Shipped<Family>Test`, and a parser test in `<Family>SectionsTest`.
+The shipped rule file as a file: it loads, holds exactly the known sections, and the client jar's assets are on the test classpath. `ShippedFiles` holds what the `Shipped*Test` suites share: the files are read as production reads them (`src/client/resources` is on the test runtime classpath), and so is the client jar (Loom's `minecraft-clientOnly`, which carries the vanilla assets), so the suites check that every vanilla texture, model and equipment asset the files name exists in the game. vetsmod's own assets are on the classpath too. `BUNDLES` maps the one bundled source, `VANILLA_TWEAKS`, to its folder, and `downloaded(source)` is true for an old client and for `VETSMOD`: `CLIENT_JAR` gives those no textures (a game that has not downloaded them, or is offline), and `EVERYTHING_BLANK` gives every source but the downloaded ones every texture. `wynncraftShipsAll(has)` builds the pack facts in which Wynncraft ships every texture asked about, none of them blank, and `has` says who else has what (`CLIENT_JAR` is one). `textureIds(root)` lists the textures of a pack folder as the generator does, through `PackFiles.folder` and `PackFiles.textureIds`, and `clientJarTextureIds` and `bundledTextureIds` are it over the client jar and a bundle. The Wynncraft pack is not, so the suites pin ids taken from Wynncraft pack `a43ae4e6` and check that the rows cover them and send them where each row says. A new shipped family or section goes in a `Shipped<Family>Test`, and a parser test in `<Family>SectionsTest`.
 
 - **`theRealFilesLoadWithoutError`**: `RetroManifest.load()` reads both shipped files with nothing catching, so a malformed edit, a repeated section included, fails the build rather than emptying the retro pack in game.
   - `manifest.sameName().size()` is above 0.
@@ -4437,7 +4437,7 @@ The shipped `parts` rows: that every part has a row, and that the ids the rule f
   - For each of `MODELS`: `modelOwner` of `minecraft:item/wynn/<path>` equals its part: weapons and skins `WEAPONS`, armour `ARMOUR`, tools `TOOLS`, ingredients and the `economy/` models `CRAFTING`, potions `POTIONS`, loot and mastery tomes `GEAR_BOXES`, the tier layer `HIGHLIGHTS`, the rest of `gui/`, every empty slot's placeholder among it, `SCREENS`, and keys, scrolls, powders, runes, wards and both of the content book's models `ITEMS`.
   - `modelOwner` of `avomod2:item/potion_health` equals `POTIONS`.
 - **`theBlockModelsAreTheBlocksPart`**: For each `block_models` key: `modelOwner` equals `BLOCKS`.
-- **`theTextureSamplesLandInTheirParts`**: For each of `TEXTURES`: `textureOwner` equals its part: `block/` and the block entities' `entity/` textures (signs, beds, banners, chests, the conduit, decorated pots, the bell, shulker boxes, the enchanting table's book, the beacon's and end gateway's beams, the end portal) `BLOCKS`, the rest of `entity/`, the shield's art among it, `MOBS` but `entity/equipment/`, `ARMOUR`, whose `llama_body` is `MOBS`; `item/` `ITEMS`, `mob_effect/` `EFFECTS`, the containers, widgets, slot sprites, `wynn/gui/slot/` and the main menu's panorama `SCREENS`, the tooltips `TOOLTIPS`, and the HUD's sprites `HUD`.
+- **`theTextureSamplesLandInTheirParts`**: For each of `TEXTURES`: `textureOwner` equals its part: `block/` (signs and beds among them) and the block entities' `entity/` textures (banners, chests, the conduit, decorated pots, the bell, shulker boxes, the enchanting table's book, the beacon's and end gateway's beams, the end portal) `BLOCKS`, the rest of `entity/`, the shield's art among it, `MOBS` but `entity/equipment/`, `ARMOUR`, whose `llama_body` is `MOBS`; `item/` `ITEMS`, `mob_effect/` `EFFECTS`, the containers, widgets, slot sprites, `wynn/gui/slot/` and the main menu's panorama `SCREENS`, the tooltips `TOOLTIPS`, and the HUD's sprites `HUD`.
 - **`everyPinnedTintAndVariantIsTheBlocksPart`**:
   - For each of `PINNED_TINTS`: `textureOwner` equals `BLOCKS`.
   - For each of `PINNED_VARIANTS`: `textureOwner` of `minecraft:block/variants/<variant>` equals `BLOCKS`.
@@ -4582,7 +4582,7 @@ The shipped texture rows against the client jar: the sources, the aliases, the v
   - For each of the vanilla models `minecraft:block/dispenser`, `dropper`, `dispenser_vertical` and `dropper_vertical`, with `front` and `side` its `textures`' `front` and `side` in full: `decide(front, CLIENT_JAR)` is a `TextureDecision.Tint`.
   - Its `factor()` equals `Like(side)`.
 - **`deliberateBlanksAndRepurposedTexturesKeepWynncraftsTexture`**: Every source has these, and `same_name` matches most of them. The sponges are Wynncraft's rainbow strips; the three particles for Wynncraft's sprite effects, which retro leaves alone; the two copper layers for worn copper armour, which has no 2013 art.
-  - For each of `block/tripwire`, `block/tripwire_hook`, `block/sponge`, `block/wet_sponge`, `block/daylight_detector_top`, `item/barrier`, `item/light_07`, `gui/sprites/container/slot/shield`, `particle/generic_0`, `particle/generic_1`, `particle/sga_k`, `mob_effect/haste`, `mob_effect/mining_fatigue`, `entity/trident`, `entity/iron_golem/iron_golem_crackiness_low`, `entity/equipment/humanoid/copper` and `entity/equipment/humanoid_leggings/copper`, each prefixed `minecraft:`: `decide(id, EVERYTHING_BLANK)` equals `Keep(KEEP_WYNNCRAFT)`.
+  - For each of `block/tripwire`, `block/tripwire_hook`, `block/sponge`, `block/wet_sponge`, `block/daylight_detector_top`, `item/barrier`, `item/light_07`, `gui/sprites/container/slot/shield`, `particle/generic_0`, `particle/generic_1`, `particle/sga_k`, `mob_effect/haste`, `mob_effect/mining_fatigue`, `entity/trident/trident`, `entity/iron_golem/iron_golem_crackiness_low`, `entity/equipment/humanoid/copper` and `entity/equipment/humanoid_leggings/copper`, each prefixed `minecraft:`: `decide(id, EVERYTHING_BLANK)` equals `Keep(KEEP_WYNNCRAFT)`.
 - **`paintingsAreVanillasWithTheOldBack`**: Paintings are no longer kept: vanilla's classic paintings are 1.7.10's art.
   - Under `CLIENT_JAR`, `painting/bust` decides `Copy(minecraft:painting/bust, VANILLA)`.
   - `sourceOrder("minecraft:painting/back")` has `PROGRAMMER_ART` before `VANILLA`: Programmer Art's back is 1.7.10's.
@@ -4967,7 +4967,7 @@ With a part off, `TextureStep` asks `DrawnArt` which textures the on parts draw 
   - `skipped` is empty.
 - **`theClockDrawsAllItsFrames`**: Against the client jar, the clock has no model of its own name: `itemArt` holds `item/clock_00` and `item/clock_63`.
 - **`theShieldDrawsItsRenderersArtAndNotItsModelsParticle`**: Against the client jar.
-  - `itemArt` of `minecraft:shield` equals `entity/shield_base_nopattern`, without `block/dark_oak_planks`.
+  - `itemArt` of `minecraft:shield` equals `entity/shield/shield_base_nopattern`, without `block/dark_oak_planks`.
   - The jar has that texture.
 - **`whatTheShippedPartsDrawByCodeIsOnWithoutTheirOwners`**: The real rule file against the client jar.
   - With only `crafting` on, `on` holds `SHIELD_ART`: the shields among the ingredients.

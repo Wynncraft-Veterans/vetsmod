@@ -8,13 +8,13 @@ This workspace is a Wynncraft (Minecraft MMO) guild ecosystem for the "Returners
 
 | Repo | Role | Stack |
 |------|------|-------|
-| **vetsmod** | Fabric client mod players install. Owns chat UI, item highlighting, supporter glints, and the `/unlock <key>` command. | Java 21, MC 1.21.11, Wynntils v4.1.17-fabric |
+| **vetsmod** | Fabric client mod players install. Owns chat UI, item highlighting, supporter glints, and the `/unlock <key>` command. | Java 25, MC 26.4-rc-1 on the `26.4` branch (1.21.11 on `1.21.11`), Wynntils from its `26.4` branch until it releases |
 | **temporary-server** | FastAPI backend at `wss://api.wynnvets.org/`. Owns the v1 inbound/outbound WebSockets, Discord bridge, dedup engine, and tier/auth gating. Validates `/unlock` keys via HTTP introspection against dazebot. | Python 3.12, FastAPI, discord.py, httpx |
 | **dazebot** | In-house Discord bot. Owns the `VerifyKey` table, the `/vetsmod` slash command (issues 43-char base64url keys via DM), and the `POST /api/auth/introspect` endpoint temporary-server calls. Also handles guild waitlists, vanity roles, supporter detection, and the picolimbo link-code consumption flow. | Python 3.13, discord.py, tortoise-orm, FastAPI |
 | **auth-stack** | Fork of [PicoLimbo](https://github.com/Quozul/PicoLimbo) running at `verify.wynnvets.org:25565`. Forwards every chat line a player types to dazebot's `/api/auth/{uuid}/{msg}` so dazebot can scan for link codes (Discord ↔ Minecraft account *linking*, separate from vetsmod *unlock*). | Rust, Pterodactyl egg + Docker |
 | **vets-anni** | Annihilation-event app at `anni.wynnvets.org` — FastAPI web board plus **fishbot** (Discord, `\` prefix). Owns RSVP, party/role assignment and the MWE snapshots temporary-server polls and pushes to vetsmod (vetsmod pulls them, and gets the `anni_state` push on an authenticated outbound socket). | Python, FastAPI, discord.py, tortoise-orm |
 | **vets-deploy** | Source-of-truth Docker stacks + ops docs for the `timasca.wynnvets.org` VPS. Where every other repo runs in production. | Bash + docker compose + Traefik |
-| **Wynntils** | Read-only sibling clone. Public Wynntils source — vetsmod compiles against it. Do not edit. | — |
+| **Wynntils** | Read-only sibling clone of Wynntils' `main` (MC 1.21.11), the source the `1.21.11` branch compiles against; the `26.4` branch compiles against Wynntils' `26.4` branch instead (vetsmod's CLAUDE.md, "Until Wynntils releases 26.4"). Do not edit. | — |
 
 All six (plus the `Wynntils` reference clone) are sibling directories under whatever workspace root they're checked out into.
 
@@ -44,7 +44,7 @@ All six (plus the `Wynntils` reference clone) are sibling directories under what
 
 ## Mod version + dependency
 
-**Mod version:** see `vetsmod/gradle.properties` (`mod_version`) — bumps regularly. **Wynntils dependency:** compiled against v4.1.17-fabric (`modCompileOnly` in build.gradle); the runtime floor declared in fabric.mod.json is the older `>=4.1.4`, which is deliberate — the mod loads against anything from 4.1.4 up.
+**Mod version:** see `vetsmod/gradle.properties` (`mod_version`) — bumps regularly. **Wynntils dependency:** on the `26.4` branch, until Wynntils releases for 26.4, a jar built from Wynntils' `26.4` branch (`compileOnly` in build.gradle) and no floor in fabric.mod.json; see vetsmod's CLAUDE.md, "Until Wynntils releases 26.4".
 
 ## How to apply
 

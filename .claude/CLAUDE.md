@@ -4,15 +4,41 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 ## Key facts
 
-- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 1.21.11 | **Java:** 21
-- **Wynntils dependency:** `v4.1.17-fabric` via Modrinth Maven (`modCompileOnly`). `fabric.mod.json` separately declares a runtime floor of `>=4.1.4` — a different number on purpose; don't sync them.
+- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4-rc-1 on this branch (`26.4`); `1.21.11` is the release branch | **Java:** 25
+- **Wynntils dependency:** until Wynntils releases for 26.4, a jar built from Wynntils' `26.4` branch (`compileOnly`, plus `localRuntime` for dev runs), and `fabric.mod.json` accepts any Wynntils. See [Until Wynntils releases 26.4](#until-wynntils-releases-264).
 - Most client code lives under `src/client/`. `src/main/` holds a tiny server stub plus `org.wynnvets.logging.VetsLogger` (shared by both sides), and the client assets, which sit there so they resolve from the main source set: the mod icon, the laurel sheet, and the retro pack's own models and textures under `models/{item,block}/retro` and `textures/{item,block}/retro`. Art that only retro's rules draw (the Vanilla Tweaks art) sits outside `assets/`, under `src/client/resources/retro/`, so Fabric never loads it as a pack. The jar holds no panoramas: vetsmod's two main-menu panoramas (Old Detlas for retro, Vetlas for `/wv extras panorama`, 12 PNGs, about 10.3 MB) are hosted on i.wynnvets.org and downloaded only when wanted, into `vetsmod/panoramas/<set>/<hash>/` in the game folder, each face checked against a pinned size and SHA-256; the jar is about 1.8 MB.
 - JUnit 5 harness under `src/test/java/`. Run via `./gradlew test` (also runs with `./gradlew build`). This bullet is the single owner of how the harness works — no other doc restates it, and none of them carries a file count. The rules:
   - **Not gated on imports.** `build.gradle` deliberately puts the client compile classpath on the test source set, so tests build real `Component`/`Style`/`HoverEvent` objects. There is no rule against a subject importing `net.minecraft`.
-  - **Cannot boot Minecraft**, and Wynntils is `modCompileOnly` so it is absent at test runtime. A class is testable exactly as far as its *exercised path* stays out of both.
+  - **Cannot boot Minecraft**, and Wynntils is `compileOnly` so it is absent at test runtime. A class is testable exactly as far as its *exercised path* stays out of both.
   - **Imports are free, static initializers are not.** Java resolves `invokestatic` lazily, so an unexecuted method body referencing Wynntils costs nothing — but touching a class runs its `<clinit>`, and a static field that constructs an MC or Wynntils object fails there. `config/LegacyItemStyle` (a Wynntils `Texture[]`) is untouchable for this reason, as is `mwe/anni/outline/AnniOutlineRegistry` (a `CustomColor`, both in `<clinit>` and in `ownPartyEntry`). Walk a target's static fields before assuming it loads. The converse is worth knowing too: `mwe/anni/outline/AnniOutlinePalette` is perfectly testable because it declares no fields at all — an earlier refactor moved its one constant, a `CustomColor`, into the registry to get that.
   - **Seams are visibility-only.** Widening `private` to package-private for a test is fine; `public` is not, and neither is a structural change. Mark every one with a comment on the line directly above the declaration, below any Javadoc: `// Package-private for unit tests. See FooTest.`
   - **Spotless and `-Xdoclint:reference/private` cover `src/test/java` too.** Run `./gradlew spotlessApply` before staging, and fully qualify cross-package `{@link}`s with a label.
+
+## Until Wynntils releases 26.4
+
+vetsmod releases for 26.4 only after Wynntils does. Until then this branch compiles against Wynntils' `26.4` branch at the commit `gradle.properties` pins (`wynntils_commit`), from the jar `wynntils_jar` names. The default path is a clone at `.wt/wynntils-26.4` in this checkout, and `-Pwynntils_jar=<path>` overrides it. CI fails at that missing jar on purpose. Everything builds on JDK 25 (`JAVA_HOME`). To build the jar:
+
+```bash
+git clone https://github.com/Wynntils/Wynntils.git .wt/wynntils-26.4
+git -C .wt/wynntils-26.4 checkout <wynntils_commit>
+# Wynntils' 26.4 branch wants Hades 0.7.1, which is not published; v0.7.0 builds it. Wynntils
+# picks up ../Hades/build/libs/HadesProtocol-<version>.jar when it exists. Hades' own wrapper
+# (Gradle 7.4.2) cannot run on JDK 25, so borrow Wynntils'.
+git clone --branch v0.7.0 https://github.com/Wynntils/Hades.git .wt/Hades
+(cd .wt/Hades && ../wynntils-26.4/gradlew -p . jar)
+(cd .wt/wynntils-26.4 && ./gradlew :fabric:shadowJar -Phades_version=0.7.0)
+```
+
+A local Wynntils build reports version `4.0.0-SNAPSHOT`, which is why `fabric.mod.json` declares `"wynntils": "*"`. A `local.gradle` copied from before this branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` now does, and point it at a 26.4 instance, never at a 1.21.11 one.
+
+**When Wynntils releases 26.4:**
+
+1. In `build.gradle`, replace the `wynntils_jar` block with `compileOnly "maven.modrinth:wynntils:<release>-fabric"`, plus `localRuntime` if dev runs should keep it. Delete `wynntils_jar` and `wynntils_commit` from `gradle.properties`.
+2. In `fabric.mod.json`, set the Wynntils floor to that release, and set `minecraft` to `~26.4` once 26.4 itself is out (it accepts `>=26.4-rc.1` today), with `minecraft_version` and Fabric API to match.
+3. Diff Wynntils' release against `wynntils_commit` for the APIs listed in [project_wynntils.md](project_wynntils.md), and re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)) against the released Minecraft.
+4. Check `SlotRenderEvent` in game. On Wynntils' 26.4 branch it is posted at the head and return of `SlotWidget.extractWidgetRenderState` in screen coordinates, but every Wynntils feature still draws at `slot.x`/`slot.y`, so slot overlays land off the slot. Its Pre and Post now also sit outside the hover highlight, where 1.21.11 had them inside it. vetsmod's slot draws (retro glass, icons and values; the legacy highlight) deliberately do what Wynntils' do, so whatever the release fixes, re-check them against it, then drop the notes on it in [vetsmod_retro.md](vetsmod_retro.md) §7 and [project_legacy_items.md](project_legacy_items.md).
+5. 26.x moved beds and signs to new block textures (`block/<colour>_bed_*`, `block/<wood>_sign` in a new layout), so the 25 Vanilla Tweaks `entity/bed/*` and `entity/signs/*` files were dropped. `credits.txt` promises unmodified art, so take beds and signs from a Vanilla Tweaks build for 26.x if one exists, rather than re-laying out the old files.
+6. Remove this section and the branch notes in Key facts. CI goes green on its own once step 1 lands.
 
 ## Related repos (same workspace)
 
@@ -23,7 +49,7 @@ The six repos in this workspace make up one auth/chat ecosystem (the seventh sib
 - `../auth-stack` — Fork of [PicoLimbo](https://github.com/Quozul/PicoLimbo) at `verify.wynnvets.org:25565`. Forwards every chat line on its mini-server to dazebot's `/api/auth/{uuid}/{msg}` for the link-code consumption flow (separate from vetsmod auth — handles the Discord↔Minecraft account *link*, not the vetsmod *unlock*).
 - `../vets-anni` — Annihilation-event app at `anni.wynnvets.org` (FastAPI web board + **fishbot**). Owns RSVP, party/role assignment and the MWE snapshots temporary-server polls and pushes to vetsmod over the `anni_*` frames; vetsmod pulls them (`anni_query`) and also receives the `anni_state` push once its outbound socket is authenticated, which it is only for a confirmed member tier ([vetsmod_networking.md](vetsmod_networking.md) §1). See [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md).
 - `../vets-deploy` — Docker stack definitions + ops docs for the VPS at `timasca.wynnvets.org`. Where the five above actually run.
-- `../Wynntils` — Read-only reference copy of the Wynntils mod source. Do not edit.
+- `../Wynntils` — Read-only reference copy of the Wynntils mod source, on `main` (MC 1.21.11); this branch reads Wynntils' `26.4` branch (see "Until Wynntils releases 26.4"). Do not edit.
 
 ## Discord bots in this workspace — command prefixes
 
@@ -116,15 +142,16 @@ VetsmodClient (entry point)
   │                           (downloaded when the extra is turned on) behind the main menu
   │                           while retro is off; see vetsmod_extras.md
   ├── WynntilsEventListener   WorldStateEvent, GuildEvent, ChatMessageEvent
-  └── Mixins (22)             Chat (3), Legacy items (3), Command (1 — UnlockCommandMixin),
+  └── Mixins (27)             Chat (3), Legacy items (4), Command (1 — UnlockCommandMixin),
                                Extras (1 — PanoramaRendererMixin),
-                               Retro (5 — RetroResourceReloadMixin, RetroHoveredSlotMixin,
-                               RetroEffectsInInventoryMixin, RetroContainerBackgroundMixin,
+                               Retro (6 — RetroResourceReloadMixin, RetroHoveredSlotMixin,
+                               RetroSlotWidgetMixin, RetroEffectsInInventoryMixin,
+                               RetroContainerBackgroundMixin,
                                RetroItemModelResolverMixin),
                                top-level (7 — NametagMixin, CommandSuggestionsMixin,
                                QueueTitleMixin, BossHealthOverlayMixin, EntityGlowingMixin,
                                EntityOutlineColorMixin, and LaurelBarMixin in its own
-                               non-required config), accessors (2)
+                               non-required config), accessors (5)
 ```
 
 ## WebSocket protocol
@@ -187,7 +214,7 @@ Managers.Connection.getConnectionState()   // on Wynncraft? reached only through
 
 ## Chat pipeline
 
-`ChatLogMixin` (HEAD of vanilla `ChatComponent.addMessage`) runs the rewriter chain in this order: `EncourageUpdateRewriter` → `StaffGuildAlertRewriter` → `StaffChannelMessageRewriter` → `ServerGuildChatRewriter` → `SpoilerRewriter`. First match wins and cancels the vanilla call. Spoiler runs **last** on purpose — lines `ServerGuildChatRewriter` consumes above it (rank remaps, and supporters while glints are shown) are already spoiler-processed there, through `MessageBodyFormatter.formatMessageBody`. `WarningFrameRenderer` (in `chat/`) is not part of this chain: `OutboundDisplayHandler` calls it for server-pushed `warning` frames.
+`ChatLogMixin` (HEAD of vanilla `ChatComponent.addServerSystemMessage` and `addClientSystemMessage`) runs the rewriter chain in this order: `EncourageUpdateRewriter` → `StaffGuildAlertRewriter` → `StaffChannelMessageRewriter` → `ServerGuildChatRewriter` → `SpoilerRewriter`. First match wins and cancels the vanilla call. Spoiler runs **last** on purpose — lines `ServerGuildChatRewriter` consumes above it (rank remaps, and supporters while glints are shown) are already spoiler-processed there, through `MessageBodyFormatter.formatMessageBody`. `WarningFrameRenderer` (in `chat/`) is not part of this chain: `OutboundDisplayHandler` calls it for server-pushed `warning` frames.
 
 Rank pills are invisible PUA sequences, not images. A codepoint's meaning is **frame-scoped** — `U+E003` is the private-message separator despite sitting in the same `U+E000` block that spells lowercase letters inside a pill — so decode from the frame inward and never map a bare codepoint to a character. Encode and decode through [`PillCodec`](../src/client/java/org/wynnvets/chat/PillCodec.java); the blocks, the four sequences, and the captured-log evidence are in [vetsmod_pua_pills.md](vetsmod_pua_pills.md).
 

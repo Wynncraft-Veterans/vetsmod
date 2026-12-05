@@ -13,7 +13,7 @@ Package: [org.wynnvets.rendering](../src/client/java/org/wynnvets/rendering/). 8
 ### TerritoryLineRenderer
 [TerritoryLineRenderer](../src/client/java/org/wynnvets/rendering/territory/TerritoryLineRenderer.java)
 
-Draws territory boundary outlines using Minecraft's Gizmos API.
+Draws territory boundary outlines using Minecraft's Gizmos API, from Fabric's `LevelRenderEvents.BEFORE_GIZMOS`.
 - Green = player inside territory
 - Red = player outside territory
 - Rectangles at 4-block vertical intervals around player Y
@@ -49,7 +49,7 @@ Features:
 - Case-insensitive username location (searches from END for last occurrence)
 - Handles Wynncraft nametag format: `[colour1][symbol] [colour2][prefix] username` with PUA chars
 - Segment boundary handling for split username parts
-- Called every render frame from `NametagMixin` — no external tick — through `applyOverride`'s supporter branch, which the anni nametag branch pre-empts while it fires (highlight gate open and `vetsAnniNametagsEnabled` on). With wynnmod loaded the `extractRenderState` TAIL path returns before the supporter branch (`WYNNMOD_PRESENT`) and only the `submitNameTag` `@WrapOperation` animates, re-glinting inside wynnmod's badge. Without wynnmod the `extractRenderState` TAIL path animates and the `@WrapOperation` returns before the supporter branch, so the glint is drawn once per frame either way
+- Called every render frame from `NametagMixin` — no external tick — through `applyOverride`'s supporter branch, which the anni nametag branch pre-empts while it fires (highlight gate open and `vetsAnniNametagsEnabled` on). With wynnmod loaded the `extractRenderState` TAIL path returns before the supporter branch (`WYNNMOD_PRESENT`) and only the `submitNameDisplay` `@WrapOperation` animates, re-glinting inside wynnmod's badge. Without wynnmod the `extractRenderState` TAIL path animates and the `@WrapOperation` returns before the supporter branch, so the glint is drawn once per frame either way
 
 ## 3. Colors subpackage
 
@@ -148,7 +148,7 @@ Resource-pack shader sentinels (GPU-animated by server pack shader):
 ### VanillaGuiColors
 [VanillaGuiColors](../src/client/java/org/wynnvets/rendering/colors/VanillaGuiColors.java)
 
-The vanilla container colours the mod draws in, as opaque ARGB for `GuiGraphics`, read off 1.21.11's `gui/container/inventory.png`: `SLOT_HIGHLIGHT = 0xFFFFFFFF`, a slot's bottom and right edge. A constant has alpha `0xFF`, because `fill` and `drawString` skip a colour whose alpha is 0, so an RGB value where they take ARGB draws nothing; `VanillaGuiColorsTest` pins the alpha. Not `ShaderColorPalette`'s (RGB text colours), and nothing here needs `ColorMath`. Its one user is retro's `RetroSlots`, which draws the accessory slots' edge in it. Constants only, so no `<clinit>`.
+The vanilla container colours the mod draws in, as opaque ARGB for `GuiGraphicsExtractor`, read off vanilla's `gui/container/inventory.png`: `SLOT_HIGHLIGHT = 0xFFFFFFFF`, a slot's bottom and right edge. A constant has alpha `0xFF`, because `text` skips a colour whose alpha is 0 and `fill` blends one in at alpha 0, so an RGB value where they take ARGB draws nothing; `VanillaGuiColorsTest` pins the alpha. Not `ShaderColorPalette`'s (RGB text colours), and nothing here needs `ColorMath`. Its one user is retro's `RetroSlots`, which draws the accessory slots' edge in it. Constants only, so no `<clinit>`.
 
 ## 4. Marker-colour handoff pattern
 

@@ -4,9 +4,9 @@ description: Public API surface of Wynntils that vetsmod depends on — events (
 type: reference
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
-**Repo:** sibling clone at `../Wynntils/` — read-only reference, not edited. Upstream: <https://github.com/Wynntils/Wynntils>.
-**Version used by vetsmod:** v4.1.17-fabric (via Modrinth Maven, `modCompileOnly`). `fabric.mod.json`'s `>=4.1.4` is the runtime floor, a separate and deliberately older number.
-**Platform:** Architectury (Fabric + NeoForge), MC 1.21.11, Java 21, LGPL v3.0
+**Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. This branch builds against the `26.4` branch clone at `.wt/wynntils-26.4`, where the 26.4 classes below live. Upstream: <https://github.com/Wynntils/Wynntils>.
+**Version used by vetsmod:** on the `26.4` branch, a jar built from Wynntils' `26.4` branch at `wynntils_commit` (`compileOnly`), until Wynntils releases for 26.4; `fabric.mod.json` declares no floor meanwhile (vetsmod's CLAUDE.md, "Until Wynntils releases 26.4"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
+**Platform:** Architectury (Fabric + NeoForge), MC 1.21.11, Java 21, LGPL v3.0. Its `26.4` branch: MC 26.4-rc-1, Java 25, Fabric only (NeoForge disabled).
 
 ## Component types (4)
 
@@ -69,20 +69,20 @@ File: `common/src/main/java/com/wynntils/models/guild/event/GuildEvent.java`
 ### SlotRenderEvent
 File: `common/src/main/java/com/wynntils/mc/event/SlotRenderEvent.java`
 
-Base: `GuiGraphics guiGraphics`, `Screen screen`, `Slot slot`
+Base: `GuiGraphicsExtractor guiGraphics`, `Slot slot`. There is no `getScreen()`; listeners use `McUtils.screen()`.
 
 **SlotRenderEvent.Pre** (cancellable `ICancellableEvent`), **SlotRenderEvent.CountPre**, **SlotRenderEvent.Post**
 
-vetsmod registers `LegacyHighlightEventListener` at `EventPriority.LOWEST` on `.Pre` — runs AFTER Wynntils' `ItemHighlightFeature` (at HIGH), overriding its rarity highlight. `RetroSlotListener` registers on `.Pre` too, at `HIGHEST` with `receiveCanceled = true`: retro's glass goes under both highlights, and onto a slot another `HIGHEST` listener cancels (Wynntils' `EnhancedStreamerModeFeature` cancels some). `.Pre` is posted at the head of `AbstractContainerScreen.renderSlot`, with the pose translated to the container, so `slot.x`/`slot.y` are the slot's own coordinates. `.Post` is posted at its return, after the item and its count; `RetroSlotIconListener` draws a gear box's or a tome's type there (at `NORMAL`), as does Wynntils' `UnidentifiedItemIconFeature` for gear boxes, and on `HotbarSlotRenderEvent.Post` (`GuiMixin`, at the return of `Gui.renderSlot`; `getItemStack()`, `getX()`, `getY()`) for the hotbar.
+vetsmod registers `LegacyHighlightEventListener` at `EventPriority.LOWEST` on `.Pre` — runs AFTER Wynntils' `ItemHighlightFeature` (at HIGH), overriding its rarity highlight. `RetroSlotListener` registers on `.Pre` too, at `HIGHEST` with `receiveCanceled = true`: retro's glass goes under both highlights, and onto a slot another `HIGHEST` listener cancels (Wynntils' `EnhancedStreamerModeFeature` cancels some). `.Pre` is posted at the head of `SlotWidget.extractWidgetRenderState` (Wynntils' `SlotWidgetMixin`), in screen coordinates, so `slot.x`/`slot.y` are the slot's coordinates inside the container, not where it is drawn; every Wynntils feature still draws there, and vetsmod's slot draws deliberately do the same (vetsmod's CLAUDE.md, "Until Wynntils releases 26.4"). `.Post` is posted at that method's return, after the item and its count; `RetroSlotIconListener` draws a gear box's or a tome's type there (at `NORMAL`), as does Wynntils' `UnidentifiedItemIconFeature` for gear boxes, and on `HotbarSlotRenderEvent.Post` (`HudMixin`, at the return of `Hud.extractSlot`; `getItemStack()`, `getX()`, `getY()`) for the hotbar.
 
 ### ContainerLabelRenderEvent
 File: `common/src/main/java/com/wynntils/mc/event/ContainerLabelRenderEvent.java`
 
-Base (cancellable): `AbstractContainerScreen<?> screen`, `GuiGraphics guiGraphics`, `float x`, `float y`, `int color` (with `setColor`). Wynntils' `AbstractContainerScreenMixin` posts it from a `@WrapOperation` on each of `renderLabels`' two `drawString` calls, before the slots are drawn in the same frame.
+Base (cancellable): `AbstractContainerScreen<?> screen`, `GuiGraphicsExtractor guiGraphics`, `float x`, `float y`, `int color` (with `setColor`). Wynntils' `AbstractContainerScreenMixin` posts it from a `@WrapOperation` on each of `extractLabels`' two `text` calls, before the slots are extracted in the same frame.
 
-**ContainerLabel** — `getContainerLabel()` / `setContainerLabel(Component)`: the container's title. **InventoryLabel** — `getInventoryLabel()` / `setInventoryLabel(Component)`: the player-inventory label. `InventoryScreen` overrides `renderLabels`, so neither is posted for the inventory.
+**ContainerLabel** — `getContainerLabel()` / `setContainerLabel(Component)`: the container's title. **InventoryLabel** — `getInventoryLabel()` / `setInventoryLabel(Component)`: the player-inventory label. `InventoryScreen` overrides `extractLabels`, so neither is posted for the inventory.
 
-vetsmod's `RetroContainerTitleListener` (default priority; no Wynntils feature listens to either) sets the `ContainerLabel` to retro's title and leaves the colour, which Wynntils passes on from vanilla (`-12566464`, `0xFF404040`). The label the event carries is the screen's own title (`this.title`, the first `drawString`), so retro decides a screen from `screen.getTitle()`; on the chest, hopper and mount screens that decision is already made in `renderBg`, which runs before `renderLabels` (`RetroContainerBackgroundMixin`, [vetsmod_mixins.md](vetsmod_mixins.md)). On the `InventoryLabel`, posted right after from the same `renderLabels`, it sets an empty label on a screen that keeps Wynncraft's: the retro pack's `lang` restores "Inventory", which would otherwise be drawn over Wynncraft's art. Both events, with these methods and both posts, are the same at 4.1.4, 4.1.17 and current `main`.
+vetsmod's `RetroContainerTitleListener` (default priority; no Wynntils feature listens to either) sets the `ContainerLabel` to retro's title and leaves the colour, which Wynntils passes on from vanilla (`-12566464`, `0xFF404040`). The label the event carries is the screen's own title (`this.title`, the first `text` call), so retro decides a screen from `screen.getTitle()`; on the chest, hopper and mount screens that decision is already made in `extractBackground`, which runs before `extractLabels` (`RetroContainerBackgroundMixin`, [vetsmod_mixins.md](vetsmod_mixins.md)). On the `InventoryLabel`, posted right after from the same `extractLabels`, it sets an empty label on a screen that keeps Wynncraft's: the retro pack's `lang` restores "Inventory", which would otherwise be drawn over Wynncraft's art. Both events have the same methods as at 4.1.4 and 4.1.17, and are posted from the same two label calls, now `extractLabels`' `text` calls.
 
 ### ActionBarRenderEvent
 File: `common/src/main/java/com/wynntils/handlers/actionbar/event/ActionBarRenderEvent.java`
@@ -107,13 +107,11 @@ Wynntils' own `CharacterStatsModel` and `SpellModel` disable segments from the s
 ### ItemTooltipRenderEvent
 File: `common/src/main/java/com/wynntils/mc/event/ItemTooltipRenderEvent.java`
 
-Base: `GuiGraphics guiGraphics`, `ItemStack itemStack`, `int mouseX`, `int mouseY`
+A single cancellable event (there is no `.Pre` or `.Post`), fired while the stack and its editable lines are available, before the tooltip is queued: `GuiGraphicsExtractor guiGraphics`, `ItemStack itemStack`, `List<Component> tooltips`, with no mouse position.
+- `getGuiGraphics()`, `getItemStack()`, `getTooltips(): List<Component>`
+- `setTooltips(List<Component>): void` — stores an unmodifiable view of the list (`Collections.unmodifiableList`), not a copy
 
-**ItemTooltipRenderEvent.Pre** (cancellable):
-- `getTooltips(): List<Component>` / `setTooltips(List<Component>): void`
-- `setMouseX/Y(int): void` / `setItemStack(ItemStack): void`
-
-**ItemTooltipRenderEvent.Post** — read-only, after render.
+Fired from three places. For a container slot, from Wynntils' `SlotWidgetMixin` at the `AbstractWidget.extractTooltipForNextRenderPass` call in `SlotWidget.extractTooltipForNextRenderPass`, which then sets a `Tooltip` built from the lines the event left (`LegacySlotTooltipMixin` rewrites it after that). For an item-stack tooltip such as a chat item hover, from `GuiGraphicsExtractorMixin`, wrapping the `createTooltipComponents` call in the two `setTooltipForNextFrame` item-stack overloads. The third is NeoForge's, which vetsmod does not run on.
 
 ## Handlers
 
@@ -206,7 +204,7 @@ initializer. Each helper vetsmod calls is a one-line pass-through, with no cachi
 
 **vetsmod never calls `Minecraft.getInstance()`; it reaches the client through `McUtils`,** except where a Fabric
 callback hands it the instance (`DebugKeyHandler`'s `END_CLIENT_TICK` `client`). Use the exact helper where one
-exists at Wynntils 4.1.4, the floor `fabric.mod.json` declares, and `McUtils.mc()` for everything else (`execute`,
+exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; this branch declares none until Wynntils releases 26.4), and `McUtils.mc()` for everything else (`execute`,
 `font`, `gui`, `level`, and so on). A site that guards the instance against null, passes it on, or also reads a
 member with no helper keeps a `McUtils.mc()` local and reads every field from it. Never call `McUtils` from a
 static initializer or a static field.
@@ -227,7 +225,7 @@ Also present at 4.1.4 and not called: `containerMenu`, `inventoryMenu`, `window`
 
 **Absent at the 4.1.4 floor, so never call them:** `displayToast` (from 4.1.9); `getChatWidth`,
 `sendWynntilsPrefixMessage` and `sendWynntilsPillMessage` (from 4.1.10); `getChat` and `toastManager` (from
-4.2.12). vetsmod compiles against 4.1.17, so the compiler accepts the first four. `sendWynntilsMessage` exists
+4.2.12). The `1.21.11` branch compiles against 4.1.17, so the compiler accepts the first four. `sendWynntilsMessage` exists
 through 4.1.9 and is gone after it.
 
 ## Event priority system

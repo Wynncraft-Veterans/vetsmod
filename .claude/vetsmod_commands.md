@@ -62,14 +62,14 @@ The tables name these kinds of gate:
   `dispatcherUnknownArgument`, which Fabric shows instead of forwarding), and nothing reaches the
   handler or the server. So a handler that re-tests its own parse gate refuses only if the gate's state
   changes between parse and run.
-  Tab completion reads a copy instead: Fabric copies the client tree into the vanilla dispatcher only
-  when a `minecraft:commands` packet arrives, leaving out each node whose `.requires` fails at that
-  moment. A join's packet arrives before the auth ack, so on its own the copy would hide
+  Tab completion reads a copy instead: Fabric copies the client tree into the vanilla dispatcher at
+  login and again whenever a `minecraft:commands` packet replaces that dispatcher, each time leaving
+  out each node whose `.requires` fails at that moment. A join's packet arrives before the auth ack, so on its own the copy would hide
   `/wv distribute`, `/wv check` and `/wv laurels` from confirmed staff (the chat box marks them red as an incorrect
   argument) until the next packet.
   [`CommandCompletionSync`](../src/client/java/org/wynnvets/commands/CommandCompletionSync.java)
-  checks the `/wv` copy against every gate each client tick and calls
-  `ClientCommandManager.refreshCommandCompletions()` when they disagree, so completion follows a gate
+  checks the `/wv` copy (read through `CommandBoxAccessor`, [vetsmod_mixins.md](vetsmod_mixins.md)) against every gate each client tick and calls
+  `ClientCommands.refreshCommandCompletions()` when they disagree, so completion follows a gate
   within a tick of its change. A typed `/wv check` can also meet
   `GuildChatDispatcher`'s intercept before Fabric's hook sees it (below).
 - **Runtime gate:** the handler's own test, which prints a refusal and returns.

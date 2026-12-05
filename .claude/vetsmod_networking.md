@@ -317,7 +317,7 @@ The key normalizer is one field applied at **both** ingest and lookup. That is t
 - `SlotRenderEvent.Pre` at `EventPriority.LOWEST` (runs AFTER Wynntils' `ItemHighlightFeature` at HIGH, overriding it)
 
 [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java):
-- `ItemTooltipRenderEvent.Pre` at NORMAL — sets `LegacyItemHandler.currentItemStack` / `currentItemHasFoil` context fields
+- `ItemTooltipRenderEvent` at NORMAL — sets `LegacyItemHandler.currentItemStack` / `currentItemHasFoil` context fields
 
 ## 7. Message flow summaries
 

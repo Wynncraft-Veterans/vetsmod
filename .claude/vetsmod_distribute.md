@@ -192,7 +192,7 @@ is what the searcher matches). Each step names the class that owns it:
    send's refresh can replace the container id.
 8. **`MemberSlotPresser.fire`** announces the send in chat and calls
    `sendPressAndArm`, which reads the live container id and issues
-   `ContainerUtils.pressKeyOnSlot` — a `ClickType.SWAP` packet carrying
+   `ContainerUtils.pressKeyOnSlot` — a `ContainerInput.SWAP` packet carrying
    the resource's hotbar button index.
 9. The press is **refresh-gated, not delay-gated**: `awaitingRefresh`
    goes true and the next press waits for either
