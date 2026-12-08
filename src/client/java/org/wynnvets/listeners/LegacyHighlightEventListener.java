@@ -31,6 +31,6 @@ public final class LegacyHighlightEventListener {
     public void onSlotRenderPre(SlotRenderEvent.Pre event) {
         Slot slot = event.getSlot();
         LegacyHighlightPainter.paintIfLegacy(
-                event.getGuiGraphics(), slot.getItem(), slot.x, slot.y);
+                event.getGuiGraphics(), slot.getItem(), event.itemX(), event.itemY());
     }
 }

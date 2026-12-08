@@ -68,7 +68,7 @@ class RetroCommandsTest {
         // The download takes a few seconds before the reload, which would otherwise look stuck.
         assertEquals(
                 "Retro textures on. Downloading the old textures from Mojang first (this happens"
-                        + " once); they show in a few seconds… (Hover for credits)",
+                        + " once); they should show up in a few seconds… (Hover for credits)",
                 RetroCommands.toggleLine(true, RetroModeManager.Outcome.FETCHING).getString());
         assertEquals(
                 "Retro: the old textures are downloaded. Reloading resources…",

@@ -3805,7 +3805,7 @@ Test: [`RetroCommandsTest.java`](../src/test/java/org/wynnvets/retro/RetroComman
   - For each of `on` and `off`: it has a command and no children.
 - **`turningRetroOnEndsWithItsCreditsOnHoverAndAClickToTheReadme`**: `toggleLine(true, RELOADING)` reads `Retro textures on. Reloading resources… (Hover for credits)`; its last sibling's hover names `wynntils.net`, `wynncraft.com`, `mojang.com`, `vanillatweaks.net` and the README's `Credits section`, and its click opens that section on GitHub.
 - **`aFirstOnSaysTheOldTexturesDownloadAndThenHowItWent`**: The fetch of the old clients' textures takes a few seconds before the reload, which would otherwise look stuck.
-  - `toggleLine(true, FETCHING)` reads `Retro textures on. Downloading the old textures from Mojang first (this happens once); they show in a few seconds… (Hover for credits)`.
+  - `toggleLine(true, FETCHING)` reads `Retro textures on. Downloading the old textures from Mojang first (this happens once); they should show up in a few seconds… (Hover for credits)`.
   - `fetchedLine(wrote, complete, reloading)`: `fetchedLine(true, true, true)` reads `Retro: the old textures are downloaded. Reloading resources…`; `fetchedLine(false, false, true)` says they could not be downloaded, that today's stand in until the next start-up tries again, and that resources reload.
   - `fetchedLine(true, false, false)` reads `Retro: some of the old textures could not be downloaded; today's stand in for them until the next start-up tries again.`: one client failed and another wrote, and no reload follows.
   - `fetchedLine(true, true, false)` reads `Retro: the old textures are downloaded.`: no reload.

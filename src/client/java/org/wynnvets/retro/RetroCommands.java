@@ -141,7 +141,7 @@ public final class RetroCommands {
                     line(
                             ChatFormatting.GREEN,
                             "Retro textures on. Downloading the old textures from Mojang first"
-                                    + " (this happens once); they show in a few seconds…");
+                                    + " (this happens once); they should show up in a few seconds…");
             case UNCHANGED -> stateLine(enabled);
             case NO_WYNNCRAFT_PACK ->
                     line(

@@ -87,13 +87,16 @@ public final class RetroSlotIcons {
      * @param graphics the graphics, translated to the screen's container as a slot is drawn
      * @param screen the screen drawing the slot
      * @param slot the slot
+     * @param x the slot's left edge on screen, from {@code SlotRenderEvent.itemX}
+     * @param y the slot's top edge on screen, from {@code SlotRenderEvent.itemY}
      */
-    public static void drawOverSlot(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
+    public static void drawOverSlot(
+            GuiGraphicsExtractor graphics, Screen screen, Slot slot, int x, int y) {
         if (GUARD.stopped() || !RetroModeManager.isPackLive()) return;
         GUARD.run(
                 () -> {
                     boolean relabelled = RetroContainerTitles.relabelled(screen) != null;
-                    draw(graphics, overlayFor(slot.getItem(), relabelled), slot.x, slot.y);
+                    draw(graphics, overlayFor(slot.getItem(), relabelled), x, y);
                 });
     }
 

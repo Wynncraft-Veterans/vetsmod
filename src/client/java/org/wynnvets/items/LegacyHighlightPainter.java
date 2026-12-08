@@ -18,7 +18,7 @@ import org.wynnvets.retro.manifest.RetroPart;
  * HUD hotbar (raw ints from the mixin's injected parameters), and
  * {@link org.wynnvets.listeners.LegacyHighlightEventListener LegacyHighlightEventListener} for
  * inventory and container screens, through Wynntils' {@code SlotRenderEvent.Pre}
- * ({@code slot.x} / {@code slot.y}). It takes {@code (int x, int y)} rather than a
+ * ({@code itemX} / {@code itemY}). It takes {@code (int x, int y)} rather than a
  * {@code Slot} because the mixin has only the ints, and a {@code Slot} parameter would pull
  * {@code net.minecraft.world.inventory.Slot} into a {@code Gui} mixin.</p>
  *

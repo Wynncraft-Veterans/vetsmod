@@ -164,35 +164,37 @@ public final class RetroSlots {
      * @param graphics the graphics, translated to the screen's container as a slot is drawn
      * @param screen the screen drawing the slot
      * @param slot the slot
+     * @param x the slot's left edge on screen, from {@code SlotRenderEvent.itemX}
+     * @param y the slot's top edge on screen, from {@code SlotRenderEvent.itemY}
      */
-    public static void paintIfPanel(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
+    public static void paintIfPanel(
+            GuiGraphicsExtractor graphics, Screen screen, Slot slot, int x, int y) {
         if (!RetroModeManager.isPartLive(RetroPart.GLASS)
                 || !(screen instanceof AbstractContainerScreen<?> container)) {
             return;
         }
-        DRAW_GUARD.run(() -> paint(graphics, container, slot));
+        DRAW_GUARD.run(() -> paint(graphics, container, slot, x, y));
     }
 
     private static void paint(
-            GuiGraphicsExtractor graphics, AbstractContainerScreen<?> container, Slot slot) {
+            GuiGraphicsExtractor graphics,
+            AbstractContainerScreen<?> container,
+            Slot slot,
+            int x,
+            int y) {
         Panels found = panels(container);
         if (!found.picked().get(slot.index)) return;
         Pane pane = found.glass().get(slot.index);
         if (pane != null) {
-            graphics.fakeItem(RetroStacks.glass(pane.colour()), slot.x, slot.y);
+            graphics.fakeItem(RetroStacks.glass(pane.colour()), x, y);
             return;
         }
-        int right = slot.x + RetroStacks.SLOT_SIZE;
-        int bottom = slot.y + RetroStacks.SLOT_SIZE;
-        graphics.fill(
-                slot.x - 1, bottom, right + 1, bottom + BORDER, VanillaGuiColors.SLOT_HIGHLIGHT);
+        int right = x + RetroStacks.SLOT_SIZE;
+        int bottom = y + RetroStacks.SLOT_SIZE;
+        graphics.fill(x - 1, bottom, right + 1, bottom + BORDER, VanillaGuiColors.SLOT_HIGHLIGHT);
         if (slot.getContainerSlot() == Collections.max(accessorySlots())) {
             graphics.fill(
-                    right,
-                    slot.y - 1,
-                    right + BORDER,
-                    bottom + BORDER,
-                    VanillaGuiColors.SLOT_HIGHLIGHT);
+                    right, y - 1, right + BORDER, bottom + BORDER, VanillaGuiColors.SLOT_HIGHLIGHT);
         }
     }
 

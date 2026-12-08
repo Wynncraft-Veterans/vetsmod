@@ -40,15 +40,19 @@ public final class RetroSlotValues {
      * @param graphics the graphics, translated to the screen's container as a slot is drawn
      * @param screen the screen drawing the slot
      * @param slot the slot
+     * @param x the slot's left edge on screen, from {@code SlotRenderEvent.itemX}
+     * @param y the slot's top edge on screen, from {@code SlotRenderEvent.itemY}
      */
-    public static void drawValue(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
+    public static void drawValue(
+            GuiGraphicsExtractor graphics, Screen screen, Slot slot, int x, int y) {
         if (GUARD.stopped() || !RetroModeManager.isPartLive(RetroPart.SCREENS) || !slot.hasItem()) {
             return;
         }
-        GUARD.run(() -> draw(graphics, screen, slot));
+        GUARD.run(() -> draw(graphics, screen, slot, x, y));
     }
 
-    private static void draw(GuiGraphicsExtractor graphics, Screen screen, Slot slot) {
+    private static void draw(
+            GuiGraphicsExtractor graphics, Screen screen, Slot slot, int x, int y) {
         RetroContainerTitles.Relabelled drawn = RetroContainerTitles.relabelled(screen);
         if (drawn == null || drawn.containerClass() == null) return;
         ItemStack stack = slot.getItem();
@@ -65,8 +69,8 @@ public final class RetroSlotValues {
         graphics.text(
                 font,
                 value,
-                slot.x + (RetroStacks.SLOT_SIZE - font.width(value)) / 2,
-                slot.y + (RetroStacks.SLOT_SIZE - font.lineHeight) / 2,
+                x + (RetroStacks.SLOT_SIZE - font.width(value)) / 2,
+                y + (RetroStacks.SLOT_SIZE - font.lineHeight) / 2,
                 VALUE_COLOUR,
                 true);
     }

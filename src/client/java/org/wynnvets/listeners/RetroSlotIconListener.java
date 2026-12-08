@@ -28,7 +28,12 @@ public final class RetroSlotIconListener {
 
     @SubscribeEvent
     public void onSlotRenderPost(SlotRenderEvent.Post event) {
-        RetroSlotIcons.drawOverSlot(event.getGuiGraphics(), McUtils.screen(), event.getSlot());
+        RetroSlotIcons.drawOverSlot(
+                event.getGuiGraphics(),
+                McUtils.screen(),
+                event.getSlot(),
+                event.itemX(),
+                event.itemY());
     }
 
     @SubscribeEvent
