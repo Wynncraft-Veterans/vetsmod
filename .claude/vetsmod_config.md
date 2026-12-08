@@ -179,7 +179,7 @@ JSON pretty-printed via GSON. Parent dir created if missing. Missing keys use in
 
 ## 8. Related config-adjacent state
 
-**Debug config** — keys declared in [DebugConfigManager](../src/client/java/org/wynnvets/debug/DebugConfigManager.java) rather than among VetsConfigKeys' constants, but registered into VetsConfig's boolean map via `registerDefault` and persisted in the same `config.json`. Current debug keys: `itemDump` (bool) — when true, numpad `+` while hovering item dumps full Component tree JSON to `vetsmod/dumps/items/`.
+**Debug config** — keys declared in [DebugConfigManager](../src/client/java/org/wynnvets/debug/DebugConfigManager.java) rather than among VetsConfigKeys' constants, but registered into VetsConfig's boolean map via `registerDefault` and persisted in the same `config.json`. Current debug keys: `itemDump` (bool) — when true, numpad `+` while hovering item dumps full Component tree JSON to `vetsmod/dumps/items/`, and shift + numpad `+` dumps every item in the open container to `vetsmod/dumps/containers/`.
 
 Must call `DebugConfigManager.init()` before `VetsConfig.load()`: `load()` reads from `config.json` only the keys already registered, so a debug key registered after it would not pick up its persisted value.
 

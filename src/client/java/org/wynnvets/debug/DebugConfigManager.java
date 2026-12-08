@@ -16,7 +16,10 @@ import org.wynnvets.config.VetsConfig;
  */
 public final class DebugConfigManager {
 
-    /** When true, pressing numpad {@code +} while hovering an item dumps its full component tree. */
+    /**
+     * When true, pressing numpad {@code +} while hovering an item dumps its full component tree,
+     * and shift with numpad {@code +} dumps every item in the open container.
+     */
     public static final String ITEM_DUMP = "itemDump";
 
     /** Each debug key's default. {@link #init()} registers them, and

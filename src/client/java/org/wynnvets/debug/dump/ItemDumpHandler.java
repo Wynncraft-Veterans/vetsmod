@@ -39,7 +39,8 @@ import org.wynnvets.logging.VetsLogger;
  *
  * <p>This is a <b>debug-only</b> utility — not part of normal mod
  * functionality.  Activated via {@code /wv debug set itemDump true}
- * then pressing numpad {@code +} while hovering an item.</p>
+ * then pressing numpad {@code +} while hovering an item. {@link ContainerDumpHandler}
+ * reuses {@link #describe} for every item in an open container.</p>
  */
 public final class ItemDumpHandler {
 
@@ -81,11 +82,30 @@ public final class ItemDumpHandler {
             return;
         }
 
-        JsonObject root = new JsonObject();
-
         LocalDateTime now = LocalDateTime.now();
+        JsonObject root = header(now, DUMP_FORMAT_VERSION);
+        String plainName = normalizedName(stack);
+
+        // Build filename: Name_YYYYMMDD_HHmmss_SSS_nanos.json
+        String fileName = fileName(plainName, now);
+
+        // The retro block completes on the render thread, never exceptionally.
+        describe(stack, true)
+                .thenAccept(
+                        item -> {
+                            item.entrySet().forEach(e -> root.add(e.getKey(), e.getValue()));
+                            write(root, fileName);
+                        });
+    }
+
+    /**
+     * The fields every dump file opens with: when it was taken, its format version, and the
+     * versions of vetsmod, Minecraft, the mods vetsmod reads around and every loaded mod.
+     */
+    static JsonObject header(LocalDateTime now, int formatVersion) {
+        JsonObject root = new JsonObject();
         root.addProperty("dumpTime", now.toString());
-        root.addProperty("dumpFormatVersion", DUMP_FORMAT_VERSION);
+        root.addProperty("dumpFormatVersion", formatVersion);
 
         // Version info
         root.addProperty("vetsmodVersion", getModVersion("vetsmod"));
@@ -102,6 +122,30 @@ public final class ItemDumpHandler {
                     mc.getMetadata().getId(), mc.getMetadata().getVersion().getFriendlyString());
         }
         root.add("loadedMods", mods);
+        return root;
+    }
+
+    /** A file name for a dump: the name's letters and digits (at most 40), then the time. */
+    static String fileName(String name, LocalDateTime now) {
+        String safeName = name != null ? name.replaceAll("[^a-zA-Z0-9_]", "_") : "Unknown";
+        if (safeName.length() > 40) safeName = safeName.substring(0, 40);
+        return safeName + "_" + now.format(FILE_TS) + "_" + System.nanoTime() + ".json";
+    }
+
+    private static String normalizedName(ItemStack stack) {
+        return LegacyItemHandler.normalizeName(
+                ChatFormatting.stripFormatting(stack.getHoverName().getString()));
+    }
+
+    /**
+     * Everything the dump says about one stack. Read now, on the render thread; the future
+     * completes there a moment later, once {@link HoverDumps#buildRetroDump}'s retro block is in.
+     *
+     * @param hovered whether the stack is the one under the cursor, which adds {@code
+     *     hoveredSlot} and {@code capturedTooltip} (both describe the hover, not the stack)
+     */
+    static CompletableFuture<JsonObject> describe(ItemStack stack, boolean hovered) {
+        JsonObject root = new JsonObject();
 
         // Item basics
         String registryId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
@@ -215,9 +259,7 @@ public final class ItemDumpHandler {
 
         // Vetsmod detection analysis
         JsonObject analysis = new JsonObject();
-        String plainName =
-                LegacyItemHandler.normalizeName(
-                        ChatFormatting.stripFormatting(hoverName.getString()));
+        String plainName = normalizedName(stack);
         analysis.addProperty("normalizedName", plainName);
         analysis.addProperty("isLegacy", plainName != null && ItemDefinitions.isLegacy(plainName));
         analysis.addProperty(
@@ -266,7 +308,9 @@ public final class ItemDumpHandler {
         // the menuSlotIndex matches what ServerboundContainerClickPacket
         // expects (i.e. the same number Wynntils' GuildBankHotkeyFeature
         // hard-codes as GUILD_BANK_SLOT = 15).
-        root.add("hoveredSlot", HoverDumps.buildHoveredSlotDump(stack));
+        if (hovered) {
+            root.add("hoveredSlot", HoverDumps.buildHoveredSlotDump(stack));
+        }
 
         // ── Tooltip captures ──────────────────────────────────────────────
         //
@@ -297,7 +341,9 @@ public final class ItemDumpHandler {
         // Diffing the two fingerprints any render-time tooltip rewrite
         // (Wynntils' own, wynnmod's, future processors, etc.).
         root.add("freshTooltip", HoverDumps.buildFreshTooltipDump(stack));
-        root.add("capturedTooltip", HoverDumps.buildCapturedTooltipDump(stack));
+        if (hovered) {
+            root.add("capturedTooltip", HoverDumps.buildCapturedTooltipDump(stack));
+        }
 
         // Probes against the fresh tooltip. isNewFormatItem approximates
         // NewFormatRenderer.isNewFormatItem (substring font match, see
@@ -328,17 +374,10 @@ public final class ItemDumpHandler {
         }
         root.add("newFormatProbes", probes);
 
-        // Build filename: Name_YYYYMMDD_HHmmss_SSS_nanos.json
-        String safeName =
-                plainName != null ? plainName.replaceAll("[^a-zA-Z0-9_]", "_") : "Unknown";
-        if (safeName.length() > 40) safeName = safeName.substring(0, 40);
-        String fileName = safeName + "_" + now.format(FILE_TS) + "_" + System.nanoTime() + ".json";
-
-        // The retro block completes on the render thread, never exceptionally.
-        retro.thenAccept(
+        return retro.thenApply(
                 block -> {
                     analysis.add("retro", block);
-                    write(root, fileName);
+                    return root;
                 });
     }
 

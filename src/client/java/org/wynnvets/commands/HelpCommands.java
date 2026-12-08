@@ -601,7 +601,8 @@ final class HelpCommands {
                 msg,
                 "itemDump",
                 gray(" - Dump an item's full component tree\n"),
-                dim("  When on, press numpad + while hovering it\n"));
+                dim(
+                        "  When on, press numpad + while hovering it,\n  or shift + numpad + for the whole container\n"));
         requires(msg, Access.PUBLIC, "None (public)");
         return msg;
     }

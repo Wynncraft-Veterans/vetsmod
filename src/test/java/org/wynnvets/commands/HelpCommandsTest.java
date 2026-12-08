@@ -588,7 +588,9 @@ class HelpCommandsTest {
                 sib(ChatFormatting.GOLD, "Available keys:\n"),
                 sib(ChatFormatting.YELLOW, "itemDump"),
                 sib(ChatFormatting.GRAY, " - Dump an item's full component tree\n"),
-                sib(ChatFormatting.DARK_GRAY, "  When on, press numpad + while hovering it\n"),
+                sib(
+                        ChatFormatting.DARK_GRAY,
+                        "  When on, press numpad + while hovering it,\n  or shift + numpad + for the whole container\n"),
                 sib(ChatFormatting.GRAY, "Requires: "),
                 sib(ChatFormatting.WHITE, "None (public)"));
     }

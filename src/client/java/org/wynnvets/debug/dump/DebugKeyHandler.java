@@ -15,7 +15,8 @@ import org.wynnvets.listeners.ServerConnectionListener;
 /**
  * Polls the numpad {@code +} key each client tick and, when
  * {@link DebugConfigManager#ITEM_DUMP} is enabled, dumps the hovered
- * item via {@link ItemDumpHandler}.
+ * item via {@link ItemDumpHandler}, or with shift held every item in the
+ * open container via {@link ContainerDumpHandler}.
  *
  * <p>This is a <b>debug-only</b> utility.  Call {@link #register()}
  * once during client initialisation.</p>
@@ -86,7 +87,9 @@ public final class DebugKeyHandler {
                         return;
                     }
 
-                    if (isDown && !itemDumpKeyWasDown) {
+                    if (isDown && !itemDumpKeyWasDown && isShiftDown()) {
+                        ContainerDumpHandler.dump();
+                    } else if (isDown && !itemDumpKeyWasDown) {
                         ItemStack hovered = LegacyItemHandler.currentItemStack;
                         if (hovered != null && !hovered.isEmpty()) {
                             ItemDumpHandler.dump(hovered);
@@ -99,5 +102,10 @@ public final class DebugKeyHandler {
                     }
                     itemDumpKeyWasDown = isDown;
                 });
+    }
+
+    private static boolean isShiftDown() {
+        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 }
