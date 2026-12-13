@@ -1,6 +1,7 @@
 package org.wynnvets.items;
 
 import com.wynntils.core.components.Models;
+import com.wynntils.models.items.items.gui.StoreItem;
 import com.wynntils.utils.mc.McUtils;
 import java.util.List;
 import java.util.Map;
@@ -205,10 +206,19 @@ public final class LegacyItemHandler {
     }
 
     /**
-     * Returns {@code true} if {@code stack} is a legacy item: never for an empty stack or a
-     * player-crafted one ({@link #isCraftedItem}), while {@code legacyItemHighlighting} is off
-     * or while {@link #isDetectionSuppressed}, and otherwise when any of the ten numbered
-     * checks in the body matches.
+     * Returns {@code true} if {@code stack} is a store item (a cosmetic, for one), which
+     * Wynntils tags by the store tier box its lore opens with. Such an item is never legacy,
+     * though it can share a legacy item's name: there is a Santa Hat of each kind.
+     */
+    public static boolean isStoreItem(ItemStack stack) {
+        return Models.Item.asWynnItem(stack, StoreItem.class).isPresent();
+    }
+
+    /**
+     * Returns {@code true} if {@code stack} is a legacy item: never for an empty stack, a
+     * player-crafted one ({@link #isCraftedItem}) or a store one ({@link #isStoreItem}), while
+     * {@code legacyItemHighlighting} is off or while {@link #isDetectionSuppressed}, and
+     * otherwise when any of the ten numbered checks in the body matches.
      *
      * <p>A new-format stack whose name is in {@code new_format_override} skips checks 1 and 2,
      * since that name also belongs to a modern item.</p>
@@ -218,6 +228,7 @@ public final class LegacyItemHandler {
         if (stack.isEmpty()) return false;
         if (isDetectionSuppressed()) return false;
         if (isCraftedItem(stack)) return false;
+        if (isStoreItem(stack)) return false;
 
         String name = normalizedHoverName(stack);
         boolean newFormatOverridden =

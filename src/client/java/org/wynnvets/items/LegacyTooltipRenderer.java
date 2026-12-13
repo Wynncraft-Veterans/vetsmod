@@ -23,8 +23,9 @@ import org.wynnvets.config.VetsConfigKeys;
  * tooltip. The numbers are the {@code Branch N} comments in the method body.</p>
  * <ul>
  *   <li><b>0</b> — highlighting off, an empty tooltip, detection suppressed
- *       ({@link LegacyItemHandler#isDetectionSuppressed}) or a player-crafted item
- *       ({@link LegacyItemHandler#isCraftedItem}): no rewrite.</li>
+ *       ({@link LegacyItemHandler#isDetectionSuppressed}), a player-crafted item
+ *       ({@link LegacyItemHandler#isCraftedItem}) or a store item
+ *       ({@link LegacyItemHandler#isStoreItem}): no rewrite.</li>
  *   <li><b>1</b> — line 0 is blank (Wynntils' {@code ItemStatInfoFeature} layout) and a stack
  *       is hovered: the name comes from that stack, the item is legacy if
  *       {@link LegacyItemHandler#isLegacyItem} says so, and only the new-format rewrite is
@@ -94,6 +95,7 @@ final class LegacyTooltipRenderer {
         if (LegacyItemHandler.isDetectionSuppressed()) return tooltipLines;
         ItemStack stack = LegacyItemHandler.currentItemStack;
         if (LegacyItemHandler.isCraftedItem(stack)) return tooltipLines;
+        if (LegacyItemHandler.isStoreItem(stack)) return tooltipLines;
 
         Component firstLine = tooltipLines.get(0);
         String plainText =
