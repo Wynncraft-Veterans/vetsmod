@@ -65,18 +65,11 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// Wynntils dependency (compile only - users must have Wynntils installed separately). Until
-	// Wynntils releases for 26.4 this is a jar built from its 26.4 branch (gradle.properties,
-	// wynntils_jar); localRuntime also puts it in Loom's dev runs, and never in the jar.
-	def wynntilsJar = rootProject.file(project.wynntils_jar)
-	if (!wynntilsJar.isFile()) {
-		throw new GradleException("Wynntils 26.4 is not on Modrinth yet, and there is no jar at " +
-				"${wynntilsJar}. Build Wynntils' 26.4 branch at ${project.wynntils_commit} " +
-				"(./gradlew :fabric:shadowJar, JDK 25) and pass -Pwynntils_jar=<path>; see " +
-				"gradle.properties.")
-	}
-	compileOnly files(wynntilsJar)
-	localRuntime files(wynntilsJar)
+	// Wynntils dependency (compile only - users must have Wynntils installed separately).
+	// localRuntime also puts it in Loom's dev runs, and never in the jar.
+	def wynntils = "maven.modrinth:wynntils:v5.0.0-beta.1-fabric"
+	compileOnly wynntils
+	localRuntime wynntils
 
 	// SnakeYAML writes the shipped config.yml at build time (VetsConfigDefaults.main) and, in
 	// game, reads it (ShippedConfig) and definitions.yml (ItemDefinitions). include bundles it

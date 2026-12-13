@@ -36,9 +36,9 @@
 	"accessWidener": "vetsmod.accessWidener",
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": ">=26.4-rc.1",
+		"minecraft": "~26.4",
 		"java": ">=25",
 		"fabric-api": "*",
-		"wynntils": "*"
+		"wynntils": ">=5.0.0-beta.1"
 	}
 }

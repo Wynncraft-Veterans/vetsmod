@@ -4,8 +4,8 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 ## Key facts
 
-- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4-rc-1 on this branch (`26.4`); `1.21.11` is the release branch | **Java:** 25
-- **Wynntils dependency:** until Wynntils releases for 26.4, a jar built from Wynntils' `26.4` branch (`compileOnly`, plus `localRuntime` for dev runs), and `fabric.mod.json` accepts any Wynntils. See [Until Wynntils releases 26.4](#until-wynntils-releases-264).
+- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4 on this branch (`26.4`); `1.21.11` is the release branch | **Java:** 25
+- **Wynntils dependency:** `v5.0.0-beta.1-fabric` via Modrinth Maven (`compileOnly`, plus `localRuntime` for dev runs). `fabric.mod.json`'s floor is the same version, `>=5.0.0-beta.1`: it is the first build Wynntils published for 26.4. See [While Wynntils 26.4 is in beta](#while-wynntils-264-is-in-beta).
 - Most client code lives under `src/client/`. `src/main/` holds a tiny server stub plus `org.wynnvets.logging.VetsLogger` (shared by both sides), and the client assets, which sit there so they resolve from the main source set: the mod icon, the laurel sheet, and the retro pack's own models and textures under `models/{item,block}/retro` and `textures/{item,block}/retro`. Art that only retro's rules draw (the Vanilla Tweaks art) sits outside `assets/`, under `src/client/resources/retro/`, so Fabric never loads it as a pack. The jar holds no panoramas: vetsmod's two main-menu panoramas (Old Detlas for retro, Vetlas for `/wv extras panorama`, 12 PNGs, about 10.3 MB) are hosted on i.wynnvets.org and downloaded only when wanted, into `vetsmod/panoramas/<set>/<hash>/` in the game folder, each face checked against a pinned size and SHA-256; the jar is about 1.8 MB.
 - JUnit 5 harness under `src/test/java/`. Run via `./gradlew test` (also runs with `./gradlew build`). This bullet is the single owner of how the harness works — no other doc restates it, and none of them carries a file count. The rules:
   - **Not gated on imports.** `build.gradle` deliberately puts the client compile classpath on the test source set, so tests build real `Component`/`Style`/`HoverEvent` objects. There is no rule against a subject importing `net.minecraft`.
@@ -14,31 +14,21 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
   - **Seams are visibility-only.** Widening `private` to package-private for a test is fine; `public` is not, and neither is a structural change. Mark every one with a comment on the line directly above the declaration, below any Javadoc: `// Package-private for unit tests. See FooTest.`
   - **Spotless and `-Xdoclint:reference/private` cover `src/test/java` too.** Run `./gradlew spotlessApply` before staging, and fully qualify cross-package `{@link}`s with a label.
 
-## Until Wynntils releases 26.4
+## While Wynntils 26.4 is in beta
 
-vetsmod releases for 26.4 only after Wynntils does. Until then this branch compiles against Wynntils' `26.4` branch at the commit `gradle.properties` pins (`wynntils_commit`), from the jar `wynntils_jar` names. The default path is a clone at `.wt/wynntils-26.4` in this checkout, and `-Pwynntils_jar=<path>` overrides it. CI fails at that missing jar on purpose. Everything builds on JDK 25 (`JAVA_HOME`). To build the jar:
+vetsmod releases for 26.4 only after Wynntils does, and Wynntils 5.0.0 is a beta so far. Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` copied from before this branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` now does, and point it at a 26.4 instance, never at a 1.21.11 one.
 
-```bash
-git clone https://github.com/Wynntils/Wynntils.git .wt/wynntils-26.4
-git -C .wt/wynntils-26.4 checkout <wynntils_commit>
-# Wynntils' 26.4 branch wants Hades 0.7.1, which is not published; v0.7.0 builds it. Wynntils
-# picks up ../Hades/build/libs/HadesProtocol-<version>.jar when it exists. Hades' own wrapper
-# (Gradle 7.4.2) cannot run on JDK 25, so borrow Wynntils'.
-git clone --branch v0.7.0 https://github.com/Wynntils/Hades.git .wt/Hades
-(cd .wt/Hades && ../wynntils-26.4/gradlew -p . jar)
-(cd .wt/wynntils-26.4 && ./gradlew :fabric:shadowJar -Phades_version=0.7.0)
-```
+**Wynntils' own commands do not work beside vetsmod on 5.0.0-beta.1.** Fabric API refuses the argument types Wynntils registers them with, so `/wynntils`, `/compass` and the rest are missing, and the log shows `Invalid argument type: string()` at each login and each tab-completion rebuild (`CommandCompletionSync` is in the trace because it asks for the rebuild). `/wv` is unaffected. It is Wynntils' bug, met by everyone who has Fabric API, which vetsmod requires; Wynntils fixed it after the beta ([#4450](https://github.com/Wynntils/Wynntils/pull/4450)).
 
-A local Wynntils build reports version `4.0.0-SNAPSHOT`, which is why `fabric.mod.json` declares `"wynntils": "*"`. A `local.gradle` copied from before this branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` now does, and point it at a 26.4 instance, never at a 1.21.11 one.
+**At each new Wynntils build for 26.4:**
 
-**When Wynntils releases 26.4:**
+1. Raise the version in `build.gradle`. Raise the floor in `fabric.mod.json` with it while Wynntils is in beta; the first build with #4450 is worth requiring in any case.
+2. Diff its tag against the last one for the APIs listed in [project_wynntils.md](project_wynntils.md), and run the laurels' [bump-time check](vetsmod_laurels.md#6-bump-time-check). When Minecraft moves too, re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)).
 
-1. In `build.gradle`, replace the `wynntils_jar` block with `compileOnly "maven.modrinth:wynntils:<release>-fabric"`, plus `localRuntime` if dev runs should keep it. Delete `wynntils_jar` and `wynntils_commit` from `gradle.properties`.
-2. In `fabric.mod.json`, set the Wynntils floor to that release, and set `minecraft` to `~26.4` once 26.4 itself is out (it accepts `>=26.4-rc.1` today), with `minecraft_version` and Fabric API to match.
-3. Diff Wynntils' release against `wynntils_commit` for the APIs listed in [project_wynntils.md](project_wynntils.md), and re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)) against the released Minecraft.
-4. Check `SlotRenderEvent` in game. On Wynntils' 26.4 branch it is posted at the head and return of `SlotWidget.extractWidgetRenderState` in screen coordinates and carries the slot's position there as `itemX()`/`itemY()`, which Wynntils' features and vetsmod's slot draws (retro glass, icons and values; the legacy highlight) use. Its Pre and Post sit outside the hover highlight, where 1.21.11 had them inside it. Re-check both against the release.
-5. 26.x moved beds and signs to new block textures (`block/<colour>_bed_*`, `block/<wood>_sign` in a new layout), so the 25 Vanilla Tweaks `entity/bed/*` and `entity/signs/*` files were dropped. `credits.txt` promises unmodified art, so take beds and signs from a Vanilla Tweaks build for 26.x if one exists, rather than re-laying out the old files.
-6. Remove this section and the branch notes in Key facts. CI goes green on its own once step 1 lands.
+**Before vetsmod releases for 26.4:**
+
+- 26.x moved beds and signs to new block textures (`block/<colour>_bed_*`, `block/<wood>_sign` in a new layout), so the 25 Vanilla Tweaks `entity/bed/*` and `entity/signs/*` files were dropped. `credits.txt` promises unmodified art, so take beds and signs from Vanilla Tweaks' own 26.4 packs where it has them, rather than re-laying out the old files.
+- Remove this section once Wynntils 5.0.0 is out of beta.
 
 ## Related repos (same workspace)
 
@@ -49,7 +39,7 @@ The six repos in this workspace make up one auth/chat ecosystem (the seventh sib
 - `../auth-stack` — Fork of [PicoLimbo](https://github.com/Quozul/PicoLimbo) at `verify.wynnvets.org:25565`. Forwards every chat line on its mini-server to dazebot's `/api/auth/{uuid}/{msg}` for the link-code consumption flow (separate from vetsmod auth — handles the Discord↔Minecraft account *link*, not the vetsmod *unlock*).
 - `../vets-anni` — Annihilation-event app at `anni.wynnvets.org` (FastAPI web board + **fishbot**). Owns RSVP, party/role assignment and the MWE snapshots temporary-server polls and pushes to vetsmod over the `anni_*` frames; vetsmod pulls them (`anni_query`) and also receives the `anni_state` push once its outbound socket is authenticated, which it is only for a confirmed member tier ([vetsmod_networking.md](vetsmod_networking.md) §1). See [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md).
 - `../vets-deploy` — Docker stack definitions + ops docs for the VPS at `timasca.wynnvets.org`. Where the five above actually run.
-- `../Wynntils` — Read-only reference copy of the Wynntils mod source, on `main` (MC 1.21.11); this branch reads Wynntils' `26.4` branch (see "Until Wynntils releases 26.4"). Do not edit.
+- `../Wynntils` — Read-only reference copy of the Wynntils mod source, on `main`. This branch compiles against its tag `v5.0.0-beta.1`, so read that tag. Do not edit.
 
 ## Discord bots in this workspace — command prefixes
 

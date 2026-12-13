@@ -4,7 +4,7 @@ description: Fabric client mod structure, key packages, Wynntils integration, We
 type: project
 originSessionId: 879c1502-cda3-4f6b-836d-36b1515ba02c
 ---
-**Stack:** Fabric Loader 0.20.1, Fabric API 0.169.0+26.4, Minecraft 26.4-rc-1 (unobfuscated: no mappings, no remap), Java 25, Wynntils built from its `26.4` branch (`compileOnly`) until it releases
+**Stack:** Fabric Loader 0.20.1, Fabric API 0.169.3+26.4, Minecraft 26.4 (unobfuscated: no mappings, no remap), Java 25, Wynntils v5.0.0-beta.1-fabric (`compileOnly`)
 
 **Entry points:**
 - Server-side: `org.wynnvets.Vetsmod` (minimal, just logs)

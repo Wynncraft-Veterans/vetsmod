@@ -40,7 +40,7 @@ vetsmod visually highlights old-format Wynncraft items ("legacy items") with a g
 
 **Event listeners:**
 - [LegacyHighlightEventListener](../src/client/java/org/wynnvets/listeners/LegacyHighlightEventListener.java) — `SlotRenderEvent.Pre` at `LOWEST` priority (hands the container slot to `LegacyHighlightPainter`, overriding Wynntils `ItemHighlightFeature`)
-- [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java) — sets hover context before tooltip (`ItemTooltipRenderEvent`, which also covers the keyboard-selected slot)
+- [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java) — sets hover context before a container slot's tooltip (`ItemTooltipRenderEvent`, which also covers the keyboard-selected slot)
 - [ServerConnectionListener](../src/client/java/org/wynnvets/listeners/ServerConnectionListener.java) — resets `newTooltipStylesAvailable` on disconnect
 
 ## 2. Detection cascade — `LegacyItemHandler.isLegacyItem(ItemStack)`
@@ -203,7 +203,7 @@ Registered in `VetsConfigSchema.USER_CONFIG_KEYS`. Validation goes through `Lega
 **Caching:** regex patterns compiled once; colour/sprite resolution runs every frame (cheap — concurrent hash map lookups); PUA/new-format detection runs every tooltip (no memoization); the underroll verdict is memoized per stack and per Wynntils item (see "Underrolled items" in §4).
 
 **State fields** on `LegacyItemHandler`:
-- `currentItemHasFoil`, `currentItemStack`, `currentHoveredSlot` — hover context; `LegacyHighlightMixin`'s `extractContents` hook sets and clears all three, and `LegacyTooltipEventListener` (Wynntils `ItemTooltipRenderEvent`) sets the first two
+- `currentItemHasFoil`, `currentItemStack`, `currentHoveredSlot` — hover context; `LegacyHighlightMixin`'s `extractContents` hook sets and clears all three, and `LegacyTooltipEventListener` (Wynntils `ItemTooltipRenderEvent`, container slots only) and `LegacyItemTooltipMixin` (item-stack tooltips elsewhere, such as chat items) set the first two
 - `lastProcessedWasLegacy` — renderer → tooltip mixin signal for gold-border override
 - `newTooltipStylesAvailable` — sticky per-session flag, reset by `ServerConnectionListener` on disconnect; suppresses gold tooltip border on old servers that lack the new resource pack
 

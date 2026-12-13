@@ -319,10 +319,10 @@ public final class ItemDumpHandler {
         //  - freshTooltip    : built right now via Screen.getTooltipFromItem.
         //                      Fires Wynntils' ItemTooltipFlagsEvent (hooked
         //                      on getTooltipLines), but does NOT trigger
-        //                      render-time wraps. We never call
-        //                      setTooltipForNextFrame, so Wynntils'
-        //                      ItemTooltipRenderEvent (posted from its
-        //                      wraps of that call, where features such as
+        //                      render-time wraps. No slot widget extracts
+        //                      a tooltip here, so Wynntils'
+        //                      ItemTooltipRenderEvent (posted as one does,
+        //                      where features such as
         //                      ItemStatInfoFeature rewrite the list) does
         //                      not fire; nor does wynnmod's
         //                      LowAbstractContainerScreenMixin, because we

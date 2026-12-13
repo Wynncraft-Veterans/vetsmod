@@ -4,9 +4,9 @@ description: Public API surface of Wynntils that vetsmod depends on — events (
 type: reference
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
-**Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. This branch builds against the `26.4` branch clone at `.wt/wynntils-26.4`, where the 26.4 classes below live. Upstream: <https://github.com/Wynntils/Wynntils>.
-**Version used by vetsmod:** on the `26.4` branch, a jar built from Wynntils' `26.4` branch at `wynntils_commit` (`compileOnly`), until Wynntils releases for 26.4; `fabric.mod.json` declares no floor meanwhile (vetsmod's CLAUDE.md, "Until Wynntils releases 26.4"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
-**Platform:** Architectury (Fabric + NeoForge), MC 1.21.11, Java 21, LGPL v3.0. Its `26.4` branch: MC 26.4-rc-1, Java 25, Fabric only (NeoForge disabled).
+**Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. The 26.4 classes below are in its tag `v5.0.0-beta.1`. Upstream: <https://github.com/Wynntils/Wynntils>.
+**Version used by vetsmod:** on the `26.4` branch, `v5.0.0-beta.1-fabric` from Modrinth (`compileOnly`), which is `fabric.mod.json`'s floor too (vetsmod's CLAUDE.md, "While Wynntils 26.4 is in beta"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
+**Platform:** Architectury, LGPL v3.0. 4.x: Fabric + NeoForge, MC 1.21.11, Java 21. 5.0.0-beta.1: Fabric only (NeoForge support is dropped for now), MC 26.4, Java 25.
 
 ## Component types (4)
 
@@ -111,7 +111,7 @@ A single cancellable event (there is no `.Pre` or `.Post`), fired while the stac
 - `getGuiGraphics()`, `getItemStack()`, `getTooltips(): List<Component>`
 - `setTooltips(List<Component>): void` — stores an unmodifiable view of the list (`Collections.unmodifiableList`), not a copy
 
-Fired from three places. For a container slot, from Wynntils' `SlotWidgetMixin` at the `AbstractWidget.extractTooltipForNextRenderPass` call in `SlotWidget.extractTooltipForNextRenderPass`, which then sets a `Tooltip` built from the lines the event left (`LegacySlotTooltipMixin` rewrites it after that). For an item-stack tooltip such as a chat item hover, from `GuiGraphicsExtractorMixin`, wrapping the `createTooltipComponents` call in the two `setTooltipForNextFrame` item-stack overloads. The third is NeoForge's, which vetsmod does not run on.
+Fired for container slots only, from Wynntils' `SlotWidgetMixin` at the `AbstractWidget.extractTooltipForNextRenderPass` call in `SlotWidget.extractTooltipForNextRenderPass`, which then sets a `Tooltip` built from the lines the event left (`LegacySlotTooltipMixin` rewrites it after that). An item-stack tooltip elsewhere, such as a chat item hover, posts none (on 1.21.11 it did), so `LegacyItemTooltipMixin` records that stack itself.
 
 ## Handlers
 
@@ -204,12 +204,12 @@ initializer. Each helper vetsmod calls is a one-line pass-through, with no cachi
 
 **vetsmod never calls `Minecraft.getInstance()`; it reaches the client through `McUtils`,** except where a Fabric
 callback hands it the instance (`DebugKeyHandler`'s `END_CLIENT_TICK` `client`). Use the exact helper where one
-exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; this branch declares none until Wynntils releases 26.4), and `McUtils.mc()` for everything else (`execute`,
+exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; this branch's is 5.0.0-beta.1), and `McUtils.mc()` for everything else (`execute`,
 `font`, `gui`, `level`, and so on). A site that guards the instance against null, passes it on, or also reads a
 member with no helper keeps a `McUtils.mc()` local and reads every field from it. Never call `McUtils` from a
 static initializer or a static field.
 
-The helpers vetsmod calls, unchanged from 4.1.4 through 4.2.16:
+The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.1:
 
 - `mc(): Minecraft`
 - `player(): LocalPlayer` (`mc().player`)

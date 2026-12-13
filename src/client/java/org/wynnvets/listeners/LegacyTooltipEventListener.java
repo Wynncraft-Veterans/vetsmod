@@ -18,14 +18,14 @@ import org.wynnvets.logging.VetsLogger;
  * {@link LegacyItemHandler#currentItemHasFoil}) via the Wynntils event bus.
  *
  * <p>Subscribes at {@link EventPriority#NORMAL} to capture the item before any downstream
- * handler; on a container screen that is also the slot the keyboard has selected, which
- * {@code LegacyHighlightMixin}'s mouse-only capture misses. Actual tooltip modification is
- * deferred to {@link org.wynnvets.mixin.client.legacy.LegacySlotTooltipMixin
- * LegacySlotTooltipMixin} for container slots and to
- * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin} for the
- * tooltips that reach {@code GuiGraphicsExtractor} (chat items, for one). Both run after the
- * entire event chain and thus cannot be overwritten by later Wynntils handlers (e.g.
- * {@code onTooltipPreFinalize} at LOWEST).</p>
+ * handler. Wynntils posts the event for container slots only, the slot the keyboard has
+ * selected among them, which {@code LegacyHighlightMixin}'s mouse-only capture misses. Actual
+ * tooltip modification is deferred to
+ * {@link org.wynnvets.mixin.client.legacy.LegacySlotTooltipMixin LegacySlotTooltipMixin}, which
+ * runs after the entire event chain and thus cannot be overwritten by later Wynntils handlers
+ * (e.g. {@code onTooltipPreFinalize} at LOWEST). The item-stack tooltips outside containers
+ * (chat items, for one) are recorded and rewritten by
+ * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin}.</p>
  */
 public final class LegacyTooltipEventListener {
 
@@ -40,8 +40,8 @@ public final class LegacyTooltipEventListener {
 
     @SubscribeEvent(priority = EventPriority.NORMAL)
     public void onItemTooltipRender(ItemTooltipRenderEvent event) {
-        // LegacyHighlightMixin sets the hovered item only for AbstractContainerScreen tooltips;
-        // this event also fires elsewhere (e.g. the creative inventory, the recipe book).
+        // LegacyHighlightMixin records only the slot under the mouse; this event also fires for
+        // the one the keyboard selected.
         ItemStack stack = event.getItemStack();
         if (stack != null && !stack.isEmpty()) LegacyItemHandler.setHoveredItem(stack);
     }

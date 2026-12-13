@@ -37,10 +37,10 @@ import org.wynnvets.retro.rules.RetroAssetIds;
  *
  * <p>The hover hooks
  * ({@link org.wynnvets.mixin.client.legacy.LegacyHighlightMixin LegacyHighlightMixin},
- * {@link org.wynnvets.listeners.LegacyTooltipEventListener LegacyTooltipEventListener}) set
- * the hovered item before its tooltip is drawn; the tooltip rewrite reads it and sets
- * {@link #lastProcessedWasLegacy} for
- * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin}.</p>
+ * {@link org.wynnvets.listeners.LegacyTooltipEventListener LegacyTooltipEventListener}, and
+ * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin} for the
+ * item-stack tooltips outside containers) set the hovered item before its tooltip is rewritten;
+ * the rewrite reads it and sets {@link #lastProcessedWasLegacy} for the tooltip mixins.</p>
  */
 public final class LegacyItemHandler {
 

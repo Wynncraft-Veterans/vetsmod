@@ -27,9 +27,9 @@ import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
  * Hooks the inner {@code setTooltipForNextFrame} overload that component-list
- * tooltips funnel through, and the two item-stack overloads, where the lines are
- * read after Wynntils has rebuilt them (and may have wrapped them in
- * {@code Collections.unmodifiableList}). Container slots reach neither:
+ * tooltips funnel through, and the two item-stack overloads, whose hook also records the
+ * stack as the hovered item ({@link LegacyItemHandler#setHoveredItem}). The lines may be
+ * unmodifiable. Container slots reach neither:
  * each slot widget builds its own tooltip, which
  * {@link LegacySlotTooltipMixin} rewrites the same way. Not every
  * item tooltip reaches them: one drawn through {@code GuiGraphicsExtractor#tooltip}
@@ -37,20 +37,16 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * recipe-book tooltips, which {@code RecipeButton} and {@code GhostSlots} set as widget
  * tooltips.
  *
- * <p>Runs <em>after</em> the entire Wynntils event chain (including handlers
- * at LOWEST priority that may replace the tooltip list), so VetsMod's
- * modifications cannot be overwritten by downstream event handlers.</p>
+ * <p>Wynntils posts no tooltip event on these paths, so no event handler runs after
+ * VetsMod's modifications to overwrite them.</p>
  *
  * <p>When {@link LegacyItemHandler#processTooltip} rewrites the tooltip, the call is
  * cancelled and re-invoked with the rewritten copy (and the gold border, once the server's
  * new tooltip styles have been seen); a reentry guard lets that second call through. Every
  * pass is also recorded for the item-dump tool ({@link TooltipCapture}). The item-stack
  * overloads hand the rewritten lines and the border straight on, with no second call.</p>
- *
- * <p>{@code priority = 900} makes the item-stack wrap the inner one under Wynntils' wrap of
- * the same call (default 1000), so it sees the lines after Wynntils' event chain.</p>
  */
-@Mixin(value = GuiGraphicsExtractor.class, priority = 900)
+@Mixin(GuiGraphicsExtractor.class)
 public class LegacyItemTooltipMixin {
 
     @Unique private boolean vetsmod$processing = false;
@@ -157,6 +153,9 @@ public class LegacyItemTooltipMixin {
             @Local(argsOnly = true) ItemStack stack,
             @Share("vetsmod$border") LocalRef<Identifier> border) {
         if (!ServerConnectionListener.onWynncraft()) return original.call(components, image);
+        // Nothing else records this stack: Wynntils posts ItemTooltipRenderEvent for container
+        // slots only, so the rewrite would judge this tooltip by the last slot hovered.
+        LegacyItemHandler.setHoveredItem(stack);
         Identifier background = stack.get(DataComponents.TOOLTIP_STYLE);
         List<Component> modified = LegacyItemHandler.processTooltip(components);
         if (modified == components) {

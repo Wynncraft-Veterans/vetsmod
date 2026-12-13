@@ -72,13 +72,13 @@ The config is `required: false` with `defaultRequire: 0` and both wraps carry `r
 
 ## 6. Bump-time check
 
-Run this in the Wynntils clone whenever the Wynntils compile version moves (see `../Wynntils` in [CLAUDE.md](CLAUDE.md); `git pull --ff-only` first, the clone is usually stale). The two hashes are the bodies of `drawBadges` and `renderLeaderboardBadge`; they were identical from v4.1.4 to v4.2.16 (`5dcb28b7` and `9d4d9ac0`), the whole range `fabric.mod.json` accepts.
+Run this in the Wynntils clone whenever the Wynntils compile version moves (see `../Wynntils` in [CLAUDE.md](CLAUDE.md); `git pull --ff-only` first, the clone is usually stale). The two hashes are the bodies of `drawBadges` and `renderLeaderboardBadge`; they were identical from v4.1.4 to v4.2.16 (`5dcb28b7` and `9d4d9ac0`). At v5.0.0-beta.1, this branch's floor, `drawBadges` is still `5dcb28b7`; `renderLeaderboardBadge` is `dd611b41`, rewritten for 26.4's rendering with the parameters the mixin's handler takes.
 
 ```bash
 F=common/src/main/java/com/wynntils/features/players/CustomNametagRendererFeature.java
 R=common/src/main/java/com/wynntils/utils/render/RenderUtils.java
 h(){ git show "$1:$2" | awk "/$3/{f=1} f{print} f&&/^    }\$/{exit}" | md5sum | cut -c1-8; }
-for t in v4.1.17 <new-tag>; do echo "$t $(h $t $F 'private void drawBadges') $(h $t $R 'public static void renderLeaderboardBadge')"; done
+for t in v5.0.0-beta.1 <new-tag>; do echo "$t $(h $t $F 'private void drawBadges') $(h $t $R 'public static void renderLeaderboardBadge')"; done
 ```
 
 Also compare the two lines the hash does not cover, at both tags:
