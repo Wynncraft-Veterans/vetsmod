@@ -207,18 +207,19 @@ public final class LegacyItemHandler {
 
     /**
      * Returns {@code true} if {@code stack} is a store item (a cosmetic, for one), which
-     * Wynntils tags by the store tier box its lore opens with. Such an item is never legacy,
-     * though it can share a legacy item's name: there is a Santa Hat of each kind.
+     * Wynntils tags by the store tier box its lore opens with. Such an item is legacy only with
+     * a VETERAN box ({@link #hasVeteranBox}), never by name: there is a Santa Hat of each kind.
      */
     public static boolean isStoreItem(ItemStack stack) {
         return Models.Item.asWynnItem(stack, StoreItem.class).isPresent();
     }
 
     /**
-     * Returns {@code true} if {@code stack} is a legacy item: never for an empty stack, a
-     * player-crafted one ({@link #isCraftedItem}) or a store one ({@link #isStoreItem}), while
-     * {@code legacyItemHighlighting} is off or while {@link #isDetectionSuppressed}, and
-     * otherwise when any of the ten numbered checks in the body matches.
+     * Returns {@code true} if {@code stack} is a legacy item: never for an empty stack or a
+     * player-crafted one ({@link #isCraftedItem}), while {@code legacyItemHighlighting} is off
+     * or while {@link #isDetectionSuppressed}; for a store item ({@link #isStoreItem}), only
+     * with a VETERAN box ({@link #hasVeteranBox}); and otherwise when any of the ten numbered
+     * checks in the body matches.
      *
      * <p>A new-format stack whose name is in {@code new_format_override} skips checks 1 and 2,
      * since that name also belongs to a modern item.</p>
@@ -228,6 +229,9 @@ public final class LegacyItemHandler {
         if (stack.isEmpty()) return false;
         if (isDetectionSuppressed()) return false;
         if (isCraftedItem(stack)) return false;
+
+        List<Component> lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
+        if (hasVeteranBox(lore)) return true;
         if (isStoreItem(stack)) return false;
 
         String name = normalizedHoverName(stack);
@@ -236,8 +240,6 @@ public final class LegacyItemHandler {
 
         // 1. definitions
         if (!newFormatOverridden && name != null && ItemDefinitions.isLegacy(name)) return true;
-
-        List<Component> lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
 
         // 2. misc_definitions, only on a Misc. Item (modern items share these names)
         if (!newFormatOverridden
@@ -503,6 +505,20 @@ public final class LegacyItemHandler {
                     },
                     Style.EMPTY);
             if (LegacyLoreText.isVintageRibbon(ribbon.toString())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if a line has a VETERAN box: Wynncraft's own mark for a store item
+     * that can no longer be obtained. The box alone decides, whatever tier box is beside it and
+     * whether or not Wynntils tags the stack ({@link #isStoreItem}). Only a line with text in
+     * the {@code banner/box} font is read, so the word in ordinary lore text never counts.
+     */
+    public static boolean hasVeteranBox(List<Component> lines) {
+        for (Component line : lines) {
+            if (NewFormatRenderer.containsFont(line, NewFormatRenderer.BANNER_BOX_FONT)
+                    && LegacyLoreText.isVeteranBox(line.getString())) return true;
         }
         return false;
     }

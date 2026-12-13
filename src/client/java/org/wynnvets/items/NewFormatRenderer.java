@@ -209,6 +209,14 @@ final class NewFormatRenderer {
     }
 
     /**
+     * Recolours the name on line 0 gold, for a boxed tooltip whose name line is plain text
+     * rather than an emblem/frame line: a store item's.
+     */
+    static void recolorPlainNameLine(List<Component> lines, String itemName) {
+        lines.set(0, deepRecolorName(lines.get(0), itemName, GOLD));
+    }
+
+    /**
      * Deep-copies a Component tree, finding the literal containing the exact
      * item name and recoloring it to the target color. Other components
      * (sprites, spacers, fonts) are preserved unchanged.

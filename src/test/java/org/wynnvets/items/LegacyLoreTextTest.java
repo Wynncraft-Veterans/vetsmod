@@ -55,6 +55,21 @@ class LegacyLoreTextTest {
         assertFalse(LegacyLoreText.isPowderSocketsHeader(null));
     }
 
+    @Test
+    void veteranBox_isRecognisedBesideAnyTierAndNothingElseIs() {
+        for (String tier : new String[] {"COMMON", "RARE", "EPIC", "GODLY", "BLACK MARKET"}) {
+            String tierBox = boxedHeader(tier);
+            assertTrue(LegacyLoreText.isVeteranBox(tierBox + " " + boxedHeader("VETERAN")), tier);
+            assertFalse(LegacyLoreText.isVeteranBox(tierBox), tier);
+        }
+        assertTrue(LegacyLoreText.isVeteranBox(boxedHeader("VETERAN")), "no tier is needed");
+        assertFalse(
+                LegacyLoreText.isVeteranBox(boxedHeader("EPIC") + " " + boxedHeader("TOTEMS")),
+                "another collection");
+        assertFalse(LegacyLoreText.isVeteranBox("VETERAN"), "plain text is not a box");
+        assertFalse(LegacyLoreText.isVeteranBox(null));
+    }
+
     /**
      * The {@code banner/ribbon} run of the old Llevigar Pinot's first lore line, as dumped:
      * caps U+E060 and U+E062, letters from U+E030, a U+CFFFF kern before each glyph and a

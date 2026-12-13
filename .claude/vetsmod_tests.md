@@ -2872,6 +2872,13 @@ Test: [`LegacyLoreTextTest.java`](../src/test/java/org/wynnvets/items/LegacyLore
   - `LegacyLoreText.isPowderSocketsHeader("This item has no available")` is false
   - `LegacyLoreText.isPowderSocketsHeader("Powder Sockets")` is false (plain text is not a box)
   - `LegacyLoreText.isPowderSocketsHeader(null)` is false
+- **`veteranBox_isRecognisedBesideAnyTierAndNothingElseIs`**: A VETERAN box is found beside each of the five store tiers and on its own; a tier alone, another collection, plain text and null are not it.
+  - `LegacyLoreText.isVeteranBox(boxedHeader(tier) + " " + boxedHeader("VETERAN"))` is true for COMMON, RARE, EPIC, GODLY and BLACK MARKET
+  - `LegacyLoreText.isVeteranBox(boxedHeader(tier))` is false for the same five
+  - `LegacyLoreText.isVeteranBox(boxedHeader("VETERAN"))` is true (no tier is needed)
+  - `LegacyLoreText.isVeteranBox(boxedHeader("EPIC") + " " + boxedHeader("TOTEMS"))` is false (another collection)
+  - `LegacyLoreText.isVeteranBox("VETERAN")` is false (plain text is not a box)
+  - `LegacyLoreText.isVeteranBox(null)` is false
 - **`decodeRibbonLabel_readsTheLetterGlyphsAndDropsTheRest`**: The ribbon letter glyphs U+E030 to U+E049 decode to A to Z; the caps, kerns, plain text, null and the black overlay letters decode to nothing.
   - `LegacyLoreText.decodeRibbonLabel(CAPTURED_VINTAGE_RIBBON)` equals "VINTAGE"
   - `LegacyLoreText.decodeRibbonLabel(ribbon("LEGACY"))` equals "LEGACY"

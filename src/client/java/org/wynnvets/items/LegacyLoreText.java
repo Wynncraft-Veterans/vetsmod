@@ -30,6 +30,9 @@ final class LegacyLoreText {
     /** What Wynncraft's POWDER SOCKETS header decodes to once its spaces are dropped. */
     private static final String POWDER_SOCKETS_LABEL = "POWDERSOCKETS";
 
+    /** The store collection Wynncraft files an item under once it can no longer be obtained. */
+    private static final String VETERAN_LABEL = "VETERAN";
+
     /** Origin of the {@code banner/ribbon} letter alphabet: U+E030 is 'A', U+E049 is 'Z'. */
     private static final int RIBBON_A = 0xE030;
 
@@ -56,6 +59,14 @@ final class LegacyLoreText {
      */
     static boolean isPowderSocketsHeader(String lineText) {
         return decodeBoxLabel(lineText).contains(POWDER_SOCKETS_LABEL);
+    }
+
+    /**
+     * Returns {@code true} if one of the line's boxes reads VETERAN, whatever the boxes beside
+     * it say: a store item's tier (COMMON, EPIC) shares the line.
+     */
+    static boolean isVeteranBox(String lineText) {
+        return decodeBoxLabel(lineText).contains(VETERAN_LABEL);
     }
 
     /**

@@ -25,11 +25,13 @@ import org.wynnvets.config.VetsConfigKeys;
  *   <li><b>0</b> — highlighting off, an empty tooltip, detection suppressed
  *       ({@link LegacyItemHandler#isDetectionSuppressed}), a player-crafted item
  *       ({@link LegacyItemHandler#isCraftedItem}) or a store item
- *       ({@link LegacyItemHandler#isStoreItem}): no rewrite.</li>
+ *       ({@link LegacyItemHandler#isStoreItem}) without a VETERAN box: no rewrite.</li>
  *   <li><b>1</b> — line 0 is blank (Wynntils' {@code ItemStatInfoFeature} layout) and a stack
  *       is hovered: the name comes from that stack, the item is legacy if
  *       {@link LegacyItemHandler#isLegacyItem} says so, and only the new-format rewrite is
  *       tried. The cascade ends here either way.</li>
+ *   <li><b>1b</b> — a VETERAN box ({@link LegacyItemHandler#hasVeteranBox}): a store item that
+ *       can no longer be obtained.</li>
  *   <li><b>2</b> — the name is in {@code definitions}.</li>
  *   <li><b>3</b> — the name is in {@code misc_definitions} and the item is a "Misc. Item".</li>
  *   <li><b>4</b> — the name is in {@code no_lore_legacy} and the item has no lore.</li>
@@ -54,11 +56,12 @@ import org.wynnvets.config.VetsConfigKeys;
  *       and inserts the LEGACY box before the rarity box ({@link #rewriteNewFormat}).</li>
  * </ul>
  * <p>Branches 2, 3, 6, 9 and 10 try the new format first and fall back to the old
- * ({@link #rewriteLegacy}); branch 1 tries only the new format; the others rewrite in the old
- * format only. An enchanted item rewritten by branches 1, 2, 3, 5 or 6 also gets its
- * enchantment named while {@code legacyItemShowEnchantments} is on
- * ({@link LegacyEnchantmentRenderer}). The name prefixes add up ({@link #namePrefix}): an item
- * both enchanted and underrolled reads "Enchanted Underrolled", whichever branch took it.</p>
+ * ({@link #rewriteLegacy}); branch 1 tries only the new format; branch 1b has its own rewrite
+ * ({@link #rewriteVeteran}); the others rewrite in the old format only. An enchanted item
+ * rewritten by branches 1, 2, 3, 5 or 6 also gets its enchantment named while
+ * {@code legacyItemShowEnchantments} is on ({@link LegacyEnchantmentRenderer}). The name
+ * prefixes add up ({@link #namePrefix}): an item both enchanted and underrolled reads
+ * "Enchanted Underrolled", whichever branch took it.</p>
  */
 final class LegacyTooltipRenderer {
 
@@ -95,7 +98,8 @@ final class LegacyTooltipRenderer {
         if (LegacyItemHandler.isDetectionSuppressed()) return tooltipLines;
         ItemStack stack = LegacyItemHandler.currentItemStack;
         if (LegacyItemHandler.isCraftedItem(stack)) return tooltipLines;
-        if (LegacyItemHandler.isStoreItem(stack)) return tooltipLines;
+        boolean veteran = LegacyItemHandler.hasVeteranBox(tooltipLines);
+        if (!veteran && LegacyItemHandler.isStoreItem(stack)) return tooltipLines;
 
         Component firstLine = tooltipLines.get(0);
         String plainText =
@@ -128,6 +132,9 @@ final class LegacyTooltipRenderer {
             }
             return tooltipLines;
         }
+
+        // Branch 1b: the VETERAN box, on a store item that can no longer be obtained.
+        if (veteran && plainText != null) return rewriteVeteran(tooltipLines, plainText);
 
         // Branch 2: definitions.
         if (!newFormatOverridden && plainText != null && ItemDefinitions.isLegacy(plainText)) {
@@ -246,6 +253,18 @@ final class LegacyTooltipRenderer {
             return markLegacy(modified);
         }
         return rewriteOldFormat(modified, plainText, raritySuffix, null, isEnchanted(plainText));
+    }
+
+    /**
+     * Branch 1b's rewrite: the name goes gold and the LEGACY box goes before the tier box. It
+     * takes no "Enchanted" prefix: a glint on a store item is only part of its look.
+     */
+    private static List<Component> rewriteVeteran(List<Component> tooltipLines, String plainText) {
+        List<Component> modified = new ArrayList<>(tooltipLines);
+        if (!NewFormatRenderer.isNewFormatItem(modified)
+                || !NewFormatRenderer.insertLegacyBoxLine(modified)) return tooltipLines;
+        NewFormatRenderer.recolorPlainNameLine(modified, plainText);
+        return markLegacy(modified);
     }
 
     /**
