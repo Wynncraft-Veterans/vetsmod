@@ -26,7 +26,7 @@ Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` copied from before t
 
 **Before vetsmod releases for 26.4:**
 
-- 26.x moved beds and signs to new block textures (`block/<colour>_bed_*`, `block/<wood>_sign` in a new layout), so the 25 Vanilla Tweaks `entity/bed/*` and `entity/signs/*` files were dropped. `credits.txt` promises unmodified art, so take beds and signs from Vanilla Tweaks' own 26.4 packs where it has them, rather than re-laying out the old files.
+- 26.x moved beds and signs to new block textures (`block/<colour>_bed_*`, `block/<wood>_sign` in a new layout), so the 25 Vanilla Tweaks `entity/bed/*` and `entity/signs/*` files were dropped. [`credits.txt`](../src/client/resources/retro/credits.txt) promises unmodified art, so take beds and signs from Vanilla Tweaks' own 26.4 packs where it has them, rather than re-laying out the old files.
 
 ## Related repos (same workspace)
 

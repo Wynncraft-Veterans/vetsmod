@@ -11,7 +11,7 @@ import org.wynnvets.retro.pack.PackFiles;
 
 /**
  * The art the jar bundles: the Vanilla Tweaks art of {@link RetroSource#VANILLA_TWEAKS}, credited
- * in {@code credits.txt}, in a folder that holds an {@code assets} folder as a pack does.
+ * in {@code retro/credits.txt}, in a folder that holds an {@code assets} folder as a pack does.
  *
  * <p>The folder lives under {@code retro/}, outside the mod's {@code assets}: Fabric loads those
  * as a resource pack whether retro is on or not, and this art must show only through the retro

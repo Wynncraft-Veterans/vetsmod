@@ -30,7 +30,7 @@
 # with its .mcmeta. An alias or tint reads the row of the texture it copies.
 # - '1.7.10', '1.8.9', '1.9.4': what old_clients takes from those clients (nothing until fetched).
 # - vetsmod: vetsmod's own art, downloaded from i.wynnvets.org (nothing until fetched).
-# - vanilla_tweaks: the bundled Vanilla Tweaks art (credits.txt).
+# - vanilla_tweaks: the bundled Vanilla Tweaks art (retro/credits.txt).
 # - programmer_art: the client's Programmer Art (1.13's art). vanilla: today's.
 sources:
   # Villagers are 1.7.10's whole or today's: a layered entity comes from one source (layer_groups).

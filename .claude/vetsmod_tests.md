@@ -4618,7 +4618,7 @@ The jar bundles Vanilla Tweaks art, so it must be credited, and it must hold non
 - **`witheredHeartsAreTheVisibleOnesAndNoOtherGuiIsTouched`**: Each of `withered_half`, `withered_full` and their `_blinking` forms decides `Copy(id, VANILLA_TWEAKS)` over `EVERYTHING_BLANK`, with bytes other than vanilla's; `hud/heart/full` still decides `VANILLA`.
 - **`theBundleHasNoArtThe2013ArtIsAlreadyIn`**: Programmer Art or vanilla has the 1.7.10 art of these, or an old client takes it, so a Vanilla Tweaks copy would only stand in front of it.
   - For each of `block/cobblestone`, `mossy_cobblestone`, `coal_ore`, `diamond_ore`, `gravel`, `lapis_block`, `crafting_table_front`, `redstone_torch`, `oak_planks`, `ice`, `netherrack`, `lava_still`, `water_still`, `water_overlay` and `entity/signs/oak`, each prefixed `minecraft:`: `inVanillaTweaks(id)` is false.
-- **`creditsCarryTheWordingTheTermsRequire`**: `credits.txt` and `README.md` each contain `Vanilla Tweaks: https://vanillatweaks.net/`.
+- **`creditsCarryTheWordingTheTermsRequire`**: `/retro/credits.txt`, read from the classpath as the jar carries it, and `README.md` each contain `Vanilla Tweaks: https://vanillatweaks.net/`.
 
 ### `StackSectionsTest`
 

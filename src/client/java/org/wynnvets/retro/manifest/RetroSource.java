@@ -20,7 +20,7 @@ public enum RetroSource {
      * panorama. Nothing until it is downloaded.
      */
     VETSMOD("vetsmod", false),
-    /** The Vanilla Tweaks art the jar bundles, credited in {@code credits.txt}. */
+    /** The Vanilla Tweaks art the jar bundles, credited in {@code retro/credits.txt}. */
     VANILLA_TWEAKS("vanilla_tweaks", false),
     /** The {@code programmer_art} pack built into the running client. */
     PROGRAMMER_ART("programmer_art", false),

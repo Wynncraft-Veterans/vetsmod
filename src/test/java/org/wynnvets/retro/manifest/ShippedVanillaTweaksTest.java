@@ -12,6 +12,7 @@ import static org.wynnvets.retro.manifest.ShippedFiles.realTextureRules;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -83,7 +84,8 @@ class ShippedVanillaTweaksTest {
 
     @Test
     void creditsCarryTheWordingTheTermsRequire() throws IOException {
-        assertTrue(Files.readString(Path.of("credits.txt")).contains(CREDIT), "credits.txt");
+        String credits = new String(bytes("/retro/credits.txt"), StandardCharsets.UTF_8);
+        assertTrue(credits.contains(CREDIT), "credits.txt");
         assertTrue(Files.readString(Path.of("README.md")).contains(CREDIT), "README.md");
     }
 }
