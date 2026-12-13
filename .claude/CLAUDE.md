@@ -5,7 +5,7 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 ## Key facts
 
 - **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4 on this branch (`26.4`); `1.21.11` is the release branch | **Java:** 25
-- **Wynntils dependency:** `v5.0.0-beta.1-fabric` via Modrinth Maven (`compileOnly`, plus `localRuntime` for dev runs). `fabric.mod.json`'s floor is the same version, `>=5.0.0-beta.1`: it is the first build Wynntils published for 26.4. See [While Wynntils 26.4 is in beta](#while-wynntils-264-is-in-beta).
+- **Wynntils dependency:** compiled against `v5.0.0-beta.1-fabric` from Modrinth (`compileOnly`, plus `localRuntime` for dev runs), but not tied to it: any Wynntils for 26.4 should work. See [Versions on 26.4](#versions-on-264).
 - Most client code lives under `src/client/`. `src/main/` holds a tiny server stub plus `org.wynnvets.logging.VetsLogger` (shared by both sides), and the client assets, which sit there so they resolve from the main source set: the mod icon, the laurel sheet, and the retro pack's own models and textures under `models/{item,block}/retro` and `textures/{item,block}/retro`. Art that only retro's rules draw (the Vanilla Tweaks art) sits outside `assets/`, under `src/client/resources/retro/`, so Fabric never loads it as a pack. The jar holds no panoramas: vetsmod's two main-menu panoramas (Old Detlas for retro, Vetlas for `/wv extras panorama`, 12 PNGs, about 10.3 MB) are hosted on i.wynnvets.org and downloaded only when wanted, into `vetsmod/panoramas/<set>/<hash>/` in the game folder, each face checked against a pinned size and SHA-256; the jar is about 1.8 MB.
 - JUnit 5 harness under `src/test/java/`. Run via `./gradlew test` (also runs with `./gradlew build`). This bullet is the single owner of how the harness works — no other doc restates it, and none of them carries a file count. The rules:
   - **Not gated on imports.** `build.gradle` deliberately puts the client compile classpath on the test source set, so tests build real `Component`/`Style`/`HoverEvent` objects. There is no rule against a subject importing `net.minecraft`.
@@ -14,21 +14,19 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
   - **Seams are visibility-only.** Widening `private` to package-private for a test is fine; `public` is not, and neither is a structural change. Mark every one with a comment on the line directly above the declaration, below any Javadoc: `// Package-private for unit tests. See FooTest.`
   - **Spotless and `-Xdoclint:reference/private` cover `src/test/java` too.** Run `./gradlew spotlessApply` before staging, and fully qualify cross-package `{@link}`s with a label.
 
-## While Wynntils 26.4 is in beta
+## Versions on 26.4
 
-vetsmod releases for 26.4 only after Wynntils does, and Wynntils 5.0.0 is a beta so far. Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` copied from before this branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` now does, and point it at a 26.4 instance, never at a 1.21.11 one.
+Anything made for 26.4 will probably work, so `fabric.mod.json` leaves the gating to Minecraft. `~26.4` takes every 26.4.x, and Wynntils and Fabric API are `*`, since a build of either that runs on 26.4 is already from the right series. Fabric Loader and Java are the lowest that work: Loader 0.20.0 is what Fabric API's 26.4 builds ask for, and Java 25 is what Minecraft asks for.
+
+The Wynntils version in `build.gradle` is only what vetsmod compiles against. A new Wynntils build needs no change there; raise it only for something vetsmod needs, since players may still run an older build. When raising it, or when a new build misbehaves, diff its tag against the compiled one for the APIs listed in [project_wynntils.md](project_wynntils.md), and run the laurels' [bump-time check](vetsmod_laurels.md#6-bump-time-check). Look for events Wynntils no longer posts as well as changed signatures: those still compile. When Minecraft moves, re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)).
+
+Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` copied from before this branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` now does, and point it at a 26.4 instance, never at a 1.21.11 one.
 
 **Wynntils' own commands do not work beside vetsmod on 5.0.0-beta.1.** Fabric API refuses the argument types Wynntils registers them with, so `/wynntils`, `/compass` and the rest are missing, and the log shows `Invalid argument type: string()` at each login and each tab-completion rebuild (`CommandCompletionSync` is in the trace because it asks for the rebuild). `/wv` is unaffected. It is Wynntils' bug, met by everyone who has Fabric API, which vetsmod requires; Wynntils fixed it after the beta ([#4450](https://github.com/Wynntils/Wynntils/pull/4450)).
-
-**At each new Wynntils build for 26.4:**
-
-1. Raise the version in `build.gradle`. Raise the floor in `fabric.mod.json` with it while Wynntils is in beta; the first build with #4450 is worth requiring in any case.
-2. Diff its tag against the last one for the APIs listed in [project_wynntils.md](project_wynntils.md), and run the laurels' [bump-time check](vetsmod_laurels.md#6-bump-time-check). When Minecraft moves too, re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)).
 
 **Before vetsmod releases for 26.4:**
 
 - 26.x moved beds and signs to new block textures (`block/<colour>_bed_*`, `block/<wood>_sign` in a new layout), so the 25 Vanilla Tweaks `entity/bed/*` and `entity/signs/*` files were dropped. `credits.txt` promises unmodified art, so take beds and signs from Vanilla Tweaks' own 26.4 packs where it has them, rather than re-laying out the old files.
-- Remove this section once Wynntils 5.0.0 is out of beta.
 
 ## Related repos (same workspace)
 

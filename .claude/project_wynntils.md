@@ -5,7 +5,7 @@ type: reference
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
 **Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. The 26.4 classes below are in its tag `v5.0.0-beta.1`. Upstream: <https://github.com/Wynntils/Wynntils>.
-**Version used by vetsmod:** on the `26.4` branch, `v5.0.0-beta.1-fabric` from Modrinth (`compileOnly`), which is `fabric.mod.json`'s floor too (vetsmod's CLAUDE.md, "While Wynntils 26.4 is in beta"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
+**Version used by vetsmod:** the `26.4` branch compiles against `v5.0.0-beta.1-fabric` from Modrinth, the first build for 26.4, and runs with any later one (`*` in `fabric.mod.json`; see vetsmod's CLAUDE.md, "Versions on 26.4"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
 **Platform:** Architectury, LGPL v3.0. 4.x: Fabric + NeoForge, MC 1.21.11, Java 21. 5.0.0-beta.1: Fabric only (NeoForge support is dropped for now), MC 26.4, Java 25.
 
 ## Component types (4)
@@ -204,7 +204,7 @@ initializer. Each helper vetsmod calls is a one-line pass-through, with no cachi
 
 **vetsmod never calls `Minecraft.getInstance()`; it reaches the client through `McUtils`,** except where a Fabric
 callback hands it the instance (`DebugKeyHandler`'s `END_CLIENT_TICK` `client`). Use the exact helper where one
-exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; this branch's is 5.0.0-beta.1), and `McUtils.mc()` for everything else (`execute`,
+exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; the first build for this branch's Minecraft is 5.0.0-beta.1), and `McUtils.mc()` for everything else (`execute`,
 `font`, `gui`, `level`, and so on). A site that guards the instance against null, passes it on, or also reads a
 member with no helper keeps a `McUtils.mc()` local and reads every field from it. Never call `McUtils` from a
 static initializer or a static field.
