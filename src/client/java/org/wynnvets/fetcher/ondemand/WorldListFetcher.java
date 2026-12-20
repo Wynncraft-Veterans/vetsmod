@@ -1,12 +1,5 @@
 package org.wynnvets.fetcher.ondemand;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import java.net.HttpURLConnection;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -14,9 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,25 +18,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import org.wynnvets.api.VetsApi;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.dispatcher.FindDispatcher;
 import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.PlayerLookup;
 import org.wynnvets.fetcher.lookup.providers.WynncraftProvider;
+import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.logging.VetsLogger;
-import org.wynnvets.util.HttpClients;
-import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
 /**
  * Fetcher for {@code /wv list world}: asks {@code /find} for the world of every online member
  * {@link OnlineMemberService} knows of, and lists them by region and server, the fullest first.
- * Staff are underlined.
+ * Staff, by {@link StaffRanksPoller}, are underlined.
  *
  * <p>{@link FindDispatcher} sends the lookups one at a time, on the thread it shares with the
- * {@code /v} fan-out, so a long list takes a while. The staff names are fetched too; without them
- * the list still prints, with nobody underlined.</p>
+ * {@code /v} fan-out, so a long list takes a while.</p>
  */
 public final class WorldListFetcher {
 
@@ -55,8 +43,6 @@ public final class WorldListFetcher {
             Style.EMPTY.withColor(ChatFormatting.DARK_AQUA).withItalic(true);
     private static final Style HONOURARY_STYLE =
             Style.EMPTY.withColor(ChatFormatting.LIGHT_PURPLE).withItalic(true);
-
-    private static final HttpClient HTTP_CLIENT = HttpClients.standard();
 
     // GeoLite2 / GeoIP2 continent code → display name.
     private static final Map<String, String> CONTINENT_NAMES =
@@ -83,20 +69,15 @@ public final class WorldListFetcher {
         ChatUtils.sendLocalMessage(
                 Component.literal("Looking up online members...").withStyle(ChatFormatting.GREEN));
 
-        CompletableFuture<List<OnlineMemberService.OnlinePlayer>> playersFuture =
-                OnlineMemberService.gatherOnlinePlayers()
-                        .thenApply(OnlineMemberService.GatherResult::players);
-        CompletableFuture<Set<String>> staffFuture = fetchStaffUsernames();
-
-        playersFuture
-                .thenCombine(
-                        staffFuture,
-                        (players, staffNames) -> {
+        OnlineMemberService.gatherOnlinePlayers()
+                .thenApply(OnlineMemberService.GatherResult::players)
+                .thenAccept(
+                        players -> {
                             if (players.isEmpty()) {
                                 ChatUtils.sendLocalMessage(
                                         Component.literal("No members are currently online.")
                                                 .withStyle(ChatFormatting.YELLOW));
-                                return null;
+                                return;
                             }
 
                             ChatUtils.sendLocalMessage(
@@ -123,8 +104,7 @@ public final class WorldListFetcher {
                                     .thenAccept(
                                             finalMap -> {
                                                 MutableComponent result =
-                                                        formatWorldList(
-                                                                players, finalMap, staffNames);
+                                                        formatWorldList(players, finalMap);
                                                 ChatUtils.sendLocalMessageNewBlock(result);
                                             })
                                     .exceptionally(
@@ -139,8 +119,6 @@ public final class WorldListFetcher {
                                                                 .withStyle(ChatFormatting.RED));
                                                 return null;
                                             });
-
-                            return null;
                         })
                 .exceptionally(
                         e -> {
@@ -239,59 +217,10 @@ public final class WorldListFetcher {
                 .thenApply(profile -> profile == null ? null : profile.getUsername());
     }
 
-    // ── Staff fetch ─────────────────────────────────────────────────
-
-    private static CompletableFuture<Set<String>> fetchStaffUsernames() {
-        HttpRequest request =
-                HttpRequest.newBuilder()
-                        .uri(VetsApi.STAFF)
-                        .timeout(Duration.ofSeconds(5))
-                        .GET()
-                        .build();
-
-        return HTTP_CLIENT
-                .sendAsync(request, HttpClients.text())
-                .thenApply(
-                        response -> {
-                            if (response.statusCode() != HttpURLConnection.HTTP_OK) {
-                                return Set.<String>of();
-                            }
-                            return parseStaffUsernames(response.body());
-                        })
-                .exceptionally(
-                        e -> {
-                            VetsLogger.debug("Failed to fetch staff list: {}", e.getMessage());
-                            return Set.of();
-                        });
-    }
-
-    private static Set<String> parseStaffUsernames(String body) {
-        try {
-            JsonArray arr = Json.GSON.fromJson(body, JsonArray.class);
-            if (arr == null) {
-                return Set.of();
-            }
-            Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-            for (JsonElement el : arr) {
-                if (!el.isJsonObject()) continue;
-                JsonObject obj = el.getAsJsonObject();
-                String username = Json.stringOrEmpty(obj, "username");
-                if (!username.isEmpty()) {
-                    names.add(username);
-                }
-            }
-            return names;
-        } catch (Exception e) {
-            return Set.of();
-        }
-    }
-
     // ── Formatting ──────────────────────────────────────────────────
 
     private static MutableComponent formatWorldList(
-            List<OnlineMemberService.OnlinePlayer> players,
-            Map<String, String> worldMap,
-            Set<String> staffNames) {
+            List<OnlineMemberService.OnlinePlayer> players, Map<String, String> worldMap) {
 
         // Build server → list of players.
         Map<String, List<OnlineMemberService.OnlinePlayer>> serverToPlayers = new LinkedHashMap<>();
@@ -386,7 +315,7 @@ public final class WorldListFetcher {
                         Component.literal("\nPrivate Servers (" + allPrivate.size() + "):\n")
                                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
                 for (int i = 0; i < allPrivate.size(); i++) {
-                    msg.append(styledPlayerName(allPrivate.get(i), staffNames));
+                    msg.append(styledPlayerName(allPrivate.get(i)));
                     if (i < allPrivate.size() - 1) {
                         msg.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
                     }
@@ -411,7 +340,7 @@ public final class WorldListFetcher {
 
                 for (int i = 0; i < serverPlayers.size(); i++) {
                     var p = serverPlayers.get(i);
-                    msg.append(styledPlayerName(p, staffNames));
+                    msg.append(styledPlayerName(p));
                     if (i < serverPlayers.size() - 1) {
                         msg.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
                     }
@@ -426,7 +355,7 @@ public final class WorldListFetcher {
                             .withStyle(ChatFormatting.GRAY));
             for (int i = 0; i < notFound.size(); i++) {
                 var p = notFound.get(i);
-                msg.append(styledPlayerName(p, staffNames));
+                msg.append(styledPlayerName(p));
                 if (i < notFound.size() - 1) {
                     msg.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
                 }
@@ -438,8 +367,7 @@ public final class WorldListFetcher {
     }
 
     /** A clickable player name, coloured by tier and underlined for staff. */
-    private static MutableComponent styledPlayerName(
-            OnlineMemberService.OnlinePlayer player, Set<String> staffNames) {
+    private static MutableComponent styledPlayerName(OnlineMemberService.OnlinePlayer player) {
         Style base;
         switch (player.tier()) {
             case "waitlist":
@@ -453,8 +381,7 @@ public final class WorldListFetcher {
                 break;
         }
 
-        boolean isStaff = staffNames.contains(player.username());
-        if (isStaff) {
+        if (StaffRanksPoller.confirmedRankFor(player.username()).isPresent()) {
             base = base.withUnderlined(true);
         }
 

@@ -122,7 +122,7 @@ Package: [org.wynnvets.fetcher.ondemand](../src/client/java/org/wynnvets/fetcher
 | `MotdFetcher` | `/wv motd` | `MOTD` or `GUILD_MOTD` | Component |
 | `StaffFetcher` | `/wv staff` | `STAFF` | Online staff by rank (owner, chief, strategist, captain), then name |
 | `ListFetcher` | `/wv list` | `OnlineMemberService` | Members grouped as below |
-| `WorldListFetcher` | `/wv list world` | `OnlineMemberService`, `STAFF`, a batch of `/find`, Wynncraft `/v3/player` for those it missed | Members grouped by region and world |
+| `WorldListFetcher` | `/wv list world` | `OnlineMemberService`, `StaffRanksPoller`, a batch of `/find`, Wynncraft `/v3/player` for those it missed | Members grouped by region and world |
 | `LeaderboardFetcher` | `/wv list xp`, `/wv list graids` | `leaderboard(metric)` | The top 25, as `/gu list` prints them |
 | `ReturnFetcher` | `/wv return` | `RETURN` | Component |
 | `StampFetcher` | `/wv anni`, and on joining a world | The anni snapshot, else `STAMP` | Anni board, countdown or "not announced" |
