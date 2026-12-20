@@ -2,29 +2,45 @@ package org.wynnvets.util;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.core.UUIDUtil;
 
 /**
- * UUID helpers: text spellings, and the int array Minecraft stores a UUID as.
+ * UUID helpers for the spellings a UUID comes in.
  *
- * <p>{@link #parse}, {@link #parseIntArray} and {@link #parseAny} read a UUID and answer
- * {@code null} for what they cannot read. {@link #normalizeUndashed} does not validate: it only
- * makes two spellings comparable as text. Its form has no dashes and {@link UUID#toString()}'s
- * has, so compare two strings in one form or the other, never one of each.</p>
+ * <p>{@link #parse} reads a UUID and answers {@code null} for what it cannot read.
+ * {@link #normalizeUndashed} does not validate: it only makes two spellings comparable as text.
+ * Its form has no dashes and {@link UUID#toString()}'s has, so compare two strings in one form or
+ * the other, never one of each. For the int array itself, use Minecraft's {@link UUIDUtil}.</p>
  */
 public final class Uuids {
+
+    /** The int array Minecraft stores a UUID as, in either spelling it prints: with a space before
+     *  every element or before none. */
+    private static final Pattern INT_ARRAY =
+            Pattern.compile("\\[I;( ?)(-?\\d+),\\1(-?\\d+),\\1(-?\\d+),\\1(-?\\d+)]");
 
     private Uuids() {}
 
     /**
-     * Parses either a dashed or undashed UUID string. Returns null if the
-     * input is null, blank, or rejected by {@link UUID#fromString} (a
-     * 32-character input is re-dashed first).
+     * Parses a UUID spelled with dashes, without them, or as Minecraft prints its int array:
+     * {@code [I;a,b,c,d]}, as {@code Tag.toString} writes it, or {@code [I; a, b, c, d]}, as the
+     * {@code /data} display does. The text is trimmed. {@code null} for anything else.
      */
     public static UUID parse(String raw) {
         if (raw == null) return null;
         String s = raw.trim();
         if (s.isEmpty()) return null;
         try {
+            Matcher array = INT_ARRAY.matcher(s);
+            if (array.matches()) {
+                int[] ints = new int[4];
+                for (int i = 0; i < 4; i++) {
+                    ints[i] = Integer.parseInt(array.group(i + 2));
+                }
+                return UUIDUtil.uuidFromIntArray(ints);
+            }
             if (s.length() == 32) {
                 s =
                         s.substring(0, 8)
@@ -67,93 +83,5 @@ public final class Uuids {
      *  {@code null}. */
     public static String toUndashed(UUID uuid) {
         return uuid.toString().replace("-", "");
-    }
-
-    /**
-     * The UUID that Minecraft stores as an int array, most significant int first (the order of
-     * {@code UUIDUtil.uuidFromIntArray}). {@code null} for {@code null} or for any length but 4,
-     * where {@code UUIDUtil} throws for fewer than four ints and ignores any past the fourth.
-     */
-    public static UUID fromIntArray(int[] ints) {
-        if (ints == null || ints.length != 4) {
-            return null;
-        }
-        long most = ((long) ints[0] << 32) | (ints[1] & 0xFFFFFFFFL);
-        long least = ((long) ints[2] << 32) | (ints[3] & 0xFFFFFFFFL);
-        return new UUID(most, least);
-    }
-
-    /** {@code uuid} as Minecraft's int array, most significant int first; {@code null} for
-     *  {@code null}. The inverse of {@link #fromIntArray}. */
-    public static int[] toIntArray(UUID uuid) {
-        if (uuid == null) {
-            return null;
-        }
-        long most = uuid.getMostSignificantBits();
-        long least = uuid.getLeastSignificantBits();
-        return new int[] {(int) (most >> 32), (int) most, (int) (least >> 32), (int) least};
-    }
-
-    /**
-     * Parses the two spellings Minecraft prints for a UUID's int array: {@code [I;a,b,c,d]}, as
-     * {@code Tag.toString} writes it, and {@code [I; a, b, c, d]}, as the {@code /data} display
-     * does. The text is trimmed, and each of the four elements must be an ASCII decimal integer,
-     * optionally negative and with any number of leading zeros, that fits an {@code int}.
-     * {@code null} for anything else, including {@code null}, a {@code +} sign, a non-ASCII
-     * digit, any count but four, and any other spacing, such as a mix of the two spellings.
-     */
-    public static UUID parseIntArray(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        String s = raw.trim();
-        if (!s.startsWith("[I;") || !s.endsWith("]")) {
-            return null;
-        }
-        String body = s.substring(3, s.length() - 1);
-        boolean spaced = body.startsWith(" ");
-        String[] parts = (spaced ? body.substring(1) : body).split(spaced ? ", " : ",", -1);
-        if (parts.length != 4) {
-            return null;
-        }
-        int[] ints = new int[4];
-        for (int i = 0; i < 4; i++) {
-            String p = parts[i];
-            int start = p.startsWith("-") ? 1 : 0;
-            if (p.length() == start) {
-                return null;
-            }
-            for (int k = start; k < p.length(); k++) {
-                char c = p.charAt(k);
-                if (c < '0' || c > '9') {
-                    return null;
-                }
-            }
-            try {
-                ints[i] = Integer.parseInt(p);
-            } catch (NumberFormatException e) {
-                return null; // ASCII digits, so only out of int range
-            }
-        }
-        return fromIntArray(ints);
-    }
-
-    /** {@code uuid} in the int-array spelling {@code Tag.toString} writes, {@code [I;a,b,c,d]};
-     *  {@code null} for {@code null}. */
-    public static String toIntArrayString(UUID uuid) {
-        int[] ints = toIntArray(uuid);
-        if (ints == null) {
-            return null;
-        }
-        return "[I;" + ints[0] + "," + ints[1] + "," + ints[2] + "," + ints[3] + "]";
-    }
-
-    /**
-     * A UUID in any spelling this class reads: {@link #parse}'s dashed or undashed text, then
-     * {@link #parseIntArray}'s int arrays. {@code null} when neither applies.
-     */
-    public static UUID parseAny(String raw) {
-        UUID uuid = parse(raw);
-        return uuid != null ? uuid : parseIntArray(raw);
     }
 }

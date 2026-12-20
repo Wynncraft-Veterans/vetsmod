@@ -1161,4 +1161,4 @@ Subject: [`TickDelays`](../src/client/java/org/wynnvets/util/TickDelays.java)
 
 Subject: [`Uuids`](../src/client/java/org/wynnvets/util/Uuids.java)
 
-`Uuids` is the mod's UUID helper: it parses dashed and undashed text, normalises to undashed lowercase, and converts to and from Minecraft's four-int array form and its `[I;a,b,c,d]` text spelling. Pins lenient, null-returning parsing (never throwing), the null-to-empty-string rule for `normalizeUndashed`, a `Locale.ROOT` fold, and a strict parser for the int-array text that accepts only the compact and the fully spaced spellings.
+`Uuids` is the mod's UUID helper: it parses dashed text, undashed text and the two spellings Minecraft prints for a UUID's int array, and normalises to undashed lowercase. Pins null-returning parsing (never throwing), with an int array accepted only fully compact or fully spaced, the null-to-empty-string rule for `normalizeUndashed`, and a `Locale.ROOT` fold.
