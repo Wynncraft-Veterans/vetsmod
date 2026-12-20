@@ -15,13 +15,10 @@ import org.wynnvets.retro.manifest.RetroManifest;
 class RetroAssetIdsTest {
 
     @Test
-    void anOverhealthHeartsSpriteIsItsTextureInTheGuiAtlas() {
+    void anOverhealthHeartsSpriteIsNamedByItsColourAndFill() {
         assertEquals(
                 "vetsmod:retro/heart/orange_full",
                 RetroAssetIds.overhealthSprite("orange", RetroAssetIds.HEART_FULL));
-        assertEquals(
-                "vetsmod:gui/sprites/retro/heart/green_half",
-                RetroAssetIds.overhealthTexture("green", RetroAssetIds.HEART_HALF));
     }
 
     @Test

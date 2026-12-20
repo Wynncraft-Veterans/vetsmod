@@ -109,7 +109,7 @@ The two `extras` keys are easter eggs, left out of `/wv config` so that it doesn
 
 ## 3. API
 
-`VetsConfig` has a getter and a setter per type (`get`, `getLong`, `getString`, `getTriState`). A setter saves the file at once, and returns false without storing anything for a key that has no default. It doesn't check the value: `/wv config` does that first, with `VetsConfigSchema.isFixedValue` and `LegacyItemStyle.isValidColor` and `isValidSprite`.
+`VetsConfig` has a getter and a setter per type (`get`, `getLong`, `getString`, `getTriState`). A setter saves the file at once, and does nothing for a key that has no default. It doesn't check the value: `/wv config` does that first, with `VetsConfigSchema.isFixedValue` and `LegacyItemStyle.isValidColor` and `isValidSprite`.
 
 To add a key:
 

@@ -19,11 +19,6 @@ public class User {
     private Boolean online;
     private String server;
 
-    @Override
-    public String toString() {
-        return "USER INFO:\n" + username + "\n" + uuid + "\n" + guild;
-    }
-
     public String getUsername() {
         return username;
     }
@@ -87,10 +82,6 @@ public class User {
      */
     public Boolean getVeteran() {
         return veteran;
-    }
-
-    public boolean isInGuild() {
-        return guild != null;
     }
 
     /**

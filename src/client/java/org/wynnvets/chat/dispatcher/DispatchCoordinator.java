@@ -472,13 +472,11 @@ public final class DispatchCoordinator {
         return null;
     }
 
-    static boolean sleepQuietly(long delayMs) {
+    static void sleepQuietly(long delayMs) {
         try {
             Thread.sleep(delayMs);
-            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return false;
         }
     }
 

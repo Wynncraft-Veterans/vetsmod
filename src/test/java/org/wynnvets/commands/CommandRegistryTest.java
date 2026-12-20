@@ -16,15 +16,14 @@ import org.junit.jupiter.api.Test;
  * holds the subtrees other classes build.
  *
  * <p>No command is run. Building the tree reads only the suggestion providers it attaches; a
- * method reference or lambda does not initialise the class it names until it runs. The
- * {@code registryAccess} argument is not read, so {@code null} stands in for it.</p>
+ * method reference or lambda does not initialise the class it names until it runs.</p>
  */
 class CommandRegistryTest {
 
     @Test
     void theWholeTreeBuildsWithEachDelegatedSubtree() {
         CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-        CommandRegistry.register(dispatcher, null);
+        CommandRegistry.register(dispatcher);
 
         assertNotNull(dispatcher.getRoot().getChild("motd"), "/motd");
         CommandNode<FabricClientCommandSource> wv =

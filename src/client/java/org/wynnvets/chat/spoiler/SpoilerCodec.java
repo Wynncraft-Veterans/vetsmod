@@ -204,45 +204,6 @@ public final class SpoilerCodec {
         return digit >= 0 && digit < RADIX;
     }
 
-    /**
-     * Replaces each encoded block, with the wrapper around it, with {@code ||spoiler||}. A
-     * {@code ]} straight after a block is taken for the wrapper's.
-     */
-    public static String decodeToDiscord(String text) {
-        if (text == null || !containsEncodedSpoiler(text)) {
-            return text;
-        }
-        StringBuilder sb = new StringBuilder();
-        int cursor = 0;
-        while (cursor < text.length()) {
-            int start = text.indexOf(SPOILER_START, cursor);
-            if (start < 0) {
-                sb.append(text, cursor, text.length());
-                break;
-            }
-            int end = text.indexOf(SPOILER_END, start + 1);
-            if (end < 0) {
-                sb.append(text, cursor, text.length());
-                break;
-            }
-
-            // Strip [Spoiler: ] wrapper if present around the PUA block.
-            int emitEnd = start;
-            if (start >= WRAPPER_PREFIX.length()
-                    && text.startsWith(WRAPPER_PREFIX, start - WRAPPER_PREFIX.length())) {
-                emitEnd = start - WRAPPER_PREFIX.length();
-            }
-            sb.append(text, cursor, emitEnd);
-            sb.append("||").append(decodeContent(text.substring(start + 1, end))).append("||");
-            cursor = end + 1;
-            // Skip wrapper suffix
-            if (cursor < text.length() && text.charAt(cursor) == ']') {
-                cursor++;
-            }
-        }
-        return sb.toString();
-    }
-
     private static void encodeContent(String content, StringBuilder sb) {
         // Strip before encoding: once encoded, Wynncraft's chat filter can't see them.
         String text = dropSupplementaryGlyphs(BannedChars.stripAll(content));

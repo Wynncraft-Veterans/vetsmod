@@ -53,21 +53,21 @@ class GuildCheckResultTest {
     /** What the recheck poll keeps: each stored result against the Wynntils data it agrees with. */
     @Test
     void contradicts_isFalseWhenWynntilsAgrees() {
-        assertFalse(GuildCheckResult.RETURNERS.contradicts(true, "Returners"));
-        assertFalse(GuildCheckResult.OTHER_GUILD.contradicts(true, "WynnContentTeam"));
+        assertFalse(GuildCheckResult.RETURNERS.contradicts("Returners"));
+        assertFalse(GuildCheckResult.OTHER_GUILD.contradicts("WynnContentTeam"));
     }
 
     /** What the recheck poll clears: a result from a guild change while disconnected. */
     @Test
     void contradicts_isTrueWhenWynntilsDisagrees() {
-        assertTrue(GuildCheckResult.RETURNERS.contradicts(true, "WynnContentTeam"), "moved");
-        assertTrue(GuildCheckResult.OTHER_GUILD.contradicts(true, "Returners"), "joined us");
-        assertTrue(GuildCheckResult.GUILDLESS.contradicts(true, "Returners"), "joined a guild");
+        assertTrue(GuildCheckResult.RETURNERS.contradicts("WynnContentTeam"), "moved");
+        assertTrue(GuildCheckResult.OTHER_GUILD.contradicts("Returners"), "joined us");
+        assertTrue(GuildCheckResult.GUILDLESS.contradicts("Returners"), "joined a guild");
     }
 
     @Test
     void contradicts_unknownDisagreesWithNothing() {
-        assertFalse(GuildCheckResult.UNKNOWN.contradicts(true, "Returners"));
+        assertFalse(GuildCheckResult.UNKNOWN.contradicts("Returners"));
     }
 
     // ── isDefinitive ──────────────────────────────────────────────────

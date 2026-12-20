@@ -123,9 +123,9 @@ An anni counts as announced while `event.announced` is set and its stamp is ahea
 
 vets-anni marks a player registered only when they hold a role, so a player without one gets the red nudge to choose roles on `anni.wynnvets.org/me`. The nudge brings its own link, which replaces the dashboard link line. The four-line fill-only explainer is for a registered player without roles, which vets-anni doesn't send today; the `member_no_anni_fill` preset shows it.
 
-### `isExternal(snapshot)` — vets-tier detection
+### `isExternal()` — vets-tier detection
 
-The negation of `GuildStateManager.isEligibleForEnrichment()`: a Returner, a guildless player with the waitlist unlocked, or an honourary is a vet. The snapshot argument is ignored. This is deliberately not the auth tier: the registration nudge exists for the very players who have not linked through `~vetsmod` yet.
+The negation of `GuildStateManager.isEligibleForEnrichment()`: a Returner, a guildless player with the waitlist unlocked, or an honourary is a vet. This is deliberately not the auth tier: the registration nudge exists for the very players who have not linked through `~vetsmod` yet.
 
 `OutboundDisplayHandler.shouldDisplayMessages` has its own copy of the three checks, so change both. `/wv debug tree anni external` overrides the result.
 

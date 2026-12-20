@@ -55,7 +55,8 @@ class GenerationStepsTest {
                 List.of(vanilla, wynncraft),
                 1,
                 RetroSources.open(null, Map.of(), vanilla),
-                new PackOutput());
+                new PackOutput(),
+                RetroPart.all());
     }
 
     private PackOutput run(GenerationStep step, String textures) {

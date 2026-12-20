@@ -50,7 +50,7 @@ public final class AnniCommandRenderer {
     // Package-private for AnniStatusSections, which gates the RSVP upgrade prompt on it.
     static final long TWO_HOURS_SECONDS = 2L * 60L * 60L;
 
-    /** Debug override for {@link #isExternal(AnniSnapshot)}: {@code true} renders as an external
+    /** Debug override for {@link #isExternal()}: {@code true} renders as an external
      *  user, {@code false} as a vets user, {@code null} (the default) asks the real check. Set by
      *  {@code /wv debug tree anni external …} and by each preset injection; not persisted. */
     private static volatile Boolean externalOverride = null;
@@ -78,7 +78,7 @@ public final class AnniCommandRenderer {
         if (!announced) {
             return List.of(renderNotAnnounced(snapshot, event));
         }
-        if (isExternal(snapshot)) {
+        if (isExternal()) {
             return null;
         }
         if (secondsUntil > TWO_HOURS_SECONDS) {
@@ -94,7 +94,7 @@ public final class AnniCommandRenderer {
      *  nothing for them. */
     private static MutableComponent renderNotAnnounced(
             AnniSnapshot snapshot, AnniSnapshot.Event event) {
-        boolean external = isExternal(snapshot);
+        boolean external = isExternal();
         MutableComponent out = Component.literal("");
 
         if (external) {
@@ -344,7 +344,7 @@ public final class AnniCommandRenderer {
      *  {@link GuildStateManager#isEligibleForEnrichment()} says no to. The {@code /unlock} key
      *  plays no part: the registration prompts are there for exactly the members who haven't
      *  linked yet. A debug override wins. */
-    static boolean isExternal(AnniSnapshot snapshot) {
+    static boolean isExternal() {
         Boolean override = externalOverride;
         if (override != null) return override;
         return !GuildStateManager.isEligibleForEnrichment();

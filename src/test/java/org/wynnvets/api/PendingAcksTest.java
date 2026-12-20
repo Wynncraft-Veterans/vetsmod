@@ -28,7 +28,7 @@ class PendingAcksTest {
 
     /** Registers a no-op callback sent on socket {@code generation}; returns its id. */
     private String sentOn(long generation) {
-        return pending.register(noop(), generation, PendingAcks.Kind.READ);
+        return pending.register(noop(), generation, PendingAcks.Kind.READ, false);
     }
 
     private String reg() {
@@ -53,7 +53,7 @@ class PendingAcksTest {
     @Test
     void completeHandsAnEntryOutExactlyOnce() {
         Consumer<JsonObject> callback = noop();
-        String req = pending.register(callback, 3, PendingAcks.Kind.COMMIT);
+        String req = pending.register(callback, 3, PendingAcks.Kind.COMMIT, false);
         PendingAcks.Entry entry = pending.complete(req);
         assertSame(callback, entry.callback());
         assertEquals(req, entry.req());
@@ -109,7 +109,7 @@ class PendingAcksTest {
 
     @Test
     void theLegacyPairingSkipsRelays() {
-        String relay = pending.register(noop(), 1, PendingAcks.Kind.RELAY);
+        String relay = pending.register(noop(), 1, PendingAcks.Kind.RELAY, false);
         assertFalse(pending.hasStaff());
         assertNull(pending.pollEldestStaff(), "a relay is never answered eldest-first");
         String staff = reg();

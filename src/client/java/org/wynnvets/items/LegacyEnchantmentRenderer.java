@@ -148,18 +148,15 @@ final class LegacyEnchantmentRenderer {
     // ── Public entry point ─────────────────────────────────────────────
 
     /**
-     * Names the enchantment in {@code lines}, in the first form the tooltip has room for (see the
-     * class Javadoc).
-     *
-     * @return {@code true} if the tooltip was changed; {@code false} also when the stack
-     *     carries no enchantment
+     * Names the stack's enchantment, if it has one, in {@code lines}, in the first form the tooltip
+     * has room for (see the class Javadoc).
      */
-    static boolean showEnchantment(List<Component> lines, ItemStack stack) {
+    static void showEnchantment(List<Component> lines, ItemStack stack) {
         Holder<Enchantment> enchantment = firstEnchantment(stack);
-        if (enchantment == null) return false;
-        if (insertEnchantmentBlock(lines, stack, enchantment)) return true;
-        if (addLevelToVanillaLine(lines, stack, enchantment)) return true;
-        return appendTextEntry(lines, stack, enchantment);
+        if (enchantment == null) return;
+        if (insertEnchantmentBlock(lines, stack, enchantment)) return;
+        if (addLevelToVanillaLine(lines, stack, enchantment)) return;
+        appendTextEntry(lines, stack, enchantment);
     }
 
     /**
@@ -179,13 +176,11 @@ final class LegacyEnchantmentRenderer {
      *
      * <p>A tooltip with the page indicator's font is left alone: pages 1 and 3 of a paged item
      * reach here too, and only its powder page names the enchantment.</p>
-     *
-     * @return {@code true} if the entry was appended
      */
-    private static boolean appendTextEntry(
+    private static void appendTextEntry(
             List<Component> lines, ItemStack stack, Holder<Enchantment> holder) {
         for (Component line : lines) {
-            if (NewFormatRenderer.containsFont(line, PAGE_FONT)) return false;
+            if (NewFormatRenderer.containsFont(line, PAGE_FONT)) return;
         }
 
         String name = enchantmentLabel(stack, holder);
@@ -195,7 +190,6 @@ final class LegacyEnchantmentRenderer {
         lines.add(at, bulletLine("", "Legacy:", null, null));
         lines.add(at + 1, bulletLine(GUESS_INDENT, "Enchantment: ", name, element.color));
         VetsLogger.debug("appendTextEntry: named '{}' at line {}", name, at);
-        return true;
     }
 
     /**

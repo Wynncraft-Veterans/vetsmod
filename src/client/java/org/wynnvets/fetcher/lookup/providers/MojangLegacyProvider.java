@@ -82,8 +82,7 @@ public final class MojangLegacyProvider implements LookupProvider {
                 UUID uuid = Uuids.parse(body.id);
                 if (uuid == null) return ProviderOutcome.transientMiss();
                 String canonical = body.name != null && !body.name.isBlank() ? body.name : body.id;
-                return ProviderOutcome.hit(
-                        LookupResult.ofGeneric("mojang-legacy", canonical, uuid));
+                return ProviderOutcome.hit(LookupResult.ofGeneric(canonical, uuid));
             } catch (RuntimeException e) {
                 VetsLogger.debug("Mojang legacy 200 parse failed: {}", e.getMessage());
                 return ProviderOutcome.transientMiss();

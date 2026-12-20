@@ -88,18 +88,6 @@ public final class RetroAssetIds {
     }
 
     /**
-     * The {@code source_copies} texture of one overhealth heart, {@link #overhealthSprite}'s file
-     * in the GUI atlas.
-     *
-     * @param colour one of {@link #OVERHEALTH_COLOURS}
-     * @param fill {@link #HEART_FULL} or {@link #HEART_HALF}
-     * @return such as {@code vetsmod:gui/sprites/retro/heart/orange_full}
-     */
-    public static String overhealthTexture(String colour, String fill) {
-        return PREFIX + "gui/sprites/retro/heart/" + colour + "_" + fill;
-    }
-
-    /**
      * A generated item's id, its item definition's.
      *
      * @param path its path, such as {@code retro/accessory/ring_gold}

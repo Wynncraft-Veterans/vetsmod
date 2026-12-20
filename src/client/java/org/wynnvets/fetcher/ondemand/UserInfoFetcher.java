@@ -33,7 +33,6 @@ public final class UserInfoFetcher {
         stub.addProperty("target_username", "");
         stub.addProperty("stage_2_active", false);
         stub.addProperty("blocklisted", false);
-        stub.addProperty("in_returners_guild", false);
         return Json.GSON.fromJson(stub, MembershipSnapshot.class);
     }
 

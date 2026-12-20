@@ -95,14 +95,14 @@ class PixelDrawingTest {
                     0, e, e, e, 0,
                     0, 0, 0, 0, 0
                 },
-                PixelDrawing.edge(art, e).argb());
+                PixelDrawing.edge(art, e, 0).argb());
     }
 
     @Test
     void edgeCountsTheImagesBorderAsTransparent() {
         Pixels art = new Pixels(1, 1, new int[] {0xFF123456});
 
-        assertArrayEquals(new int[] {0xFF555555}, PixelDrawing.edge(art, 0xFF555555).argb());
+        assertArrayEquals(new int[] {0xFF555555}, PixelDrawing.edge(art, 0xFF555555, 0).argb());
     }
 
     @Test
@@ -131,7 +131,8 @@ class PixelDrawingTest {
                     0, 0, 0, 0, 0
                 },
                 PixelDrawing.edge(art, e, 30).argb());
-        assertArrayEquals(PixelDrawing.edge(art, e).argb(), PixelDrawing.edge(art, e, 0x18).argb());
+        assertArrayEquals(
+                PixelDrawing.edge(art, e, 0).argb(), PixelDrawing.edge(art, e, 0x18).argb());
     }
 
     @Test

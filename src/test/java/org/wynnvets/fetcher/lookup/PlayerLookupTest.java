@@ -117,7 +117,7 @@ class PlayerLookupTest {
     @Test
     void hitStopsCascade_andSkipsLaterProviders() {
         List<String> asked = new ArrayList<>();
-        LookupResult hit = LookupResult.ofGeneric("fake", "Name", ID);
+        LookupResult hit = LookupResult.ofGeneric("Name", ID);
         LookupResult r =
                 run(
                         fake(NOT_FOUND, asked, "first"),

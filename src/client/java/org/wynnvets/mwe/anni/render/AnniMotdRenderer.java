@@ -35,7 +35,7 @@ public final class AnniMotdRenderer {
             return null;
         }
         // External users keep the legacy stamp message (spec).
-        if (AnniCommandRenderer.isExternal(snapshot)) {
+        if (AnniCommandRenderer.isExternal()) {
             return null;
         }
         AnniSnapshot.Event event = snapshot.event();

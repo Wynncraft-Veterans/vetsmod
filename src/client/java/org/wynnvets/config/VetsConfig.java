@@ -24,9 +24,9 @@ import org.wynnvets.logging.VetsLogger;
  * {@link VetsConfigSchema} says which ones {@code /wv config} sets, and
  * {@link VetsConfigDefaults} holds the defaults.
  *
- * <p>Every setter saves the file before it returns, and works from any thread. A setter stores
- * nothing and returns {@code false} for a key that has no default in the map of its type. None
- * checks the value; the caller does.</p>
+ * <p>Every setter saves the file before it returns, and works from any thread. A setter does
+ * nothing for a key that has no default in the map of its type. None checks the value; the caller
+ * does.</p>
  */
 public final class VetsConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -51,14 +51,11 @@ public final class VetsConfig {
         return config.getOrDefault(key, false);
     }
 
-    /** Sets a boolean key and saves; {@code false} if there is no such key. */
-    public static boolean set(String key, boolean value) {
-        if (config.containsKey(key)) {
-            config.put(key, value);
-            save();
-            return true;
-        }
-        return false;
+    /** Sets a boolean key and saves. */
+    public static void set(String key, boolean value) {
+        if (!config.containsKey(key)) return;
+        config.put(key, value);
+        save();
     }
 
     /** The value of a tri-state key; {@code null} means unset, or no such key. */
@@ -68,11 +65,10 @@ public final class VetsConfig {
     }
 
     /** Sets a tri-state key, or unsets it with {@code null}, and saves. */
-    public static boolean setTriState(String key, Boolean value) {
-        if (!triStateConfig.containsKey(key)) return false;
+    public static void setTriState(String key, Boolean value) {
+        if (!triStateConfig.containsKey(key)) return;
         triStateConfig.put(key, value);
         save();
-        return true;
     }
 
     /** The value of a long key, or 0 if there is no such key. */
@@ -80,14 +76,11 @@ public final class VetsConfig {
         return longConfig.getOrDefault(key, 0L);
     }
 
-    /** Sets a long key and saves; {@code false} if there is no such key. */
-    public static boolean setLong(String key, long value) {
-        if (longConfig.containsKey(key)) {
-            longConfig.put(key, value);
-            save();
-            return true;
-        }
-        return false;
+    /** Sets a long key and saves. */
+    public static void setLong(String key, long value) {
+        if (!longConfig.containsKey(key)) return;
+        longConfig.put(key, value);
+        save();
     }
 
     /**
@@ -104,12 +97,11 @@ public final class VetsConfig {
         return stringConfig.get(key);
     }
 
-    /** Sets a string key and saves; {@code false} if there is no such key. */
-    public static boolean setString(String key, String value) {
-        if (!stringConfig.containsKey(key)) return false;
+    /** Sets a string key and saves. */
+    public static void setString(String key, String value) {
+        if (!stringConfig.containsKey(key)) return;
         stringConfig.put(key, value);
         save();
-        return true;
     }
 
     /**

@@ -45,13 +45,14 @@ public final class GuildChecker {
             return UNKNOWN;
         }
 
-        /** Whether this result disagrees with Wynntils' guild data. */
-        boolean contradicts(boolean inGuild, String guildName) {
+        /** Whether this result disagrees with {@code guildName}, the guild Wynntils has the player
+         *  in. */
+        boolean contradicts(String guildName) {
             return switch (this) {
                 case UNKNOWN -> false;
-                case RETURNERS -> !inGuild || !RETURNERS_GUILD_NAME.equals(guildName);
-                case OTHER_GUILD -> !inGuild || RETURNERS_GUILD_NAME.equals(guildName);
-                case GUILDLESS -> inGuild;
+                case RETURNERS -> !RETURNERS_GUILD_NAME.equals(guildName);
+                case OTHER_GUILD -> RETURNERS_GUILD_NAME.equals(guildName);
+                case GUILDLESS -> true;
             };
         }
 
@@ -158,22 +159,19 @@ public final class GuildChecker {
     }
 
     /**
-     * Forgets the result if Wynntils' guild data contradicts it, as after a guild change while
-     * offline.
+     * Forgets the result if {@code guildName}, the guild Wynntils has the player in, contradicts
+     * it, as after a guild change while offline.
      *
      * @return whether it did, so the caller can withdraw a registration the result caused
      */
-    static boolean clearResultIfContradicted(boolean inGuild, String guildName) {
+    static boolean clearResultIfContradicted(String guildName) {
         GuildCheckResult result = cachedResult;
-        if (!result.contradicts(inGuild, guildName)) {
+        if (!result.contradicts(guildName)) {
             VetsLogger.debug("GuildChecker result {} kept: Wynntils' guild data agrees", result);
             return false;
         }
         forgetResult();
-        VetsLogger.debug(
-                "GuildChecker result {} cleared: Wynntils reports {}",
-                result,
-                inGuild ? guildName : "no guild");
+        VetsLogger.debug("GuildChecker result {} cleared: Wynntils reports {}", result, guildName);
         return true;
     }
 

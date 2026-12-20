@@ -16,18 +16,6 @@ public final class GradientTextBuilder {
     private GradientTextBuilder() {}
 
     /**
-     * Creates a component whose characters are linearly interpolated between two RGB colours.
-     *
-     * @param text     the text to render
-     * @param startRgb starting colour (0xRRGGBB)
-     * @param endRgb   ending colour (0xRRGGBB)
-     * @return a {@link MutableComponent} with per-code-point colouring
-     */
-    public static MutableComponent linear(String text, int startRgb, int endRgb) {
-        return linear(text, startRgb, endRgb, Style.EMPTY);
-    }
-
-    /**
      * Creates a gradient component that preserves all properties of {@code baseStyle}
      * (e.g.&nbsp;font) while overriding the colour per code-point.
      *

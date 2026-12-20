@@ -117,10 +117,9 @@ public final class StampFetcher {
                                 return List.of(cached);
                             }
                             return List.of(
-                                    (MutableComponent)
-                                            Component.literal(
-                                                            "The next annihilation has not yet been announced")
-                                                    .withStyle(ChatFormatting.RED));
+                                    Component.literal(
+                                                    "The next annihilation has not yet been announced")
+                                            .withStyle(ChatFormatting.RED));
                         });
     }
 

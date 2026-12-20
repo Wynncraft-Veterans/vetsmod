@@ -110,7 +110,10 @@ class ShippedAssetsTest {
 
         for (String colour : RetroAssetIds.OVERHEALTH_COLOURS) {
             for (String fill : List.of(RetroAssetIds.HEART_FULL, RetroAssetIds.HEART_HALF)) {
-                String texture = RetroAssetIds.overhealthTexture(colour, fill);
+                // The GUI atlas's file of the sprite the health bar draws.
+                String texture =
+                        RetroAssetIds.overhealthSprite(colour, fill)
+                                .replace("vetsmod:", "vetsmod:gui/sprites/");
                 assertEquals(
                         "minecraft:gui/sprites/hud/heart/" + fill,
                         copySources(manifest).get(texture),

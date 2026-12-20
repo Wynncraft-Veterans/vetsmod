@@ -68,7 +68,6 @@ class VetsSnapshotProviderTest {
         assertTrue(outcome.isHit());
         assertEquals(UUID.fromString(UUID_TEXT), outcome.hit().uuid());
         assertEquals("Metrafish", outcome.hit().canonicalName());
-        assertEquals("vets", outcome.hit().source());
         assertSame(snap, outcome.hit().vetsSnapshot());
     }
 

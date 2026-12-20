@@ -226,7 +226,7 @@ class ModelRulesTest {
                         """);
 
         assertEquals(
-                Optional.of(new ModelStub.Ingredient("gold_nugget", "minecraft:item/gold_nugget")),
+                Optional.of(new ModelStub.Ingredient("minecraft:item/gold_nugget")),
                 rules.modelStub("minecraft:item/wynn/ingredient/gold_nugget"));
         assertEquals(
                 Optional.empty(),

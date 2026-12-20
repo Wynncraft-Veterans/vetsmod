@@ -61,20 +61,10 @@ public final class PixelDrawing {
     }
 
     /**
-     * The art's edge alone, in one colour: a pixel of at least half opacity with a side on a
-     * transparent pixel or the image's border. Everything else is transparent.
-     *
-     * @param art the art
-     * @param colour the edge's colour, {@code 0xAARRGGBB}
-     * @return the new image, the art's size
-     */
-    public static Pixels edge(Pixels art, int colour) {
-        return edge(art, colour, 0);
-    }
-
-    /**
-     * The art's edge, as {@link #edge(Pixels, int)}, and the lines drawn inside it: every pixel of
-     * at least half opacity darker than a brightness, so a shape the art only shades shows too.
+     * The art's edge and the lines drawn inside it, in one colour. The edge is each pixel of at
+     * least half opacity with a side on a transparent pixel or the image's border; the lines are
+     * the other such pixels darker than a brightness, so a shape the art only shades shows too.
+     * Everything else is transparent.
      *
      * @param art the art
      * @param colour the colour, {@code 0xAARRGGBB}

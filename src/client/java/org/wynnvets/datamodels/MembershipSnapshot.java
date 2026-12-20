@@ -20,7 +20,6 @@ public class MembershipSnapshot {
     private Boolean stage_2_active;
     private Boolean blocklisted;
     private String blocklist_reason;
-    private Boolean in_returners_guild;
     private Integer waitlist_count;
     private LastSeenObserved last_seen_observed;
     private Boolean may_invite;
@@ -50,16 +49,10 @@ public class MembershipSnapshot {
     }
 
     /**
-     * The invite verdict a Returners member who is not confirmed staff gets in place of the full
-     * snapshot: {@code false} exactly when the target is blocklisted. {@code null} on a staff
-     * snapshot, which carries {@link #isBlocklisted()} instead.
+     * Whether this snapshot bars an invite, which it does exactly when the target is blocklisted.
+     * A staff snapshot says so in {@link #isBlocklisted()}. A Returners member who is not
+     * confirmed staff gets only the verdict, {@code may_invite}, which a staff snapshot lacks.
      */
-    public Boolean getMayInvite() {
-        return may_invite;
-    }
-
-    /** Whether this snapshot bars an invite: a blocklisted target on a staff snapshot, or a
-     *  {@code may_invite: false} verdict on a member's. */
     public boolean blocksInvite() {
         return isBlocklisted() || Boolean.FALSE.equals(may_invite);
     }
@@ -90,8 +83,6 @@ public class MembershipSnapshot {
     /** dazebot's {@code last_seen_observed} object; see {@link #getLastSeenObserved()}. */
     public static class LastSeenObserved {
         private Long ts;
-        private String server_at_observation;
-        private Long observed_at;
 
         /**
          * Unix seconds of the most recent recorded activity. {@code 0} (the
@@ -99,11 +90,6 @@ public class MembershipSnapshot {
          */
         public long getTs() {
             return ts == null ? 0L : ts;
-        }
-
-        /** Server name at the moment of the last observation; may be {@code null}. */
-        public String getServerAtObservation() {
-            return server_at_observation;
         }
     }
 

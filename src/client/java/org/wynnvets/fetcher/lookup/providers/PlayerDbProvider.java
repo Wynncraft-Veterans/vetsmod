@@ -117,7 +117,7 @@ public final class PlayerDbProvider implements LookupProvider {
             if (id == null || id.isBlank()) return ProviderOutcome.transientMiss();
             UUID uuid = UUID.fromString(id);
             String canonical = username != null && !username.isBlank() ? username : id;
-            return ProviderOutcome.hit(LookupResult.ofGeneric("playerdb", canonical, uuid));
+            return ProviderOutcome.hit(LookupResult.ofGeneric(canonical, uuid));
         } catch (RuntimeException e) {
             VetsLogger.debug("PlayerDB 200 parse failed: {}", e.getMessage());
             return ProviderOutcome.transientMiss();

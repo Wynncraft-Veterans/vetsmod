@@ -6,7 +6,6 @@ import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.debug.DebugCommands;
@@ -52,9 +51,7 @@ public final class CommandRegistry {
     // ── Registration ────────────────────────────────────────────────────
 
     /** Adds the client commands to a new login's dispatcher. */
-    public static void register(
-            CommandDispatcher<FabricClientCommandSource> dispatcher,
-            CommandBuildContext registryAccess) {
+    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("motd").executes(CommandRegistry::motd));
 
         dispatcher.register(
@@ -136,11 +133,9 @@ public final class CommandRegistry {
                         // /wv list, /wv list world|xp|graids
                         .then(
                                 ClientCommands.literal("list")
-                                        .requires(CommandRegistry::userIsVet)
                                         .executes(CommandRegistry::list)
                                         .then(
                                                 ClientCommands.literal("world")
-                                                        .requires(CommandRegistry::userIsCaptain)
                                                         .executes(CommandRegistry::listWorld))
                                         .then(
                                                 ClientCommands.literal("xp")
@@ -159,10 +154,7 @@ public final class CommandRegistry {
                                                                                         .GRAIDS))))
 
                         // /wv staff
-                        .then(
-                                ClientCommands.literal("staff")
-                                        .requires(CommandRegistry::userIsVet)
-                                        .executes(CommandRegistry::staff))
+                        .then(ClientCommands.literal("staff").executes(CommandRegistry::staff))
 
                         // /wv motd
                         .then(ClientCommands.literal("motd").executes(CommandRegistry::motd))
@@ -272,18 +264,6 @@ public final class CommandRegistry {
 
                         // /wv extras — full sub-tree built by ExtrasCommands
                         .then(ExtrasCommands.buildCommandTree()));
-    }
-
-    // ── Permission predicates ───────────────────────────────────────────
-
-    // TODO: Replace with correct permission checks once available.
-    private static boolean userIsCaptain(FabricClientCommandSource src) {
-        return true;
-    }
-
-    // TODO: Replace with correct permission checks once available.
-    private static boolean userIsVet(FabricClientCommandSource src) {
-        return true;
     }
 
     // ── Command handlers ────────────────────────────────────────────────

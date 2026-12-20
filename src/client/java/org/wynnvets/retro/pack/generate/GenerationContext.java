@@ -64,17 +64,6 @@ final class GenerationContext {
      */
     record SourceArt(RetroSource source, Identifier file, byte[] png) {}
 
-    /** A generation over one reload's packs, with every part on. */
-    // Package-private for unit tests. See GenerationStepsTest.
-    GenerationContext(
-            RetroManifest manifest,
-            List<PackResources> stack,
-            int wynncraftIndex,
-            RetroSources sources,
-            PackOutput out) {
-        this(manifest, stack, wynncraftIndex, sources, out, RetroPart.all());
-    }
-
     /**
      * A generation over one reload's packs.
      *

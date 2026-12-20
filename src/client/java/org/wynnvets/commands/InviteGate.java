@@ -36,7 +36,7 @@ import org.wynnvets.util.Json;
  * <p><b>Non-staff</b> are refused a target who is blocklisted, joined Wynncraft in 2020 or later,
  * or has no readable join date, always with the same {@link #GENERIC_REJECTION} line, so the
  * refusal doesn't say which. They never learn more than that from temporary-server either: it gives
- * them only a verdict ({@link MembershipSnapshot#getMayInvite()}), and only to an authenticated
+ * them only a verdict ({@link MembershipSnapshot#blocksInvite()}), and only to an authenticated
  * session of tier {@code member}, so {@link #entryVerdict} stops anyone else first. When the
  * open slots are needed for the waitlist, they are asked to send the target there.</p>
  *

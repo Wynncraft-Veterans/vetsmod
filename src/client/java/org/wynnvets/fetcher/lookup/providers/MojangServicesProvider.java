@@ -88,7 +88,7 @@ public final class MojangServicesProvider implements LookupProvider {
             UUID uuid = Uuids.parse(id);
             if (uuid == null) return ProviderOutcome.transientMiss();
             String canonical = username != null && !username.isBlank() ? username : id;
-            return ProviderOutcome.hit(LookupResult.ofGeneric("mojang-services", canonical, uuid));
+            return ProviderOutcome.hit(LookupResult.ofGeneric(canonical, uuid));
         } catch (RuntimeException e) {
             VetsLogger.debug("Mojang Services 200 parse failed: {}", e.getMessage());
             return ProviderOutcome.transientMiss();

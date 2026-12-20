@@ -54,7 +54,7 @@ class InboundAckRouterTest {
 
     /** Registers a recording callback named {@code name}; returns its request id. */
     private String pending(String name) {
-        return V1ApiManager.pendingAcks.register(callback(name), 1, PendingAcks.Kind.READ);
+        return V1ApiManager.pendingAcks.register(callback(name), 1, PendingAcks.Kind.READ, false);
     }
 
     private static JsonObject ack(String json) {
@@ -210,7 +210,8 @@ class InboundAckRouterTest {
         V1ApiManager.helloEchoesReq = true;
         pending("staff");
         String relay =
-                V1ApiManager.pendingAcks.register(callback("relay"), 1, PendingAcks.Kind.RELAY);
+                V1ApiManager.pendingAcks.register(
+                        callback("relay"), 1, PendingAcks.Kind.RELAY, false);
         String refusal =
                 "{\"status\":\"error\",\"detail\":\"Inbound processing is disabled\",\"req\":\""
                         + relay
@@ -224,7 +225,7 @@ class InboundAckRouterTest {
     void theLegacyPairingNeverAnswersARelay() {
         // A relay registered while the server echoed ids must not take a staff-action ack if the
         // client falls back to eldest-first pairing.
-        V1ApiManager.pendingAcks.register(callback("relay"), 1, PendingAcks.Kind.RELAY);
+        V1ApiManager.pendingAcks.register(callback("relay"), 1, PendingAcks.Kind.RELAY, false);
         pending("staff");
         String reply = "{\"status\":\"ok\",\"total_points\":3}";
         InboundAckRouter.route(ack(reply));

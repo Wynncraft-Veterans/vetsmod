@@ -125,7 +125,7 @@ public class VetsmodClient implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> {
                     if (ServerConnectionListener.onWynncraft()) {
-                        CommandRegistry.register(dispatcher, registryAccess);
+                        CommandRegistry.register(dispatcher);
                     }
                 });
         CommandCompletionSync.register();

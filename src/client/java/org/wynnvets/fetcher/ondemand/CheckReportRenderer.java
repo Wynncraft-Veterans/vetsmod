@@ -317,7 +317,7 @@ final class CheckReportRenderer {
         if (evidence.confirmsReturners()) {
             line.append(Component.literal("Returners").setStyle(VALUE_STYLE));
             String rank = returners.rank();
-            // Never fall back to guild.getRank() here: the stale payload can still name
+            // Never fall back to the payload's own guild rank here: a stale one can still name
             // RECRUITER for a member who was kicked.
             if (rank != null && !rank.isEmpty()) {
                 line.append(rankTail(rank));

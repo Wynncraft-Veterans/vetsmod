@@ -33,7 +33,6 @@
 			"environment": "client"
 		}
 	],
-	"accessWidener": "vetsmod.accessWidener",
 	"depends": {
 		"fabricloader": ">=0.20.0",
 		"minecraft": "~26.4",

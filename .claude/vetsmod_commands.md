@@ -47,10 +47,6 @@ The tables name these kinds of gate:
   rebuilt within a tick of a gate's change.
 - **Runtime gate:** the handler's own test, which prints a refusal and returns.
 
-`CommandRegistry.userIsVet` and `userIsCaptain` are all-true stubs ("TODO: Replace with correct permission
-checks once available"). A node whose only parse gate is one of them is ungated, and the tables below say
-so rather than naming the stub.
-
 What each gate checks:
 
 | Gate | Checks | Home |
@@ -430,8 +426,8 @@ names or the key's own list (`VetsConfigSchema.fixedValuesOf`).
 
 - Register a subcommand in `CommandRegistry.register()`, or give a whole subtree its own `buildCommandTree()` and
   mount it there.
-- Gate with a real predicate from §1's table: `userIsCaptain` and `userIsVet` are all-true stubs. Put a refusal
-  that should explain itself in the handler, since a `.requires` refuses with Fabric's own line.
+- Gate with a predicate from §1's table. Put a refusal that should explain itself in the handler, since a
+  `.requires` refuses with Fabric's own line.
 - Keep a `.requires` under `/wv` cheap and free of side effects, because `CommandCompletionSync` tests every one
   of them each client tick.
 - Give a node that needs an argument after it `.executes(CommandUsage.usage("/wv …"))`, so typing it bare prints a

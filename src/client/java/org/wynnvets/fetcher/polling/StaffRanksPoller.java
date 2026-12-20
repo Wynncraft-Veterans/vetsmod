@@ -215,12 +215,6 @@ public final class StaffRanksPoller {
         }
     }
 
-    /** {@link #parseStaffRanks(String, Long)} for a response that reconciles no live entry. */
-    // Package-private for unit tests. See StaffRanksPollerTest.
-    static void parseStaffRanks(String jsonResponse) {
-        parseStaffRanks(jsonResponse, null);
-    }
-
     /**
      * Replaces the poll map with the response's names, then drops each live entry applied
      * before {@code fetchStartedNanos} whose name the response lacks: a missed

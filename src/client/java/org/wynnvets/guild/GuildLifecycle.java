@@ -67,8 +67,7 @@ public final class GuildLifecycle {
                                 GuildChecker.getResult(),
                                 Models.Guild.isInGuild(),
                                 Models.Guild.getGuildName())
-                        && GuildChecker.clearResultIfContradicted(
-                                true, Models.Guild.getGuildName());
+                        && GuildChecker.clearResultIfContradicted(Models.Guild.getGuildName());
 
         if (player != null && GuildStateManager.playerName.equals(StringUtils.EMPTY)) {
             GuildStateManager.playerName = player.getName().getString();
@@ -217,7 +216,7 @@ public final class GuildLifecycle {
 
         if (inGuild) {
             VetsLogger.info("Guild info now available after recheck: {}", name);
-            boolean cleared = GuildChecker.clearResultIfContradicted(true, name);
+            boolean cleared = GuildChecker.clearResultIfContradicted(name);
             reevaluateGuildState();
             if (cleared) {
                 withdrawContradictedRegistration();

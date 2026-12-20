@@ -113,10 +113,6 @@ public final class AnniSnapshot {
         private Integer ordinal;
         private List<MemberRef> members;
 
-        public int ordinal() {
-            return ordinal != null ? ordinal : 0;
-        }
-
         public List<MemberRef> members() {
             return members != null ? members : Collections.emptyList();
         }
@@ -152,10 +148,6 @@ public final class AnniSnapshot {
 
         public boolean registered() {
             return Boolean.TRUE.equals(registered);
-        }
-
-        public boolean core() {
-            return Boolean.TRUE.equals(core);
         }
 
         public List<RoleEntry> roles() {
@@ -238,10 +230,6 @@ public final class AnniSnapshot {
             return world;
         }
 
-        public String result() {
-            return result;
-        }
-
         public PlayerRef host() {
             return host;
         }
@@ -280,10 +268,6 @@ public final class AnniSnapshot {
     public static final class PlayerRef {
         private String uuid;
         private String username;
-
-        public String uuid() {
-            return uuid;
-        }
 
         public String username() {
             return username;

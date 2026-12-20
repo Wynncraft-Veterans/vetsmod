@@ -115,7 +115,7 @@ public final class ModelRules {
         if (stem != null) {
             Optional<String> parent = ingredientParent(stem);
             if (parent.isPresent()) {
-                return Optional.of(new ModelStub.Ingredient(stem, parent.get()));
+                return Optional.of(new ModelStub.Ingredient(parent.get()));
             }
             if (sections.ingredients().containsKey(stem)) return Optional.empty();
         }

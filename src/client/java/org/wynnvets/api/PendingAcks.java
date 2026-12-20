@@ -72,12 +72,6 @@ final class PendingAcks {
                 : Kind.COMMIT;
     }
 
-    /** {@link #register(Consumer, long, Kind, boolean)} against a server that echoes no ids. */
-    // Package-private for unit tests. See PendingAcksTest and InboundAckRouterTest.
-    synchronized String register(Consumer<JsonObject> callback, long generation, Kind kind) {
-        return register(callback, generation, kind, false);
-    }
-
     /** Registers {@code callback} under a fresh request id and returns the id. See {@link Entry}
      *  for the other arguments. */
     synchronized String register(

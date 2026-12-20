@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -12,6 +14,24 @@ import org.junit.jupiter.api.Test;
  * encoder of ours would write. The banned sets and Wynncraft's glyphs are dropped on both sides.
  */
 class SpoilerCodecTest {
+
+    /** An encoded block and the wrapper around it; the group is the block's content. */
+    private static final Pattern WRAPPED_BLOCK =
+            Pattern.compile(
+                    Pattern.quote(SpoilerCodec.WRAPPER_PREFIX + SpoilerCodec.SPOILER_START)
+                            + "(.*?)"
+                            + Pattern.quote(
+                                    SpoilerCodec.SPOILER_END + SpoilerCodec.WRAPPER_SUFFIX));
+
+    /** {@code encoded} with each wrapped block decoded and back in Discord's form. */
+    private static String toDiscord(String encoded) {
+        return WRAPPED_BLOCK
+                .matcher(encoded)
+                .replaceAll(
+                        block ->
+                                Matcher.quoteReplacement(
+                                        "||" + SpoilerCodec.decodeContent(block.group(1)) + "||"));
+    }
 
     @Test
     void containsPipeSpoiler_nullEmptyAndNoMarker() {
@@ -71,7 +91,7 @@ class SpoilerCodecTest {
     @Test
     void roundTrip_multipleSpoilersPreservesSurroundingText() {
         String original = "before ||a|| middle ||bb|| end";
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
+        assertEquals(original, toDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 
     @Test
@@ -86,7 +106,7 @@ class SpoilerCodecTest {
     void roundTrip_highCodepointViaEscapePath() {
         // U+00FE (254) is the first character past DIRECT_MAX; encoded directly it would be ESCAPE.
         String original = "||\u00FE||";
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
+        assertEquals(original, toDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 
     // Banned characters. Fixtures are built from escapes.
@@ -97,7 +117,7 @@ class SpoilerCodecTest {
         assertFalse(encoded.contains("\u00C1"), "raw U+00C1 in: " + encoded);
         assertFalse(encoded.contains("\uF6C3"), "U+00C1's direct encoding in: " + encoded);
         assertFalse(encoded.contains("\uF700"), "an escape for a hard char in: " + encoded);
-        assertEquals("||okok||", SpoilerCodec.decodeToDiscord(encoded));
+        assertEquals("||okok||", toDiscord(encoded));
     }
 
     @Test
@@ -106,7 +126,7 @@ class SpoilerCodecTest {
         // The encoded form itself: the decoder strips both sets too, so a round trip alone would
         // pass without the encode strip.
         assertEquals(SpoilerCodec.encodeSpoilers("||okok||"), encoded);
-        assertEquals("||okok||", SpoilerCodec.decodeToDiscord(encoded));
+        assertEquals("||okok||", toDiscord(encoded));
     }
 
     @Test
@@ -115,7 +135,7 @@ class SpoilerCodecTest {
         assertTrue(
                 encoded.contains("" + SpoilerCodec.SPOILER_START + SpoilerCodec.SPOILER_END),
                 "not an empty block: " + encoded);
-        assertEquals("||||", SpoilerCodec.decodeToDiscord(encoded));
+        assertEquals("||||", toDiscord(encoded));
     }
 
     @Test
@@ -162,7 +182,7 @@ class SpoilerCodecTest {
     void roundTrip_highestBmpCharStillDecodes() {
         // U+FFFF is digits 3, 3, 1, the largest value an escape may carry.
         String original = "||\uFFFF||";
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
+        assertEquals(original, toDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 
     @Test
@@ -172,14 +192,14 @@ class SpoilerCodecTest {
         // The encoded form itself: the decoder drops it too, so a round trip alone would pass
         // without the encode-side drop, which older decoders rely on.
         assertEquals(SpoilerCodec.encodeSpoilers("||ab||"), encoded);
-        assertEquals("||ab||", SpoilerCodec.decodeToDiscord(encoded));
+        assertEquals("||ab||", toDiscord(encoded));
     }
 
     @Test
     void roundTrip_keepsAnEmojiNewerThanTheJdk() {
         // U+1FA8A is Unicode 17, unassigned to a JDK that predates it, but plane 1 is text.
         String original = "||ok " + new StringBuilder().appendCodePoint(0x1FA8A).toString() + "||";
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
+        assertEquals(original, toDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 
     @Test
@@ -187,7 +207,7 @@ class SpoilerCodecTest {
         String encoded = SpoilerCodec.encodeSpoilers("||a\uD83Db||");
         // As above: the encoded form pins the encode side.
         assertEquals(SpoilerCodec.encodeSpoilers("||ab||"), encoded);
-        assertEquals("||ab||", SpoilerCodec.decodeToDiscord(encoded));
+        assertEquals("||ab||", toDiscord(encoded));
     }
 
     @Test
@@ -204,6 +224,6 @@ class SpoilerCodecTest {
     void roundTrip_cjkCharacterViaEscapePath() {
         // CJK char also exercises the multi-digit base-254 path.
         String original = "||中||"; // 中
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
+        assertEquals(original, toDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 }

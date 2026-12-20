@@ -18,34 +18,39 @@ class StaffRanksPollerTest {
 
     private static final String UUID = "bb171c68-7080-4d02-be7b-cc2d5dcbcd82";
 
+    /** Parses a response that reconciles no live entry. */
+    private static void parse(String body) {
+        StaffRanksPoller.parseStaffRanks(body, null);
+    }
+
     @AfterEach
     void emptyThePollCache() {
-        StaffRanksPoller.parseStaffRanks("[]");
+        parse("[]");
         StaffRanksPoller.clearLiveOverlay();
     }
 
     @Test
     void aNameTheNextResponseLacksIsDroppedAndARepeatedOneKept() {
-        StaffRanksPoller.parseStaffRanks(
+        parse(
                 "[{\"username\": \"Metrafish\", \"rank\": \"Chief\"},"
                         + " {\"username\": \"Holidaze\", \"rank\": \"strategist\"}]");
         assertEquals(Optional.of("strategist"), StaffRanksPoller.confirmedRankFor("holidaze"));
 
-        StaffRanksPoller.parseStaffRanks("[{\"username\": \"Metrafish\", \"rank\": \"chief\"}]");
+        parse("[{\"username\": \"Metrafish\", \"rank\": \"chief\"}]");
         assertEquals(Optional.of("chief"), StaffRanksPoller.confirmedRankFor("METRAFISH"));
         assertEquals(Optional.empty(), StaffRanksPoller.confirmedRankFor("Holidaze"));
     }
 
     @Test
     void anUnparseableBodyLeavesThePreviousResponseInPlace() {
-        StaffRanksPoller.parseStaffRanks("[{\"username\": \"Metrafish\", \"rank\": \"owner\"}]");
-        StaffRanksPoller.parseStaffRanks("not json at all");
+        parse("[{\"username\": \"Metrafish\", \"rank\": \"owner\"}]");
+        parse("not json at all");
         assertEquals(Optional.of("owner"), StaffRanksPoller.confirmedRankFor("Metrafish"));
     }
 
     @Test
     void aRetiredCaptainIsNotKept() {
-        StaffRanksPoller.parseStaffRanks("[{\"username\": \"Wenweia\", \"rank\": \"captain\"}]");
+        parse("[{\"username\": \"Wenweia\", \"rank\": \"captain\"}]");
         assertEquals(Optional.empty(), StaffRanksPoller.confirmedRankFor("Wenweia"));
     }
 
@@ -53,8 +58,7 @@ class StaffRanksPollerTest {
 
     @Test
     void anOnlineFrameStillWinsOverAStalePollEntry() {
-        StaffRanksPoller.parseStaffRanks(
-                "[{\"username\": \"Metrafish\", \"rank\": \"strategist\"}]");
+        parse("[{\"username\": \"Metrafish\", \"rank\": \"strategist\"}]");
         StaffRanksPoller.applyLiveStaffEvent("Metrafish", UUID, "chief", true);
         assertEquals(Optional.of("chief"), StaffRanksPoller.confirmedRankFor("metrafish"));
     }
@@ -87,7 +91,7 @@ class StaffRanksPollerTest {
 
     @Test
     void aNamelessOfflineRemovesTheEntryByUuid() {
-        StaffRanksPoller.parseStaffRanks("[{\"username\": \"Metrafish\", \"rank\": \"chief\"}]");
+        parse("[{\"username\": \"Metrafish\", \"rank\": \"chief\"}]");
         StaffRanksPoller.applyLiveStaffEvent("Metrafish", UUID, "chief", true);
         StaffRanksPoller.applyLiveStaffEvent(
                 null, UUID.toUpperCase(java.util.Locale.ROOT), null, false);
@@ -104,8 +108,7 @@ class StaffRanksPollerTest {
 
     @Test
     void clearLiveOverlayEmptiesOnlyTheOverlay() {
-        StaffRanksPoller.parseStaffRanks(
-                "[{\"username\": \"Holidaze\", \"rank\": \"strategist\"}]");
+        parse("[{\"username\": \"Holidaze\", \"rank\": \"strategist\"}]");
         StaffRanksPoller.applyLiveStaffEvent("Metrafish", UUID, "chief", true);
         StaffRanksPoller.clearLiveOverlay();
         assertEquals(Optional.empty(), StaffRanksPoller.confirmedRankFor("Metrafish"));

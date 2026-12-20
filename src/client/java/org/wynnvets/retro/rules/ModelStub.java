@@ -76,10 +76,9 @@ public sealed interface ModelStub {
      * An ingredient's row in {@code retro.yml}'s {@code ingredients}: a stub that only names
      * {@code parent} as its parent.
      *
-     * @param stem the ingredient's model stem
      * @param parent the item model the stub parents, vanilla's or one the pack writes
      */
-    record Ingredient(String stem, String parent) implements ModelStub {
+    record Ingredient(String parent) implements ModelStub {
         @Override
         public String rule() {
             return "ingredients";

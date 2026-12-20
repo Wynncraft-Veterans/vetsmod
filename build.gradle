@@ -1,6 +1,5 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
-	id 'maven-publish'
 	id 'com.diffplug.spotless' version "${spotless_version}"
 }
 
@@ -26,8 +25,6 @@ repositories {
 
 loom {
 	splitEnvironmentSourceSets()
-
-	accessWidenerPath = file("src/main/resources/vetsmod.accessWidener")
 
 	mods {
 		"vetsmod" {
@@ -212,17 +209,4 @@ jar {
 // See local.gradle.example for the pattern.
 if (file('local.gradle').exists()) {
 	apply from: 'local.gradle'
-}
-
-publishing {
-	publications {
-		create("mavenJava", MavenPublication) {
-			artifactId = project.archives_base_name
-			from components.java
-		}
-	}
-
-	// Where `publish` uploads to: nowhere.
-	repositories {
-	}
 }
