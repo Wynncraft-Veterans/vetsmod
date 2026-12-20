@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
  * walk order that feeds it.</p>
  *
  * <p>The two {@code …Font} cases at the end pin the field
- * {@code org.wynnvets.chat.rewriter.ServerGuildChatRewriter ServerGuildChatRewriter} reads: it
+ * {@link org.wynnvets.chat.rewriter.ServerGuildChatRewriter ServerGuildChatRewriter} reads: it
  * selects the pill fragments of a chat line by comparing each resolved style's {@code font}
  * against {@code banner/pill}, so which span carries that font decides whether the pill
  * renders.</p>
