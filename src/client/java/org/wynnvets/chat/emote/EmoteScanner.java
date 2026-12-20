@@ -10,7 +10,7 @@ import java.util.List;
  * <p>A {@code :name:} token follows wynnmod's {@code EmojiFeature.injectEmojis}, so both mods
  * agree on what a token is. A run is scanned for tokens only if it has at least two colons. A
  * token needs no word boundary around it, and the closing colon of a name no row has opens the
- * next candidate, so {@code a:b:smile:} finds {@code :smile:} and {@code 12:30:45} finds
+ * next candidate, so {@code a:zz:smile:} finds {@code :smile:} and {@code 12:30:45} finds
  * nothing. Discord's {@code :x::skin-tone-N:} is one token: the tone is folded into
  * {@code x}'s span, where it draws nothing, as a toned emoji draws as its base.</p>
  *

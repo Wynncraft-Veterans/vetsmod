@@ -10,9 +10,9 @@ import net.minecraft.network.chat.Style;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link GuildLineBody#baseStyle}, the style
- * {@code org.wynnvets.chat.rewriter.GuildEmoteRewriter GuildEmoteRewriter} draws a rebuilt
- * native body in. The body is the server's own colour only when its plain fragments agree on
+ * Tests for {@link GuildLineBody#header} and {@link GuildLineBody#baseStyle}, the header and the
+ * body style {@link org.wynnvets.chat.rewriter.GuildEmoteRewriter GuildEmoteRewriter} rebuilds a
+ * native line with. The body is the server's own colour only when its plain fragments agree on
  * it. By the time a rewriter sees a native line, Wynntils' mention highlighting has split the
  * player's name out in its own colour, and taking that colour would paint the whole body.
  */
@@ -35,6 +35,19 @@ class GuildLineBodyTest {
 
     private static Style baseStyle(Component root) {
         return GuildLineBody.baseStyle(root, HEADER.length(), FALLBACK);
+    }
+
+    @Test
+    void aHeader_endsInOneSpace_evenWhenTheServerWrappedTheLineAfterIt() {
+        Component line = line(Component.literal("hello").setStyle(BODY));
+        assertEquals(HEADER, GuildLineBody.header(line, HEADER.length()).getString());
+
+        String name = "Rank Name:";
+        Component wrapped =
+                Component.empty()
+                        .append(Component.literal(name).setStyle(HEADER_STYLE))
+                        .append(Component.literal("\nhello").setStyle(BODY));
+        assertEquals(HEADER, GuildLineBody.header(wrapped, name.length()).getString());
     }
 
     @Test

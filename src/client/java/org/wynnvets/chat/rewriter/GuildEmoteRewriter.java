@@ -23,11 +23,11 @@ import org.wynnvets.guild.GuildStateManager;
  * one ({@link GuildLineBody}): interactive fragments such as an item share kept, the server's
  * continuations stripped, spoilers decoded, so a line with both never reaches
  * {@link SpoilerRewriter}, whose path across fragments drops an item's hover. Its text keeps the
- * server's colour, from the first plain fragment of the body. It is dispatched with the guild
- * badge's style for its wrap markers and no badge of its own, since it already has the server's.
- * As with {@link ServerGuildChatRewriter}'s lines, the dispatch passes Wynntils again, so a
- * mention in it chimes twice, and from inside a packet's task it is queued, so it can land after
- * a later line of the same batch.</p>
+ * server's colour when its plain fragments share one ({@link GuildLineBody#baseStyle}). It is
+ * dispatched with the guild badge's style for its wrap markers and no badge of its own, since it
+ * already has the server's. As with {@link ServerGuildChatRewriter}'s lines, the dispatch passes
+ * Wynntils again, so a mention in it chimes twice, and from inside a packet's task it is queued,
+ * so it can land after a later line of the same batch.</p>
  */
 public final class GuildEmoteRewriter {
 

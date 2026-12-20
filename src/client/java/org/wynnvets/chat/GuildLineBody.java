@@ -20,7 +20,8 @@ public final class GuildLineBody {
 
     /**
      * The fragments before the body, each in its own resolved style, so the badge, pill and name
-     * keep their fonts, colours and hovers.
+     * keep their fonts, colours and hovers. It always ends in a space: when the server wrapped the
+     * line right after the name, the wrap stood for that space, and {@link #extract} strips it.
      *
      * @param root the original chat Component
      * @param bodyCharStart char offset in the flattened string where the body begins
@@ -31,6 +32,7 @@ public final class GuildLineBody {
         for (NickResolver.FlatPart part : parts(root, bodyCharStart, false)) {
             result.append(Component.literal(part.text()).setStyle(part.style()));
         }
+        if (!result.getString().endsWith(" ")) result.append(" ");
         return result;
     }
 

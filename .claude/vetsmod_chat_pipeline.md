@@ -81,7 +81,7 @@ Two trade-offs, both shared by `ServerGuildChatRewriter`'s lines: the re-dispatc
 ### GuildLineBody
 [GuildLineBody](../src/client/java/org/wynnvets/chat/GuildLineBody.java)
 
-A native guild line cut where its body starts, for the two rewriters that rebuild one, `ServerGuildChatRewriter` and `GuildEmoteRewriter`. Each method flattens the line through `NickResolver.flattenComponent` and splits the fragment the offset falls inside. `header(root, bodyCharStart)` is the fragments before the body, each in its own resolved style; `baseStyle(root, bodyCharStart, fallback)` is the one style the body's fragments that are neither interactive nor wrap structure share, else the fallback; `extract(root, bodyCharStart, defaultStyle, emotes)` is the body, with click and hover fragments kept and the rest through `MessageBodyFormatter.formatMessageBody(…, emotes)` (§6). `extract` is the old private `ServerGuildChatRewriter.extractBodyComponent`, moved here with the `emotes` parameter; it keeps a hover fragment that holds a newline and a marker verbatim, as it always did.
+A native guild line cut where its body starts, for the two rewriters that rebuild one, `ServerGuildChatRewriter` and `GuildEmoteRewriter`. Each method flattens the line through `NickResolver.flattenComponent` and splits the fragment the offset falls inside. `header(root, bodyCharStart)` is the fragments before the body, each in its own resolved style, ending in a space even when the server wrapped the line right after the name; `baseStyle(root, bodyCharStart, fallback)` is the one style the body's fragments that are neither interactive nor wrap structure share, else the fallback; `extract(root, bodyCharStart, defaultStyle, emotes)` is the body, with click and hover fragments kept and the rest through `MessageBodyFormatter.formatMessageBody(…, emotes)` (§6). `extract` is the old private `ServerGuildChatRewriter.extractBodyComponent`, moved here with the `emotes` parameter; it keeps a hover fragment that holds a newline and a marker verbatim, as it always did.
 
 ### SpoilerRewriter
 [SpoilerRewriter](../src/client/java/org/wynnvets/chat/rewriter/SpoilerRewriter.java)
@@ -97,16 +97,16 @@ the colon is the name — and two public entry points over it:
 
 | | `parse` | `parseServerLine` |
 |---|---|---|
-| callers | `EncourageUpdateRewriter`, `StaffGuildAlertRewriter` | `ServerGuildChatRewriter` |
-| `null` input | returns `null` | not accepted: its one caller never passes `null` |
+| callers | `EncourageUpdateRewriter`, `StaffGuildAlertRewriter` | `ServerGuildChatRewriter`, `GuildEmoteRewriter` |
+| `null` input | returns `null` | not accepted: its two callers never pass `null` |
 | the body | trimmed substring | char offset the caller slices |
 | rank indicator | discarded | returned, carries the pill |
 | after the colon | `trim()`, so `<= U+0020` at both ends — not `strip()` | past literal `' '` only, leading only |
 
 The last three differences are deliberate, not drift, and the class Javadoc carries
-the same table. `ServerGuildChatRewriter` rebuilds its line from the original
-`Component` tree, so it needs an offset that still lines up with the tree's own
-character positions — which a trimmed substring cannot give it. Pinned by
+the same table. `parseServerLine`'s callers rebuild the line from the original
+`Component` tree, so they need an offset that still lines up with the tree's own
+character positions — which a trimmed substring cannot give them. Pinned by
 `GuildChatLineTest`; the body-offset row only shows up when the character after
 the colon is a tab or a newline.
 

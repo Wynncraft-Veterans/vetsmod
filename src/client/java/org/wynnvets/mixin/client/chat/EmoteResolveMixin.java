@@ -18,9 +18,10 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * {@code addMessage(Component, MessageSignature, GuiMessageSource, GuiMessageTag)} builds, as it
  * is stored: the record is built again around the resolved line. That is after any
  * {@code @ModifyArg} on its constructor, wynnmod's emoji included, so wynnmod's emoji win by the
- * order of the code. Every later read of the line uses the resolved one: the message list, a
- * refresh or rescale, the log and narration. The mixin targets the class, so it runs on vanilla's
- * component and on each of Wynntils' Chat Tabs components.</p>
+ * order of the code. Every later read of the stored line uses the resolved one: the message list,
+ * a refresh or rescale, and the log. The narrator is handed the line itself, so it reads a token's
+ * text. The mixin targets the class, so it runs on vanilla's component and on each of Wynntils'
+ * Chat Tabs components.</p>
  *
  * <p>Until a pending segment has been built ({@link EmoteFormatter#emittedAny()}) no line can hold
  * one, so a player who has never turned emotes on pays one read per line.</p>

@@ -26,9 +26,9 @@ import net.minecraft.resources.Identifier;
  *       the joiner as nothing and the rest as plain text. {@link EmoteResolver} turns it into the
  *       emote when the line reaches the chat HUD, after wynnmod has replaced the tokens it knows,
  *       so wynnmod's emoji win. Without the joiner a bare {@code :eyes:} part would read as the end
- *       of a line's header to Wynntils' mention and coordinate highlighting, which stop there. A
- *       token is at least four characters, wider than the glyph that replaces it, so a line
- *       wrapped around it never grows.</li>
+ *       of a line's header to Wynntils' mention and coordinate highlighting, which stop there. The
+ *       narrowest token, such as {@code :a:}, is 10 units wide and the glyph that replaces it 8,
+ *       so a line wrapped around it never grows.</li>
  * </ul>
  *
  * <p>Every span gets a two-line hover, {@code :name:} and its source in dark grey, and is never

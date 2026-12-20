@@ -295,7 +295,7 @@ The trigger leaves:
   waits for Wynncraft's pack), the reason it stopped if it did, the last generation's one-line summary (or "Not
   built this session."), a gray "Parts off: <part>, …" line while any is off, and, while retro has switched any,
   a gray "Wynntils settings switched: <feature> <setting> <value>, …" line read from `retroWynntilsSnapshot`.
-- `emotesDump` — `EmoteDebugCommands.dump`: "Emotes: on" or "off"; "Drawn in vets chat now: yes" or "no" (that is, `ExtrasEmotes.applies()`); "emoji.tsv: N single, N sequence, N none" and "emotes.tsv: N vetscord emotes" from `EmojiTable`'s rows; then each vetscord emote, with its glyph, `:name:`, "also <aliases>" and `U+XXXX`, or "No custom emotes."
+- `emotesDump` — `EmoteDebugCommands.dump`: "Emotes: on" or "off"; "Drawn in vets chat now: yes" or "no" (that is, `ExtrasEmotes.applies()`); "emoji.tsv: N single, N sequence, N none" and "emotes.tsv: N vetscord emotes" from `EmojiTable`'s rows; then each vetscord emote, with its glyph, `:name:`, "also <aliases>" and `U+XXXX`, or "No custom emotes." Left off the `/wv help debug trigger` page on purpose, as `/wv extras` is unlisted.
 
 **The anni debug harness** under `/wv debug tree anni` has the literals `snapshot`, `guess`, `external`,
 `time`, `zone`, `flash`, `mode`, `scrollspot`, `alert`, `rsvp` and `registry`. Every node above a required
