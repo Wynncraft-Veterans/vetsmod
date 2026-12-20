@@ -2977,6 +2977,10 @@ Test: [`ItemDefinitionsTest.java`](../src/test/java/org/wynnvets/items/ItemDefin
   - `ItemDefinitions.isLegacy("Hallowynn Mask")` is true
   - `ItemDefinitions.isLegacy("hallowynn mask")` is true (the entry has `(?i)`)
   - `ItemDefinitions.isLegacy("Replica Hallowynn Mask")` is false
+- **`wynnterFairItemsAreLegacyButTheCookieIsNot`**: A name that starts with "Wynnter Fair" is legacy, except the "Wynnter Fair Cookie", a current item the fair sells.
+  - `ItemDefinitions.isLegacy("Wynnter Fair Cookie")` is false
+  - `ItemDefinitions.isLegacy("wynnter fair cookie")` is false (the entry has `(?i)`, so its exemption folds case too)
+  - `ItemDefinitions.isLegacy("Wynnter Fair Probe")` is true (only the cookie is exempt)
 - **`galleonsGraveyardPassIsLegacyButTheSeaskipperTicketElementIsNot`**: A real "Galleon's Graveyard Pass" is legacy, the Seaskipper menu's "Galleon's Graveyard Pass for 16" ticket element (cost suffix) is not.
   - `ItemDefinitions.isLegacy("Galleon's Graveyard Pass")` is true
   - `ItemDefinitions.isLegacy("galleon's graveyard pass")` is true (the entry has `(?i)`)
@@ -2987,6 +2991,11 @@ Test: [`ItemDefinitionsTest.java`](../src/test/java/org/wynnvets/items/ItemDefin
   - `ItemDefinitions.isLegacy("Selchar Boat Pass")` is true (a real pass)
   - `ItemDefinitions.isLegacy("Some Island Boat Pass")` is true
   - `ItemDefinitions.isLegacy("Selchar Boat Pass for 16" + U+00B2)` is false
+- **`everyPartyFinderViewIsABlockedScreen`**: The Party Finder's four views, titled with a spacer and one glyph, are blocked screens; its match-found screen is not.
+  - `ItemDefinitions.isBlockedScreenTitle(U+CFFE4 + U+E03F)` (Queue, the title in an item dump) is true
+  - the same with U+E03D (Create), U+E03E (Join) and U+E040 (Search) in place of U+E03F is true (3 assertions)
+  - `ItemDefinitions.isBlockedScreenTitle(U+CFFE0 + U+E041)` (match found) is false
+  - `ItemDefinitions.isBlockedScreenTitle(U+CFFE4 + U+E03F + " Bob")` is false (the pattern must match the whole title)
 - **`blockBankIsAnInventorySuppressor`**: "Block Bank" is an inventory suppressor; case variants, longer names and near names are not.
   - `ItemDefinitions.isInventorySuppressor("Block Bank")` is true (real-file entry `^Block Bank$`)
   - `ItemDefinitions.isInventorySuppressor("block bank")` is false (no `(?i)`)

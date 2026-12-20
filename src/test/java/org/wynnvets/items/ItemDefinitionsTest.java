@@ -438,6 +438,15 @@ class ItemDefinitionsTest {
                 "the replica is a current item and must not ride on the original's entry");
     }
 
+    @Test
+    void wynnterFairItemsAreLegacyButTheCookieIsNot() {
+        assertFalse(
+                ItemDefinitions.isLegacy("Wynnter Fair Cookie"),
+                "a current item, sold at the fair for Craftmas Gifts");
+        assertFalse(ItemDefinitions.isLegacy("wynnter fair cookie"), "(?i)");
+        assertTrue(ItemDefinitions.isLegacy("Wynnter Fair Probe"), "only the cookie is exempt");
+    }
+
     // ----- Boat passes versus the Seaskipper menu's ticket UI element -----
 
     @Test
@@ -459,6 +468,22 @@ class ItemDefinitionsTest {
                 ItemDefinitions.isLegacy("Selchar Boat Pass for 16\u00B2"),
                 "a cost suffix ends the name past 'Boat Pass', so the suffix-anchored entry "
                         + "never matched a ticket element either");
+    }
+
+    // ----- Blocked screens titled with glyphs (Party Finder) -----
+
+    @Test
+    void everyPartyFinderViewIsABlockedScreen() {
+        // A spacer, then the view's glyph. Queue's title is from an item dump.
+        assertTrue(ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE03F"), "Queue");
+        assertTrue(ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE03D"), "Create");
+        assertTrue(ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE03E"), "Join");
+        assertTrue(ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE040"), "Search");
+        assertFalse(
+                ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE0\uE041"),
+                "the match-found screen, the next glyph along");
+        assertFalse(
+                ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE03F Bob"), "full match only");
     }
 
     // ----- Inventory suppressors (Block Bank) -----

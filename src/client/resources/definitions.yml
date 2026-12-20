@@ -222,8 +222,8 @@ not_pedestal:
 
 # ---- Where detection is off --------------------------------------------------
 
-# Screen titles in which no item is treated as legacy: menus that reuse glints and
-# armour shells as buttons.
+# Screen titles in which no item is treated as legacy: menus that reuse glints,
+# armour shells and legacy names as buttons.
 blocked_screen_titles:
   - "^Available .* Locations$"
   - "^Background Song$"
@@ -234,6 +234,9 @@ blocked_screen_titles:
   - "^Permission Groups$"
   - "^Permissions for .*$"
   - "^Select a Song$"
+  # The Party Finder's Create, Join, Queue and Search views, whose whole title is a
+  # spacer and one glyph of Wynncraft's interface font.
+  - '^.[\x{E03D}-\x{E040}]$'
 
 # Items that switch detection off for every item while one is anywhere in the
 # player's inventory (the Block Bank is carried in housing edit mode).
