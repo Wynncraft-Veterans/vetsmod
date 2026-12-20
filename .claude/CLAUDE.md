@@ -256,6 +256,10 @@ Two gates run on the Java side, both enforced in CI before the build step.
 
 **Javadoc references — `-Xdoclint:reference/private`.** An unresolvable `{@link}`, `@see`, `{@value}` or `@throws` target, or an `@param` naming a parameter that isn't there, is a compile **error**. Deliberately only the `reference` group: `html` would reject `PillCodec`'s hand-built `<table border="1">` and `missing` would light up most of the repo.
 
+A third gate covers every file, not just Java:
+
+**Leaks — `leakCheck`.** The repo is public, so the build fails if a file git would commit holds a Windows home-folder path or the developer's own account name. Sample text and docs use a stock name such as `Steve`. The gate reads the account name from the machine, so it never appears in the repo; on CI only the path rule runs. It is wired into `check`, so `./gradlew build` runs it and `./gradlew test` alone does not, and it does not read commit messages. `build.gradle` says how to give it other words.
+
 Consequences worth knowing before you edit:
 
 - **No import exists only for a Javadoc `{@link}`.** The next rule is why: a cross-package reference is written fully qualified, so an IDE "optimize imports" strips nothing a Javadoc needs. An import that only a `{@link}` uses is a defect to convert: an optimizer that does not read Javadoc strips it, and the reference gate then fails the build.

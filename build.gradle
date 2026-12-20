@@ -192,6 +192,38 @@ spotless {
 	}
 }
 
+// Leak gate. The repo is public, so `leakCheck` (wired into `check`, and so into `build`) fails on
+// a Windows home-folder path, or the developer's own account name, in any file git would commit.
+// The name comes from the machine, because writing it here would publish it. CI runs under a stock
+// account, so only the path rule applies there. If your account name is an ordinary word, or you
+// want other words caught, set privateWords (comma-separated) in ~/.gradle/gradle.properties: it
+// replaces the account name.
+def leakCheck = tasks.register('leakCheck') {
+	group = 'verification'
+	description = 'Fails if a file git would commit holds a private name or a home-folder path.'
+	def repo = projectDir
+	def words = findProperty('privateWords') ?: (System.getenv('CI') ? '' : System.getProperty('user.name'))
+	onlyIf('this is a git checkout') { new File(repo, '.git').exists() }
+	doLast {
+		def patterns = [/[A-Z]:[\\\/]+Users[\\\/]+[A-Z0-9]/]
+		patterns += words.split(',')*.trim().findAll().collect {
+			"(^|[^A-Z])${it.replaceAll(/[^A-Za-z0-9]/, '.')}([^A-Z]|\$)".toString()
+		}
+		// --untracked adds new files and still skips ignored ones, such as local.gradle.
+		def git = (['git', 'grep', '--untracked', '-I', '-n', '-i', '-E']
+				+ patterns.collectMany { ['-e', it] }).execute(null, repo)
+		def hits = new StringBuilder()
+		def errors = new StringBuilder()
+		git.waitForProcessOutput(hits, errors)
+		if (git.exitValue() == 0) {
+			throw new GradleException("Private name or home-folder path in files git would commit:\n$hits")
+		}
+		// 1 is "no match"; anything else means nothing was checked.
+		if (git.exitValue() != 1) throw new GradleException("leakCheck could not run git grep: $errors")
+	}
+}
+tasks.named('check') { dependsOn leakCheck }
+
 test {
 	useJUnitPlatform()
 	testLogging {
