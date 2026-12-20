@@ -51,32 +51,32 @@ class RankChangeListenerTest {
 
     @Test
     void wasRecent_tellsEveryFieldApart() {
-        RankChangeListener.recordRecent("captain", "metrafish", "Captain", "Recruit");
-        assertTrue(RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Recruit"));
+        RankChangeListener.recordRecent("wenweia", "metrafish", "Captain", "Recruit");
+        assertTrue(RankChangeListener.wasRecent("wenweia", "metrafish", "Captain", "Recruit"));
         assertFalse(
-                RankChangeListener.wasRecent("other", "metrafish", "Captain", "Recruit"), "actor");
+                RankChangeListener.wasRecent("nazzae", "metrafish", "Captain", "Recruit"), "actor");
         assertFalse(
-                RankChangeListener.wasRecent("captain", "holidaze", "Captain", "Recruit"),
+                RankChangeListener.wasRecent("wenweia", "holidaze", "Captain", "Recruit"),
                 "target");
         assertFalse(
-                RankChangeListener.wasRecent("captain", "metrafish", "Chief", "Recruit"),
+                RankChangeListener.wasRecent("wenweia", "metrafish", "Chief", "Recruit"),
                 "old rank");
         assertFalse(
-                RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Captain"),
+                RankChangeListener.wasRecent("wenweia", "metrafish", "Captain", "Captain"),
                 "new rank");
     }
 
     @Test
     void prune_removesEntriesPastTtl() {
-        RankChangeListener.recordRecent("captain", "metrafish", "Captain", "Captain");
-        assertTrue(RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Captain"));
+        RankChangeListener.recordRecent("wenweia", "metrafish", "Captain", "Captain");
+        assertTrue(RankChangeListener.wasRecent("wenweia", "metrafish", "Captain", "Captain"));
 
         // Drive `now` past the TTL boundary without sleeping — prune() takes
         // `now` as a parameter precisely so we can test the expiry rule.
         long ttlMs = TimeUnit.SECONDS.toMillis(30);
         RankChangeListener.prune(System.currentTimeMillis() + ttlMs + 1_000L);
 
-        assertFalse(RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Captain"));
+        assertFalse(RankChangeListener.wasRecent("wenweia", "metrafish", "Captain", "Captain"));
     }
 
     @Test
@@ -84,15 +84,15 @@ class RankChangeListenerTest {
         // MAX_DEDUP_ENTRIES = 50. Fill it, then add one more; the first
         // fingerprint should be evicted and the newest retained.
         for (int i = 0; i < 50; i++) {
-            RankChangeListener.recordRecent("a" + i, "t", "Captain", "Captain");
+            RankChangeListener.recordRecent("a" + i, "metrafish", "Captain", "Captain");
         }
-        assertTrue(RankChangeListener.wasRecent("a0", "t", "Captain", "Captain"));
+        assertTrue(RankChangeListener.wasRecent("a0", "metrafish", "Captain", "Captain"));
 
-        RankChangeListener.recordRecent("a50", "t", "Captain", "Captain");
+        RankChangeListener.recordRecent("a50", "metrafish", "Captain", "Captain");
 
-        assertFalse(RankChangeListener.wasRecent("a0", "t", "Captain", "Captain"));
-        assertTrue(RankChangeListener.wasRecent("a50", "t", "Captain", "Captain"));
+        assertFalse(RankChangeListener.wasRecent("a0", "metrafish", "Captain", "Captain"));
+        assertTrue(RankChangeListener.wasRecent("a50", "metrafish", "Captain", "Captain"));
         // A mid-deque entry that wasn't first-in should still be present.
-        assertTrue(RankChangeListener.wasRecent("a25", "t", "Captain", "Captain"));
+        assertTrue(RankChangeListener.wasRecent("a25", "metrafish", "Captain", "Captain"));
     }
 }

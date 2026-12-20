@@ -106,7 +106,7 @@ Three gates run in `./gradlew build` and in CI.
 
 **Javadoc references — `-Xdoclint:reference/private`.** An unresolvable `{@link}`, `@see`, `{@value}` or `@throws` target, or an `@param` naming a parameter that isn't there, is a compile **error**.
 
-**Leaks — `leakCheck`.** The repo is public, so the build fails if a file git would commit holds a Windows home-folder path or the developer's own account name. Tests and docs use `Steve` and random UUIDs; where a real account is useful, use `Metrafish`, `Holidaze`, `Nazzae`, `Wenweia`, `Salted`, `Jumla` or `Grian`, which the gate always allows. The gate reads the account name from the machine, so it never appears in the repo; on CI only the path rule runs. `./gradlew test` alone does not run it, and it does not read commit messages. `build.gradle` says how to give it other words.
+**Leaks — `leakCheck`.** The repo is public, so the build fails if a file git would commit holds a Windows home-folder path or the developer's own account name. The gate always allows the real players listed under [Example names](#example-names). It reads the account name from the machine, so it never appears in the repo; on CI only the path rule runs. `./gradlew test` alone does not run it, and it does not read commit messages. `build.gradle` says how to give it other words.
 
 Consequences worth knowing before you edit:
 
@@ -115,6 +115,22 @@ Consequences worth knowing before you edit:
 - **Every case fold passes `Locale.ROOT`.** `LocaleFoldTripwireTest` fails the build on a bare `toLowerCase()` or `toUpperCase()` anywhere under `src/main/java` or `src/client/java`, comments included. Under a Turkish or Azeri default locale the bare fold turns `I` into a dotless `ı` and `i` into a dotted `İ`.
 - **Changing `org.gradle.jvmargs` needs `./gradlew --stop`** or you are testing the old daemon's flags.
 - **`git blame` over the reformat.** `.git-blame-ignore-revs` holds the reformat commit, but each clone has to be told once: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
+## Example names
+
+Tests, docs and code examples take their names from this list:
+
+| For | Use |
+|---|---|
+| A made-up player (the default) | `Steve`, `Alex`, `Zuri`, `Sunny`, `Noor`, `Makena`, `Kai`, `Efe`, `Ari`, with random UUIDs |
+| A real player in VETS, where a real account is useful | `Wenweia`, `Nazzae`, `Metrafish`, `Holidaze` |
+| A real player outside VETS | `Grian`, `Salted`, `Jumla` |
+| Our guild | Returners [VETS] |
+| Another guild | TCM, Wynn or WCT; WynnContentTeam [WCT] where the full name shows |
+
+- A player's former name is `Old` and the name: `OldSteve`.
+- Another name is fine where its spelling is the point (`Ironclad` for its capital I, a 16-character name), or where it says which case an entry stands for (`Offline`, `Broken`).
+- `Nobody` [NONE] is a real system guild, the owner of a territory that has none at the start of a season. Use it only for that, never for an unknown player.
 
 ## External name-resolution providers
 

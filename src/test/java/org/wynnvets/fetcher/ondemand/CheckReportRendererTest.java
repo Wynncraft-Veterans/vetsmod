@@ -39,8 +39,9 @@ class CheckReportRendererTest {
 
     private static User otherGuildUser() {
         return user(
-                "{\"uuid\": \"11111111-2222-3333-4444-555555555555\", \"name\": \"Other Guild\","
-                        + " \"prefix\": \"OTH\", \"rank\": \"RECRUIT\"}");
+                "{\"uuid\": \"11111111-2222-3333-4444-555555555555\","
+                        + " \"name\": \"WynnContentTeam\", \"prefix\": \"WCT\","
+                        + " \"rank\": \"RECRUIT\"}");
     }
 
     private static ReturnersMembership in(String rank) {
@@ -99,14 +100,14 @@ class CheckReportRendererTest {
     @Test
     void otherGuildIn_withRank() {
         assertEquals(
-                "Guild: Other Guild  [OTH]  -  Captain",
+                "Guild: WynnContentTeam  [WCT]  -  Captain",
                 guild(otherGuildUser(), new GuildEvidence(ABSENT, in("Captain"), false)));
     }
 
     @Test
     void otherGuildIn_rankUnreadable_showsGuildNoRank() {
         assertEquals(
-                "Guild: Other Guild  [OTH]",
+                "Guild: WynnContentTeam  [WCT]",
                 guild(otherGuildUser(), new GuildEvidence(ABSENT, in(null), false)));
     }
 
@@ -120,7 +121,7 @@ class CheckReportRendererTest {
     @Test
     void otherGuildUnknown_showsCachedTail_noRank() {
         assertEquals(
-                "Guild: Other Guild  [OTH]  (cached)",
+                "Guild: WynnContentTeam  [WCT]  (cached)",
                 guild(otherGuildUser(), new GuildEvidence(ABSENT, UNKNOWN, false)));
     }
 
@@ -206,7 +207,7 @@ class CheckReportRendererTest {
     @Test
     void hiatus_otherGuildRosterIn_showsNowInGuildStale() {
         assertEquals(
-                HIATUS_BASE + " - now in Other Guild; role may be stale)",
+                HIATUS_BASE + " - now in WynnContentTeam; role may be stale)",
                 discord(
                         hiatusSnapshot(),
                         otherGuildUser(),

@@ -196,7 +196,7 @@ class NameResolverTest {
 
     @Test
     void findLegacyName_unknownInputIsReturnedUnchanged() {
-        assertEquals("Nobody", NameResolver.findLegacyName(ROSTER, "Nobody"));
+        assertEquals("Steve", NameResolver.findLegacyName(ROSTER, "Steve"));
     }
 
     // ----- Fail-open on every malformed payload -----

@@ -124,7 +124,9 @@ class NoAspectsFilterTest {
         // Both directions matter: an empty opt-out list means nobody opted out,
         // and an empty roster map means the wapi fetch failed. Neither may
         // block the distribution.
-        assertTrue(NoAspectsFilter.buildExcludedNames(Set.of(), Map.of(NORMALISED, "A")).isEmpty());
+        assertTrue(
+                NoAspectsFilter.buildExcludedNames(Set.of(), Map.of(NORMALISED, "Metrafish"))
+                        .isEmpty());
         assertTrue(NoAspectsFilter.buildExcludedNames(Set.of(NORMALISED), Map.of()).isEmpty());
         assertTrue(NoAspectsFilter.buildExcludedNames(Set.of(), Map.of()).isEmpty());
     }

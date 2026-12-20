@@ -29,19 +29,18 @@ class WynntilsEventListenerTest {
     @Test
     void twoSpoilersFromOneSenderAreTwoLines() {
         String first = SpoilerCodec.encodeSpoilers("||boss is at X||");
-        WynntilsEventListener.recordSentFingerprint("SpoilerSteve", first);
-        assertTrue(WynntilsEventListener.wasSentRecently("SpoilerSteve", first));
+        WynntilsEventListener.recordSentFingerprint("Alex", first);
+        assertTrue(WynntilsEventListener.wasSentRecently("Alex", first));
         assertFalse(
                 WynntilsEventListener.wasSentRecently(
-                        "SpoilerSteve", SpoilerCodec.encodeSpoilers("||omw||")));
+                        "Alex", SpoilerCodec.encodeSpoilers("||omw||")));
     }
 
     @Test
     void theLineAfterAnItemShareIsItsOwn() {
-        WynntilsEventListener.recordSentFingerprint("ItemSteve", ITEM_SHARE);
-        assertTrue(WynntilsEventListener.wasSentRecently("ItemSteve", ITEM_SHARE));
-        assertFalse(WynntilsEventListener.wasSentRecently("ItemSteve", "anyone want this?"));
-        assertFalse(
-                WynntilsEventListener.wasSentRecently("ItemSteve", Character.toString(0xF0043)));
+        WynntilsEventListener.recordSentFingerprint("Zuri", ITEM_SHARE);
+        assertTrue(WynntilsEventListener.wasSentRecently("Zuri", ITEM_SHARE));
+        assertFalse(WynntilsEventListener.wasSentRecently("Zuri", "anyone want this?"));
+        assertFalse(WynntilsEventListener.wasSentRecently("Zuri", Character.toString(0xF0043)));
     }
 }

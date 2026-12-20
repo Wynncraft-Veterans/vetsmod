@@ -45,7 +45,7 @@ class DispatchCoordinatorTest {
                         """
                         [
                           {"username": "Steve"},
-                          {"username": "Eve I quit, says"},
+                          {"username": "Zuri I quit, says"},
                           {"username": "a"},
                           {"username": ""},
                           {"username": null},

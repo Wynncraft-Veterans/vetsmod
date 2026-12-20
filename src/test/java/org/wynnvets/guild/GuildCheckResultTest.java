@@ -54,13 +54,13 @@ class GuildCheckResultTest {
     @Test
     void contradicts_isFalseWhenWynntilsAgrees() {
         assertFalse(GuildCheckResult.RETURNERS.contradicts(true, "Returners"));
-        assertFalse(GuildCheckResult.OTHER_GUILD.contradicts(true, "Some Other Guild"));
+        assertFalse(GuildCheckResult.OTHER_GUILD.contradicts(true, "WynnContentTeam"));
     }
 
     /** What the recheck poll clears: a result from a guild change while disconnected. */
     @Test
     void contradicts_isTrueWhenWynntilsDisagrees() {
-        assertTrue(GuildCheckResult.RETURNERS.contradicts(true, "Some Other Guild"), "moved");
+        assertTrue(GuildCheckResult.RETURNERS.contradicts(true, "WynnContentTeam"), "moved");
         assertTrue(GuildCheckResult.OTHER_GUILD.contradicts(true, "Returners"), "joined us");
         assertTrue(GuildCheckResult.GUILDLESS.contradicts(true, "Returners"), "joined a guild");
     }

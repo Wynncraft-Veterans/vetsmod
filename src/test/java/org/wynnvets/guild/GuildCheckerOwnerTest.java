@@ -33,7 +33,7 @@ class GuildCheckerOwnerTest {
     @Test
     void worldJoinShouldClear_onlyAReturnersResultThatWynntilsNamesAnotherGuildFor() {
         GuildChecker.GuildCheckResult returners = GuildChecker.GuildCheckResult.RETURNERS;
-        assertTrue(GuildChecker.worldJoinShouldClear(returners, true, "Other Guild"));
+        assertTrue(GuildChecker.worldJoinShouldClear(returners, true, "WynnContentTeam"));
         assertFalse(GuildChecker.worldJoinShouldClear(returners, true, "Returners"));
         assertFalse(GuildChecker.worldJoinShouldClear(returners, false, ""), "no guild known yet");
         assertFalse(
@@ -45,7 +45,7 @@ class GuildCheckerOwnerTest {
                         GuildChecker.GuildCheckResult.OTHER_GUILD, true, "Returners"));
         assertFalse(
                 GuildChecker.worldJoinShouldClear(
-                        GuildChecker.GuildCheckResult.UNKNOWN, true, "Other Guild"));
+                        GuildChecker.GuildCheckResult.UNKNOWN, true, "WynnContentTeam"));
     }
 
     @Test

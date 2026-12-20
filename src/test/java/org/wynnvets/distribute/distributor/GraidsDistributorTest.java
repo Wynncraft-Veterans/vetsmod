@@ -185,7 +185,7 @@ class GraidsDistributorTest {
 
     @Test
     void filterIndex_anEmptyExcludeSetKeepsEveryEntry() {
-        Map<String, String> idx = index("oldname", "OldName", "newname", "OldName");
+        Map<String, String> idx = index("oldsteve", "OldSteve", "steve", "OldSteve");
 
         assertEquals(idx, GraidsDistributor.filterIndex(idx, Set.of()));
     }
@@ -197,18 +197,18 @@ class GraidsDistributorTest {
         // and so unmatchable by a graid-log username token.
         Map<String, String> out =
                 GraidsDistributor.filterIndex(
-                        index("oldname", "OldName", "newname", "OldName", "other", "Other"),
-                        Set.of("OldName"));
+                        index("oldsteve", "OldSteve", "steve", "OldSteve", "alex", "Alex"),
+                        Set.of("OldSteve"));
 
-        assertEquals(Map.of("other", "Other"), out);
+        assertEquals(Map.of("alex", "Alex"), out);
     }
 
     @Test
     void filterIndex_theExcludeSetIsMatchedAgainstTheValueNotTheKey() {
         // Excluding a lookup key filters nothing. NoAspectsFilter resolves its
         // opt-out UUIDs to legacy names precisely so it lands on the value side.
-        Map<String, String> idx = index("oldname", "OldName", "newname", "OldName");
+        Map<String, String> idx = index("oldsteve", "OldSteve", "steve", "OldSteve");
 
-        assertEquals(idx, GraidsDistributor.filterIndex(idx, Set.of("oldname")));
+        assertEquals(idx, GraidsDistributor.filterIndex(idx, Set.of("oldsteve")));
     }
 }

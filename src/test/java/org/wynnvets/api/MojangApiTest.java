@@ -14,13 +14,13 @@ class MojangApiTest {
 
     @Test
     void spaceAndPipe_areEncodedInsteadOfThrowing() {
-        assertEquals(BASE + "Foo+Bar", MojangApi.getUserUUID("Foo Bar").toString());
-        assertEquals(BASE + "Foo%7C", MojangApi.getUserUUID("Foo|").toString());
+        assertEquals(BASE + "Steve+Alex", MojangApi.getUserUUID("Steve Alex").toString());
+        assertEquals(BASE + "Steve%7C", MojangApi.getUserUUID("Steve|").toString());
     }
 
     @Test
     void hashAndQuestionMark_stayPartOfTheName() {
-        assertEquals(BASE + "Foo%23Bar", MojangApi.getUserUUID("Foo#Bar").toString());
-        assertEquals(BASE + "Foo%3FBar", MojangApi.getUserUUID("Foo?Bar").toString());
+        assertEquals(BASE + "Steve%23Alex", MojangApi.getUserUUID("Steve#Alex").toString());
+        assertEquals(BASE + "Steve%3FAlex", MojangApi.getUserUUID("Steve?Alex").toString());
     }
 }

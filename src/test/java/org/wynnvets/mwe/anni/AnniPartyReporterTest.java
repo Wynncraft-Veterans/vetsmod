@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class AnniPartyReporterTest {
 
     private static final Set<String> NONE = Set.of();
-    private static final Set<String> ORGANISER = Set.of("organiser");
+    private static final Set<String> ORGANISER = Set.of("steve");
 
     // ── Organiser set ─────────────────────────────────────────────────
 
@@ -23,10 +23,10 @@ class AnniPartyReporterTest {
     void setChangeRecapturesInAnyDirection() {
         // Empty to non-empty, content change, non-empty back to empty — all outside the window.
         assertTrue(AnniPartyReporter.shouldRecapture(NONE, ORGANISER, false, false));
-        assertTrue(AnniPartyReporter.shouldRecapture(ORGANISER, Set.of("other"), false, false));
+        assertTrue(AnniPartyReporter.shouldRecapture(ORGANISER, Set.of("alex"), false, false));
         assertTrue(
                 AnniPartyReporter.shouldRecapture(
-                        ORGANISER, Set.of("organiser", "other"), false, false));
+                        ORGANISER, Set.of("steve", "alex"), false, false));
         assertTrue(AnniPartyReporter.shouldRecapture(ORGANISER, NONE, false, false));
     }
 

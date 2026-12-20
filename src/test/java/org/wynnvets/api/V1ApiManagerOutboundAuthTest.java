@@ -275,7 +275,7 @@ class V1ApiManagerOutboundAuthTest {
         V1ApiManager.addOutboundListener(listener);
         try {
             V1ApiManager.handleOutboundFrame(
-                    frame("{\"type\":\"waitlist\",\"username\":\"A\",\"message\":\"hi\"}"));
+                    frame("{\"type\":\"waitlist\",\"username\":\"Steve\",\"message\":\"hi\"}"));
         } finally {
             V1ApiManager.removeOutboundListener(listener);
         }

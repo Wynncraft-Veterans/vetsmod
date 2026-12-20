@@ -43,7 +43,7 @@ class CautionCommandsTest {
     void onlyAnotherNameIsPutToThePlayer() {
         assertFalse(NameMismatch.differs("steve", "Steve"), "case is the server's");
         assertTrue(NameMismatch.differs("Steve", "Alex"));
-        assertTrue(NameMismatch.differs("OldName", "NewName"), "an old name");
+        assertTrue(NameMismatch.differs("OldSteve", "Steve"), "an old name");
         assertTrue(NameMismatch.differs("11111111-2222-3333-4444-555555555555", "Steve"));
     }
 }

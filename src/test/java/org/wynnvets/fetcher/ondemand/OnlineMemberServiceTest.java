@@ -41,34 +41,34 @@ class OnlineMemberServiceTest {
 
     @Test
     void overlayRoster_undashedUppercaseKey_replacesInsteadOfAdding() {
-        wynntilsKnows(DASHED, "OldName");
+        wynntilsKnows(DASHED, "OldSteve");
 
         OnlineMemberService.overlayRoster(
-                uuidToUsername, usernameToUuid, Map.of(UNDASHED_UPPER, "NewName"));
+                uuidToUsername, usernameToUuid, Map.of(UNDASHED_UPPER, "Steve"));
 
-        assertEquals(Map.of(DASHED, "NewName"), uuidToUsername);
-        assertEquals(DASHED, usernameToUuid.get("newname"));
+        assertEquals(Map.of(DASHED, "Steve"), uuidToUsername);
+        assertEquals(DASHED, usernameToUuid.get("steve"));
     }
 
     @Test
     void overlayRoster_unparseableKey_keptRaw() {
         OnlineMemberService.overlayRoster(
-                uuidToUsername, usernameToUuid, Map.of("not-a-uuid", "Somebody"));
+                uuidToUsername, usernameToUuid, Map.of("not-a-uuid", "Steve"));
 
-        assertEquals(Map.of("not-a-uuid", "Somebody"), uuidToUsername);
-        assertEquals("not-a-uuid", usernameToUuid.get("somebody"));
+        assertEquals(Map.of("not-a-uuid", "Steve"), uuidToUsername);
+        assertEquals("not-a-uuid", usernameToUuid.get("steve"));
     }
 
     @Test
     void overlayRoster_nullOrBlankValue_skipped() {
-        wynntilsKnows(DASHED, "OldName");
+        wynntilsKnows(DASHED, "OldSteve");
         Map<String, String> roster = new LinkedHashMap<>();
         roster.put(DASHED, null);
         roster.put("22222222-2222-2222-2222-222222222222", "  ");
 
         OnlineMemberService.overlayRoster(uuidToUsername, usernameToUuid, roster);
 
-        assertEquals(Map.of(DASHED, "OldName"), uuidToUsername);
+        assertEquals(Map.of(DASHED, "OldSteve"), uuidToUsername);
         assertEquals(1, usernameToUuid.size());
     }
 
@@ -79,7 +79,7 @@ class OnlineMemberServiceTest {
                         false,
                         () -> {
                             fail("the tab list must not be parsed for a non-Returners player");
-                            return List.of("OtherGuildMate");
+                            return List.of("Alex");
                         });
 
         assertEquals(List.of(), entries);
@@ -88,9 +88,9 @@ class OnlineMemberServiceTest {
     @Test
     void trustedTabEntries_returners_passesParsedListThrough() {
         List<String> entries =
-                OnlineMemberService.trustedTabEntries(true, () -> List.of("Alpha", "Bravo"));
+                OnlineMemberService.trustedTabEntries(true, () -> List.of("Steve", "Alex"));
 
-        assertEquals(List.of("Alpha", "Bravo"), entries);
+        assertEquals(List.of("Steve", "Alex"), entries);
     }
 
     @Test
@@ -98,10 +98,10 @@ class OnlineMemberServiceTest {
         OnlineMemberService.supplementConnected(
                 uuidToUsername,
                 usernameToUuid,
-                List.of(connected("g-uuid", "GuildVet", OnlineMemberService.TIER_GUILD)));
+                List.of(connected("g-uuid", "Steve", OnlineMemberService.TIER_GUILD)));
 
-        assertEquals(Map.of("g-uuid", "GuildVet"), uuidToUsername);
-        assertEquals(Map.of("guildvet", "g-uuid"), usernameToUuid);
+        assertEquals(Map.of("g-uuid", "Steve"), uuidToUsername);
+        assertEquals(Map.of("steve", "g-uuid"), usernameToUuid);
     }
 
     @Test
@@ -110,10 +110,10 @@ class OnlineMemberServiceTest {
                 uuidToUsername,
                 usernameToUuid,
                 List.of(
-                        connected("h-uuid", "Honour", OnlineMemberService.TIER_HONOURARY),
-                        connected("w-uuid", "Waiter", OnlineMemberService.TIER_WAITLIST)));
+                        connected("h-uuid", "Zuri", OnlineMemberService.TIER_HONOURARY),
+                        connected("w-uuid", "Sunny", OnlineMemberService.TIER_WAITLIST)));
 
-        assertEquals(Map.of("h-uuid", "Honour", "w-uuid", "Waiter"), uuidToUsername);
+        assertEquals(Map.of("h-uuid", "Zuri", "w-uuid", "Sunny"), uuidToUsername);
         assertEquals(Map.of(), usernameToUuid);
     }
 
@@ -135,15 +135,15 @@ class OnlineMemberServiceTest {
         List<OnlineMemberService.OnlinePlayer> players =
                 List.of(
                         new OnlineMemberService.OnlinePlayer(
-                                "WithUuid", DASHED, OnlineMemberService.TIER_GUILD),
+                                "Steve", DASHED, OnlineMemberService.TIER_GUILD),
                         new OnlineMemberService.OnlinePlayer(
-                                "TabOnly", "", OnlineMemberService.TIER_GUILD),
+                                "Alex", "", OnlineMemberService.TIER_GUILD),
                         new OnlineMemberService.OnlinePlayer(
-                                "Honour", "h-uuid", OnlineMemberService.TIER_HONOURARY),
+                                "Zuri", "h-uuid", OnlineMemberService.TIER_HONOURARY),
                         new OnlineMemberService.OnlinePlayer(
-                                "Waiter", "w-uuid", OnlineMemberService.TIER_WAITLIST));
+                                "Sunny", "w-uuid", OnlineMemberService.TIER_WAITLIST));
 
-        assertEquals(Set.of("WithUuid", "TabOnly"), OnlineMemberService.graceCandidates(players));
+        assertEquals(Set.of("Steve", "Alex"), OnlineMemberService.graceCandidates(players));
     }
 
     @Test

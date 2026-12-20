@@ -44,19 +44,18 @@ class PartyRosterListenerTest {
 
     @Test
     void stampThreeHoursInFutureSuppresses() {
-        AnniSnapshot anni = anniWithOrganisers("Organiser");
+        AnniSnapshot anni = anniWithOrganisers("Steve");
         long stamp = NOW + 3 * 60 * 60;
-        assertFalse(
-                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
+        assertFalse(PartyRosterListener.shouldSend(true, snap("Steve", "Alex"), anni, stamp, NOW));
     }
 
     // ── The player's setting ────────────────────────────────────────────
 
     @Test
     void turnedOffSuppresses() {
-        AnniSnapshot anni = anniWithOrganisers("Organiser");
-        assertTrue(PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, NOW, NOW));
-        assertFalse(PartyRosterListener.shouldSend(false, snap("Organiser", "M1"), anni, NOW, NOW));
+        AnniSnapshot anni = anniWithOrganisers("Steve");
+        assertTrue(PartyRosterListener.shouldSend(true, snap("Steve", "Alex"), anni, NOW, NOW));
+        assertFalse(PartyRosterListener.shouldSend(false, snap("Steve", "Alex"), anni, NOW, NOW));
     }
 
     // ── inActiveWindow ────────────────────────────────────────────────
@@ -79,45 +78,41 @@ class PartyRosterListenerTest {
     @Test
     void nullSnapshotSuppresses() {
         long stamp = NOW + 60 * 60;
-        assertFalse(
-                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), null, stamp, NOW));
+        assertFalse(PartyRosterListener.shouldSend(true, snap("Steve", "Alex"), null, stamp, NOW));
     }
 
     @Test
     void emptyOrganisersSuppresses() {
         AnniSnapshot anni = anniWithOrganisers(); // empty
         long stamp = NOW + 60 * 60;
-        assertFalse(
-                PartyRosterListener.shouldSend(true, snap("Organiser", "M1"), anni, stamp, NOW));
+        assertFalse(PartyRosterListener.shouldSend(true, snap("Steve", "Alex"), anni, stamp, NOW));
     }
 
     // ── Organiser overlap ─────────────────────────────────────────────
 
     @Test
     void noOrganiserInPartySuppresses() {
-        AnniSnapshot anni = anniWithOrganisers("Organiser", "OtherLead");
+        AnniSnapshot anni = anniWithOrganisers("Steve", "Kai");
         long stamp = NOW + 60 * 60;
         assertFalse(
                 PartyRosterListener.shouldSend(
-                        true, snap("RandomLead", "M1", "M2"), anni, stamp, NOW));
+                        true, snap("Sunny", "Alex", "Zuri"), anni, stamp, NOW));
     }
 
     // ── Case insensitivity ────────────────────────────────────────────
 
     @Test
     void leaderMatchIsCaseInsensitive() {
-        AnniSnapshot anni = anniWithOrganisers("ORGANISER");
+        AnniSnapshot anni = anniWithOrganisers("STEVE");
         long stamp = NOW + 60 * 60;
-        assertTrue(PartyRosterListener.shouldSend(true, snap("organiser", "M1"), anni, stamp, NOW));
+        assertTrue(PartyRosterListener.shouldSend(true, snap("steve", "Alex"), anni, stamp, NOW));
     }
 
     @Test
     void memberMatchIsCaseInsensitive() {
-        AnniSnapshot anni = anniWithOrganisers("organiser");
+        AnniSnapshot anni = anniWithOrganisers("steve");
         long stamp = NOW + 60 * 60;
-        assertTrue(
-                PartyRosterListener.shouldSend(
-                        true, snap("RandomLead", "ORGANISER"), anni, stamp, NOW));
+        assertTrue(PartyRosterListener.shouldSend(true, snap("Sunny", "STEVE"), anni, stamp, NOW));
     }
 
     // ── Edge cases ────────────────────────────────────────────────────
@@ -125,7 +120,7 @@ class PartyRosterListenerTest {
     @Test
     void emptyNamesDoNotFalseMatchEmptyOrganiser() {
         // Defensive: an empty-string entry on either side must not pair.
-        AnniSnapshot anni = anniWithOrganisers("", "Organiser");
+        AnniSnapshot anni = anniWithOrganisers("", "Steve");
         long stamp = NOW + 60 * 60;
         assertFalse(PartyRosterListener.shouldSend(true, snap("", "", ""), anni, stamp, NOW));
     }

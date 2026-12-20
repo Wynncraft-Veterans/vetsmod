@@ -89,12 +89,12 @@ class StreakCrawlTest {
     @Test
     void entriesFollowTheMenuOrderAndSkipTilesWithoutAStreak() {
         assertEquals(
-                "[{\"name\":\"Alpha\",\"streak\":4},{\"name\":\"Gamma\",\"streak\":0}]",
+                "[{\"name\":\"Steve\",\"streak\":4},{\"name\":\"Zuri\",\"streak\":0}]",
                 StreakCrawl.streakEntries(
                                 List.of(
-                                        tile("Alpha", "- Streak: 4"),
-                                        tile("Beta", "Guild Objective:"),
-                                        tile("Gamma", "- Streak: 0")))
+                                        tile("Steve", "- Streak: 4"),
+                                        tile("Alex", "Guild Objective:"),
+                                        tile("Zuri", "- Streak: 0")))
                         .entries()
                         .toString());
     }
@@ -104,14 +104,14 @@ class StreakCrawlTest {
         StreakCrawl.StreakEntries read =
                 StreakCrawl.streakEntries(
                         List.of(
-                                tile("Alpha", "- Streak: 4"),
+                                tile("Steve", "- Streak: 4"),
                                 tile("Ab", "- Streak: 1"),
                                 tile("Bad-Name", "- Streak: 2"),
                                 tile("Seventeen_chars_x", "- Streak: 3"),
-                                tile("Gamma", "- Streak: 5")));
+                                tile("Zuri", "- Streak: 5")));
 
         assertEquals(
-                "[{\"name\":\"Alpha\",\"streak\":4},{\"name\":\"Gamma\",\"streak\":5}]",
+                "[{\"name\":\"Steve\",\"streak\":4},{\"name\":\"Zuri\",\"streak\":5}]",
                 read.entries().toString());
         assertEquals(List.of("Ab", "Bad-Name", "Seventeen_chars_x"), read.invalidNames());
     }
@@ -178,13 +178,13 @@ class StreakCrawlTest {
         List<Component> lines =
                 StreakCrawl.okLines(
                         ack(
-                                "{\"accepted\":2,\"unresolved\":[\"Alpha\",\"Beta\"],"
+                                "{\"accepted\":2,\"unresolved\":[\"Steve\",\"Alex\"],"
                                         + "\"replaced\":true,\"active\":true}"));
 
         assertEquals(
                 List.of(
                         "Read objective streaks: 2 matched to members.",
-                        "Not matched to a member: Alpha, Beta."),
+                        "Not matched to a member: Steve, Alex."),
                 texts(lines));
         assertColour(ChatFormatting.YELLOW, lines.get(1));
     }

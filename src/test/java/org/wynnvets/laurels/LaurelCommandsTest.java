@@ -145,10 +145,10 @@ class LaurelCommandsTest {
     @Test
     void aStreakFrameCarriesTheEntriesItWasGiven() {
         JsonArray entries =
-                JsonParser.parseString("[{\"name\":\"Alpha\",\"streak\":4}]").getAsJsonArray();
+                JsonParser.parseString("[{\"name\":\"Steve\",\"streak\":4}]").getAsJsonArray();
 
         assertEquals(
-                "{\"metric\":\"streak\",\"entries\":[{\"name\":\"Alpha\",\"streak\":4}]}",
+                "{\"metric\":\"streak\",\"entries\":[{\"name\":\"Steve\",\"streak\":4}]}",
                 LaurelCommands.streakFields(entries).toString());
     }
 
@@ -216,10 +216,10 @@ class LaurelCommandsTest {
         List<Component> lines =
                 LaurelCommands.returnSetLines(
                         3,
-                        "Nobody",
-                        ack("{\"status\":\"ok\",\"accepted\":0,\"unresolved\":[\"Nobody\"]}"));
+                        "Zuri",
+                        ack("{\"status\":\"ok\",\"accepted\":0,\"unresolved\":[\"Zuri\"]}"));
 
-        assertEquals(List.of("No player named Nobody was found."), texts(lines));
+        assertEquals(List.of("No player named Zuri was found."), texts(lines));
         assertColour(ChatFormatting.RED, lines.get(0));
     }
 }

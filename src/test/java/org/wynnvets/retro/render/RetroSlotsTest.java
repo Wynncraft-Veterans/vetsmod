@@ -660,7 +660,7 @@ class RetroSlotsTest {
         for (int spaces : List.of(4, 14)) {
             String title =
                     RetroContainerTitles.readableTitle(
-                            Component.literal("Csabi15" + " ".repeat(spaces) + "Wenweia"));
+                            Component.literal("Salted" + " ".repeat(spaces) + "Wenweia"));
             Map<Integer, Pane> trade = glazed(Set.of(4, 13, 22), "gray");
             trade.putAll(glazed(Set.of(5, 21), "white"));
             assertEquals(
@@ -673,7 +673,7 @@ class RetroSlotsTest {
                 slots(
                         fills,
                         null,
-                        RetroContainerTitles.readableTitle(Component.literal("Csabi15   Wenweia")),
+                        RetroContainerTitles.readableTitle(Component.literal("Salted   Wenweia")),
                         27,
                         null),
                 "three spaces are no trade");

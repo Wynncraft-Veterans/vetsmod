@@ -44,11 +44,11 @@ class LeaderboardFetcherTest {
     void aRowKeepsItsPositionAsItsRankAndAValuePast2To31() {
         List<LeaderboardFetcher.Entry> entries =
                 LeaderboardFetcher.parse(
-                        body(row("\"Crasher\"", "48618507581") + "," + row("\"Holidaze\"", "7")));
+                        body(row("\"Metrafish\"", "48618507581") + "," + row("\"Holidaze\"", "7")));
 
         assertEquals(
                 List.of(
-                        new LeaderboardFetcher.Entry(1, "Crasher", 48618507581L),
+                        new LeaderboardFetcher.Entry(1, "Metrafish", 48618507581L),
                         new LeaderboardFetcher.Entry(2, "Holidaze", 7L)),
                 entries);
     }
@@ -91,11 +91,11 @@ class LeaderboardFetcherTest {
                 LeaderboardFetcher.format(
                         LaurelMetric.XP,
                         List.of(
-                                new LeaderboardFetcher.Entry(1, "Crasher", 48618507581L),
+                                new LeaderboardFetcher.Entry(1, "Metrafish", 48618507581L),
                                 new LeaderboardFetcher.Entry(2, "Holidaze", 1L)));
 
         assertEquals(
-                List.of("All-time Guild XP", "#1 Crasher - 48618507581 XP", "#2 Holidaze - 1 XP"),
+                List.of("All-time Guild XP", "#1 Metrafish - 48618507581 XP", "#2 Holidaze - 1 XP"),
                 lines(page));
     }
 
@@ -105,11 +105,14 @@ class LeaderboardFetcherTest {
                 LeaderboardFetcher.format(
                         LaurelMetric.GRAIDS,
                         List.of(
-                                new LeaderboardFetcher.Entry(1, "A", 2137L),
-                                new LeaderboardFetcher.Entry(2, "B", 1L)));
+                                new LeaderboardFetcher.Entry(1, "Steve", 2137L),
+                                new LeaderboardFetcher.Entry(2, "Alex", 1L)));
 
         assertEquals(
-                List.of("All-time Guild Raids", "#1 A - 2137 Guild Raids", "#2 B - 1 Guild Raid"),
+                List.of(
+                        "All-time Guild Raids",
+                        "#1 Steve - 2137 Guild Raids",
+                        "#2 Alex - 1 Guild Raid"),
                 lines(page));
     }
 
@@ -117,7 +120,7 @@ class LeaderboardFetcherTest {
     void theHeadingIsBoldGoldAndARowIsColouredLikeGuListWithoutTheBold() {
         MutableComponent page =
                 LeaderboardFetcher.format(
-                        LaurelMetric.XP, List.of(new LeaderboardFetcher.Entry(1, "Crasher", 5L)));
+                        LaurelMetric.XP, List.of(new LeaderboardFetcher.Entry(1, "Metrafish", 5L)));
 
         List<Component> parts = page.getSiblings();
         assertEquals(5, parts.size());

@@ -37,7 +37,7 @@ class OutboundDisplayHandlerTest {
 
     @Test
     void aRelayedNameIsOneLine() {
-        assertEquals("Eve Steve: hi", OutboundDisplayHandler.oneLine(" Eve\r\nSteve:\t hi\n"));
+        assertEquals("Alex Steve: hi", OutboundDisplayHandler.oneLine(" Alex\r\nSteve:\t hi\n"));
         assertEquals("", OutboundDisplayHandler.oneLine("\n"));
     }
 

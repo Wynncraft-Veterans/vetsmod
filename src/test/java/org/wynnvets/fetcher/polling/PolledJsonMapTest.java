@@ -32,13 +32,13 @@ class PolledJsonMapTest {
 
     @Test
     void aliasKeysAreFoldedOnBothSides() {
-        PolledJsonMap.WYNN_ALIASES.parse("{\"OldNamE\": \"uuid-1\", \"OTHER\": \"uuid-2\"}");
+        PolledJsonMap.WYNN_ALIASES.parse("{\"OldSteve\": \"uuid-1\", \"ALEX\": \"uuid-2\"}");
 
         // Ingest folded the key, so every spelling of it has to resolve.
-        assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("OldNamE"));
-        assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("oldname"));
-        assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("OLDNAME"));
-        assertEquals("uuid-2", PolledJsonMap.WYNN_ALIASES.get("other"), "keys stay apart");
+        assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("OldSteve"));
+        assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("oldsteve"));
+        assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("OLDSTEVE"));
+        assertEquals("uuid-2", PolledJsonMap.WYNN_ALIASES.get("alex"), "keys stay apart");
     }
 
     @Test

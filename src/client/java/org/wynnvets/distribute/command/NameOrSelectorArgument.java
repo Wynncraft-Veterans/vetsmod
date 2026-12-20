@@ -24,7 +24,7 @@ public final class NameOrSelectorArgument implements ArgumentType<String> {
 
     private static final NameOrSelectorArgument INSTANCE = new NameOrSelectorArgument();
 
-    private static final Collection<String> EXAMPLES = List.of("PlayerName", "@random");
+    private static final Collection<String> EXAMPLES = List.of("Steve", "@random");
 
     private static final SimpleCommandExceptionType EMPTY =
             new SimpleCommandExceptionType(

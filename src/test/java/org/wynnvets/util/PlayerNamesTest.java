@@ -12,7 +12,7 @@ class PlayerNamesTest {
 
     @Test
     void aUsernameIsThreeToSixteenLettersDigitsOrUnderscores() {
-        for (String name : new String[] {"Bob", "_akaPasta", "Wenweia_16_chars", "007"}) {
+        for (String name : new String[] {"Kai", "_Steve", "Wenweia_16_chars", "007"}) {
             assertTrue(PlayerNames.isUsername(name), name);
         }
     }
@@ -27,9 +27,9 @@ class PlayerNamesTest {
                     "seventeen_letters",
                     "two words",
                     "a-b-c",
-                    "Bob\n",
-                    " Bob",
-                    "Bób",
+                    "Kai\n",
+                    " Kai",
+                    "Kái",
                     "11111111-2222-3333-4444-555555555555"
                 }) {
             assertFalse(PlayerNames.isUsername(text), String.valueOf(text));

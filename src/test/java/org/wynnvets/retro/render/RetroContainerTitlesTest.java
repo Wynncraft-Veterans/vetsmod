@@ -60,9 +60,9 @@ class RetroContainerTitlesTest {
     @Test
     void aPlayerTradesTwoNamesKeepTheSpacesBetweenThem() {
         assertEquals(
-                "Csabi15              Wenweia",
+                "Salted              Wenweia",
                 RetroContainerTitles.readableTitle(
-                        Component.literal(" Csabi15              Wenweia ")),
+                        Component.literal(" Salted              Wenweia ")),
                 "each name over its own side");
         assertEquals(
                 "Item Pedestal",

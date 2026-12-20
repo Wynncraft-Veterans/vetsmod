@@ -17,10 +17,10 @@ import org.junit.jupiter.api.Test;
  */
 class UuidsTest {
 
-    // Notch's account UUID — a stable real-world value with no
+    // Metrafish's account UUID — a stable real-world value with no
     // ambiguity between dashed and undashed forms.
-    private static final String DASHED = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
-    private static final String UNDASHED = "069a79f444e94726a5befca90e38aaf5";
+    private static final String DASHED = "bb171c68-7080-4d02-be7b-cc2d5dcbcd82";
+    private static final String UNDASHED = "bb171c6870804d02be7bcc2d5dcbcd82";
     private static final UUID EXPECTED = UUID.fromString(DASHED);
 
     @Test
@@ -41,9 +41,9 @@ class UuidsTest {
                     "",
                     " \t\n",
                     "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", // 32 characters, not hex
-                    "069a79f444e9",
-                    "069a79f444e94726a5befca90e38aa", // 30
-                    "069a79f444e94726a5befca90e38aaf500" // 34
+                    "bb171c687080",
+                    "bb171c6870804d02be7bcc2d5dcbcd", // 30
+                    "bb171c6870804d02be7bcc2d5dcbcd8200" // 34
                 }) {
             assertNull(Uuids.parse(bad), String.valueOf(bad));
         }

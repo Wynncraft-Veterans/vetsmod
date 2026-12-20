@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
  */
 class NickResolverTest {
 
-    private static final String REAL_NAME = "RealUser";
+    private static final String REAL_NAME = "Steve";
     private static final String NICK = "Nickname";
     private static final Style AQUA_STYLE = Style.EMPTY.withColor(ChatFormatting.AQUA);
 
@@ -208,25 +208,25 @@ class NickResolverTest {
 
     @Test
     void realUsernameOrFallback_aNicknameThatSaysAnotherNameDoesNotDecide() {
-        MutableComponent root = rootWithHoverText("a real name is Staff's real name is Eve");
-        assertEquals("Eve", NickResolver.realUsernameOrFallback(root, "fallback"));
+        MutableComponent root = rootWithHoverText("a real name is Staff's real name is Zuri");
+        assertEquals("Zuri", NickResolver.realUsernameOrFallback(root, "fallback"));
 
-        root = rootWithHoverText("a real name is Staff's real username is Eve\nSince 2014");
-        assertEquals("Eve", NickResolver.realUsernameOrFallback(root, "fallback"));
+        root = rootWithHoverText("a real name is Staff's real username is Zuri\nSince 2014");
+        assertEquals("Zuri", NickResolver.realUsernameOrFallback(root, "fallback"));
     }
 
     @Test
     void realUsernameOrFallback_readsTheLineWynntilsRevealsANicknameWith() {
-        MutableComponent root = rootWithHoverText("Rank: Captain\nEve's nickname is Staff");
-        assertEquals("Eve", NickResolver.realUsernameOrFallback(root, "Eve/Staff"));
+        MutableComponent root = rootWithHoverText("Rank: Captain\nZuri's nickname is Staff");
+        assertEquals("Zuri", NickResolver.realUsernameOrFallback(root, "Zuri/Staff"));
     }
 
     @Test
     void realUsernameOrFallback_aLineThatReadsBothWaysGivesNoName() {
         for (String line :
                 new String[] {
-                    "Eve's nickname is a real name is Staff",
-                    "Staff's nickname is a's real name is Eve"
+                    "Zuri's nickname is a real name is Staff",
+                    "Staff's nickname is a's real name is Zuri"
                 }) {
             MutableComponent root = rootWithHoverText(line);
             assertEquals("fallback", NickResolver.realUsernameOrFallback(root, "fallback"), line);
@@ -242,11 +242,11 @@ class NickResolverTest {
                         .setStyle(
                                 Style.EMPTY.withHoverEvent(
                                         new HoverEvent.ShowText(
-                                                Component.literal("real name is FirstOne"))));
+                                                Component.literal("real name is Alex"))));
         root.append(
                 Component.literal(NICK)
                         .setStyle(Style.EMPTY.withHoverEvent(realNameHover(REAL_NAME))));
 
-        assertEquals("FirstOne", NickResolver.realUsernameOrFallback(root, NICK));
+        assertEquals("Alex", NickResolver.realUsernameOrFallback(root, NICK));
     }
 }

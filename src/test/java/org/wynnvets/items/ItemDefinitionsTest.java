@@ -236,7 +236,7 @@ class ItemDefinitionsTest {
         assertTrue(ItemDefinitions.isNotPedestal("Armour Merchant"));
         assertTrue(ItemDefinitions.isNotJunk("Rubble"));
         assertTrue(ItemDefinitions.isNewFormatOverride("Skeleton Key"));
-        assertTrue(ItemDefinitions.isBlockedScreenTitle("Permissions for Bob"));
+        assertTrue(ItemDefinitions.isBlockedScreenTitle("Permissions for Steve"));
         assertTrue(ItemDefinitions.isInventorySuppressor("Block Bank"));
     }
 
@@ -402,7 +402,8 @@ class ItemDefinitionsTest {
                 ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE0\uE041"),
                 "the match-found screen, the next glyph along");
         assertFalse(
-                ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE03F Bob"), "full match only");
+                ItemDefinitions.isBlockedScreenTitle("\uDAFF\uDFE4\uE03F Steve"),
+                "full match only");
     }
 
     // ----- Inventory suppressors (Block Bank) -----
