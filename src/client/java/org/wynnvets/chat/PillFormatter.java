@@ -8,54 +8,35 @@ import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 import org.wynnvets.rendering.colors.GradientTextBuilder;
 
 /**
- * Reusable system for formatting guild chat pill (rank) components.
+ * Colours a rank pill built by {@link PillCodec#encodeRemote(String)}.
  *
- * <p>Styles the pill from the caller's supporter determination; the sender's username is not
- * read. For a supporter, while {@code showSupporterGlints} is on, the pill takes the animation
- * marker colour, animated at render time from
- * {@link org.wynnvets.rendering.colors.ShaderColorPalette#DARK_AQUA DARK_AQUA} by default (see
- * {@link AnimatedGradientSequence}). A pill containing custom glyphs, which is what every current
- * caller passes, is marked as one component; a plain-text label would be marked per character.
- * Otherwise the pill takes the flat base style. In every branch it renders in the default font, not
- * {@code chat/prefix} (see {@link PillCodec}).</p>
- *
- * <p>To add new pill styles, add additional checks before the default fallback in
- * {@link #formatPill(String, String, Style, boolean)}.</p>
+ * <p>The caller says whether the sender is a supporter. A supporter's pill takes the animation
+ * marker colour while {@code showSupporterGlints} is on, and
+ * {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin} turns that into the
+ * moving gradient at render time. Every other pill takes the flat base style.</p>
  */
 public final class PillFormatter {
 
     private PillFormatter() {}
 
     /**
-     * Formats a pill component using the given base style.
+     * Styles one pill, in the default font.
      *
-     * <p>If the sender is a supporter and {@code showSupporterGlints} is on, the pill takes the
-     * animation marker colour, animated at render time from
-     * {@link org.wynnvets.rendering.colors.ShaderColorPalette#DARK_AQUA
-     * ShaderColorPalette.DARK_AQUA} by default. A plain-text label, which no current caller passes,
-     * is marked per character. The PUA pill every current caller passes is marked as one component
-     * instead, because a per-character gradient would break the composite glyphs. In every branch
-     * the pill renders in the default font, not {@code chat/prefix}.</p>
-     *
-     * @param pillText    the text to display in the pill
-     * @param username    the display name of the message sender
-     * @param baseStyle   the fallback style when no special styling applies
+     * @param pillText    the encoded pill, or a plain label, which no caller passes today
+     * @param username    unused
+     * @param baseStyle   the style, whose colour a supporter's pill replaces
      * @param isSupporter whether the sender is a supporter
-     * @return a styled pill component
+     * @return the pill
      */
     public static MutableComponent formatPill(
             String pillText, String username, Style baseStyle, boolean isSupporter) {
         // ── Supporter ──────────────────────────────────────────────────
-        // Only apply gradient styling when the user has supporter glints enabled.
         if (isSupporter
                 && org.wynnvets.config.VetsConfig.get(
                         org.wynnvets.config.VetsConfigKeys.SHOW_SUPPORTER_GLINTS)) {
             if (containsCustomFontGlyph(pillText)) {
-                // PUA pills (vetsmod's own encoded pill, which is every current caller's input)
-                // render in the default font: the frame and letter glyphs are baked into specific
-                // codepoints, so a per-character gradient would break them. Instead, render the
-                // entire pill as a single component with the animation marker so the mixin can
-                // animate it.
+                // One component for the whole pill: a per-character gradient would split the
+                // frame glyphs from the letters they sit behind.
                 return Component.literal(pillText)
                         .setStyle(
                                 baseStyle
@@ -65,9 +46,7 @@ public final class PillFormatter {
                                         .withoutShadow());
             }
 
-            // Plain-text pill, unreachable from any current caller: per-character marker is safe.
-            // Each character gets the marker colour; the AnimatedChatMixin will
-            // replace it with animated gradient colours at render time.
+            // A plain-text label has no frame to split, so it is marked per character.
             return GradientTextBuilder.linear(
                     pillText,
                     AnimatedGradientSequence.MARKER_COLOR,
@@ -82,11 +61,7 @@ public final class PillFormatter {
         return Component.literal(pillText).setStyle(baseStyle);
     }
 
-    /**
-     * Returns {@code true} if the text contains any codepoint that
-     * {@link PillCodec#isCustomGlyph(int)} classifies as resource-pack glyph art
-     * rather than as text.
-     */
+    /** Whether any codepoint of {@code text} is {@link PillCodec#isCustomGlyph glyph art}. */
     private static boolean containsCustomFontGlyph(String text) {
         int index = 0;
         while (index < text.length()) {

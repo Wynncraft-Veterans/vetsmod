@@ -12,15 +12,10 @@ import org.wynnvets.items.LegacyHighlightPainter;
 import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
- * Draws the legacy-item highlight on hotbar slots rendered by the in-game HUD.
- * It is the hotbar counterpart of
- * {@link org.wynnvets.listeners.LegacyHighlightEventListener LegacyHighlightEventListener}, which
- * draws the same highlight in inventory / container screens
- * ({@link net.minecraft.client.gui.screens.inventory.AbstractContainerScreen}) through Wynntils'
- * {@code SlotRenderEvent.Pre}; both hand the slot's stack and position to
- * {@link org.wynnvets.items.LegacyHighlightPainter#paintIfLegacy
- * LegacyHighlightPainter.paintIfLegacy}. {@link LegacyHighlightMixin}, on those same screens,
- * does not draw.
+ * Draws the legacy-item highlight on the in-game HUD's hotbar slots
+ * ({@link LegacyHighlightPainter#paintIfLegacy}). In inventory and container screens
+ * {@link org.wynnvets.listeners.LegacyHighlightEventListener LegacyHighlightEventListener} draws
+ * the same highlight.
  */
 @Mixin(Hud.class)
 public class LegacyHotbarMixin {

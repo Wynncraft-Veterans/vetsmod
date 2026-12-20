@@ -21,40 +21,30 @@ import org.wynnvets.retro.rules.RetroAssetIds;
 
 /**
  * The retro pack as Minecraft's resource manager sees it: an in-memory pack of client resources
- * whose files are generated the first time anything asks for one where they can be, plus a few
- * static files answered from the rule file alone.
+ * whose files are generated the first time anything asks for one, plus a few static files answered
+ * from the rule file alone.
  *
  * <p>{@link RetroPackInjector} adds it to a reload on the render thread, where it must cost
- * nothing, so it starts out declared but empty: its namespaces and folders are fixed, and it has
- * no {@code pack.mcmeta}, metadata sections or filter. A request outside those folders is
- * answered without generating, which matters because {@code createReload} itself starts every
- * reload listener on the render thread, and Minecraft's font loader lists {@code font/} there
- * before the loading screen shows. The first request inside them comes from the reload's worker
- * threads (the atlas, model, item definition and equipment asset loaders) and runs the
- * generator inline under a lock; every later request, and any that waited on the lock, gets the
- * same files. Nothing is queued on the reload's executor, so a generation never waits on another
- * reload task, and none waits on the render thread. The render thread can still wait on the lock:
- * a texture it loads for the first time while a worker is generating, such as a skin, waits for
- * the files.</p>
+ * nothing, so it starts out declared but empty: its namespaces and folders are fixed, and a request
+ * outside them is answered without generating. The first request inside them comes from the
+ * reload's worker threads and runs the generator inline under a lock; every later request, and any
+ * that waited on the lock, gets the same files. Nothing is queued on the reload's executor, so a
+ * generation never waits on another reload task, and none waits on the render thread. The render
+ * thread can still wait on the lock: a texture it loads for the first time while a worker is
+ * generating, such as a skin, waits for the files.</p>
  *
- * <p>The static files, the language files, are another matter: the language manager reads them
- * on the render thread (in the reload's apply step, and again whenever the player changes
- * language), so they must never wait on a generation. They come from a second supplier, memoised
- * under a lock of its own, which reads only the rule file; a request in their folder never
- * generates. A failed generation takes them with it, and a failure of their own empties the pack
- * before it ever generates, so a failed pack serves nothing.</p>
+ * <p>The static files are the language files, which the language manager reads on the render thread
+ * (in the reload's apply step, and again whenever the player changes language), so they must never
+ * wait on a generation. They come from a second supplier, memoised under a lock of its own. Either
+ * supplier's failure empties the whole pack.</p>
  *
- * <p><b>Nothing here throws into the reload.</b> Minecraft answers a failed reload by deselecting
- * every resource pack and saving {@code options.txt}, so each entry point catches
- * {@code Throwable} and answers as if the file were absent, logging the first failure at warn
- * and the rest at debug. A generation, or a read of the static files, that fails serves an empty
- * pack for the rest of its life and stops retro for the session
- * ({@link RetroModeManager#latch}).</p>
+ * <p>Nothing here throws into the reload: Minecraft answers a failed reload by deselecting every
+ * resource pack and saving {@code options.txt}. Each entry point catches {@code Throwable} and
+ * answers as if the file were absent, logging the first failure at warn and the rest at debug. A
+ * supplier that fails leaves the pack empty for the rest of its life and stops retro for the
+ * session ({@link RetroModeManager#latch}).</p>
  *
- * <p>The files are held in memory, and {@link #close()} lets them go. The pack opens nothing
- * that outlives a generation: the generator closes the {@code programmer_art} pack it opened,
- * and never closes the packs it reads below this one or Minecraft's vanilla pack, which the
- * reload owns.</p>
+ * <p>The files are held in memory, and {@link #close()} lets them go.</p>
  */
 final class RetroPackResources implements PackResources {
 
@@ -79,15 +69,15 @@ final class RetroPackResources implements PackResources {
                     RetroAssetIds.NAMESPACE);
 
     /**
-     * The top-level folders the generator writes into. They are fixed for the same reason, and a
-     * request anywhere else finds nothing without generating, so a reload listener that reads
-     * another folder on the render thread, as the font loader does, never starts a generation
-     * there. A folder joins this set only once nothing reads it on the render thread before the
-     * reload's preparations finish. {@code textures} and {@code models} are read by the atlas and
-     * model loaders on the reload's workers; {@code items} only by the model manager's item
-     * definition loader ({@code ClientItemInfoLoader.scheduleLoad}), which lists it on the
-     * reload's executor ({@code supplyAsync}); {@code equipment} only by the equipment asset
-     * loader ({@code EquipmentAssetManager}, a {@code SimpleJsonResourceReloadListener}), whose
+     * The top-level folders the generator writes into, fixed for the same reason. A request
+     * anywhere else finds nothing without generating: {@code createReload} starts every reload
+     * listener on the render thread, and one can list its folder there, as Minecraft's font loader
+     * lists {@code font/} before the loading screen shows. So a folder joins this set only once
+     * nothing reads it on the render thread before the reload's preparations finish.
+     * {@code textures} and {@code models} are read by the atlas and model loaders on the reload's
+     * workers; {@code items} only by the model manager's item definition loader
+     * ({@code ClientItemInfoLoader.scheduleLoad}), which lists it on the reload's executor;
+     * {@code equipment} only by the equipment asset loader ({@code EquipmentAssetManager}), whose
      * preparation lists it on a worker too.
      */
     private static final Set<String> FOLDERS = Set.of("textures", "models", "items", "equipment");

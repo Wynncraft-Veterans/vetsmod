@@ -17,33 +17,20 @@ import org.wynnvets.distribute.MembersGui;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Drives the "Press N to send X" hand-over interaction in the Wynncraft
- * Members GUI by sending repeated {@link ContainerUtils#pressKeyOnSlot}
- * packets against a target player-head slot.
+ * Sends a resource to one member by pressing a hotbar key on their tile in the Members GUI, once
+ * per unit. The keys 1, 2 and 3 are hotbar buttons 0, 1 and 2, sent as {@code ContainerInput.SWAP}
+ * clicks; the server takes each press as one send, of 1 Aspect, 1 Guild Tome or 1024 Emeralds.
  *
- * <p>The number keys 1, 2, 3 in the GUI correspond to Minecraft hotbar
- * button indices 0, 1, 2 &mdash; sent as {@code ContainerInput.SWAP} click
- * packets and intercepted by the Wynncraft server, which interprets each
- * press as one resource-send action (1 Aspect, 1 Guild Tome, 1024
- * Emeralds respectively).</p>
- *
- * <p>Wynncraft refreshes the Members menu after every send action. The
- * observed shape is the menu reopening under a new container id, and
- * the code also accepts an in-place refresh under the same id. Sending
- * the next press before that refresh lands means the click goes against
- * a stale menu state and the server drops it silently &mdash; symptom: the
- * user asks for {@code count=N} but only one reward chat line appears.
- * To avoid that, each press arms an event listener for the menu
- * refresh ({@link MenuEvent.MenuOpenedEvent.Pre} on a reopen under a new id, or
- * {@link ContainerSetContentEvent.Post} on in-place refresh) and the
- * next press is scheduled {@link #PRESS_DELAY_TICKS} ticks after the
- * refresh is observed, not after a fixed wall-clock delay.</p>
+ * <p>Wynncraft refreshes the menu after every send, and silently drops a press made before that
+ * refresh lands: the player asks for {@code count=N} and one reward line appears. So each press
+ * waits for the refresh of the one before it, plus {@link #PRESS_DELAY_TICKS}, rather than for a
+ * fixed delay. The refresh has been observed as the menu reopening under a new container id
+ * ({@link MenuEvent.MenuOpenedEvent.Pre}); the contents re-sent under the same id
+ * ({@link ContainerSetContentEvent.Post}) are accepted too.</p>
  */
 public final class MemberSlotPresser {
 
-    /** Maps a resource label to the hotbar button index used by the
-     *  {@code ContainerInput.SWAP} click, and says whether the NoAspects opt-out
-     *  list gates it ({@link #gatedByNoAspects()}). */
+    /** A resource to send, with the hotbar button that sends it and its name in chat lines. */
     public enum Resource {
         ASPECTS(0, "Aspect"),
         TOMES(1, "Tome"),
@@ -72,23 +59,18 @@ public final class MemberSlotPresser {
         }
     }
 
-    /** Settle buffer applied after every confirmed refresh &mdash; before
-     *  the next press or, after the last, before {@code onComplete}. Gives
-     *  the server some breathing room and keeps the cadence humane. */
+    /** Settle buffer after every confirmed refresh, before the next press or, after the last,
+     *  before {@code onComplete}. Gives the server some breathing room and keeps the cadence
+     *  humane. */
     private static final int PRESS_DELAY_TICKS = 4;
 
-    /** Safety bound on the refresh wait. If no refresh event lands within
-     *  this window, we abort and surface a chat message rather than
-     *  hanging indefinitely. ~2 seconds covers a generous network RTT. */
+    /** How long to wait for a refresh before giving up on the batch with a chat line. About two
+     *  seconds, which covers a generous network round trip. */
     private static final int REFRESH_TIMEOUT_TICKS = 40;
 
     private static final MemberSlotPresser INSTANCE = new MemberSlotPresser();
 
-    // The in-flight batch's state. awaitingRefresh is set when a press is
-    // sent and cleared when its refresh is observed or the batch is torn
-    // down (completion, timeout, or screen gone); pendingResource is
-    // nulled only by that teardown. The int fields are never reset, and
-    // pendingContainerId is read only by onMenuOpenPre's debug line.
+    // The in-flight batch. pendingContainerId is only for a debug line.
     private static volatile int pendingSlot;
     private static volatile Resource pendingResource;
     private static volatile int pendingTotal;
@@ -102,12 +84,8 @@ public final class MemberSlotPresser {
     /** Monotonic token so a stale scheduled timeout doesn't trip a later run. */
     private static volatile int timeoutToken;
 
-    /** Callback invoked when the press batch ends — on success (last press
-     *  confirmed), on timeout, or when the Members screen is gone for the
-     *  next press. Lets {@link DistributionQueue} chain the next recipient
-     *  instead of closing the Members menu between sends. Every exit takes
-     *  it through {@link #takePendingOnComplete()}, so none can clear it
-     *  unrun. */
+    /** Run when the batch ends, however it ends, except through {@link #cancel()}. Always taken
+     *  by {@link #takePendingOnComplete()}, so no exit can clear it unrun. */
     private static volatile Runnable pendingOnComplete;
 
     private MemberSlotPresser() {}
@@ -125,22 +103,14 @@ public final class MemberSlotPresser {
     }
 
     /**
-     * Fires {@code count} consecutive {@code pressKeyOnSlot} packets
-     * against {@code slot} in the currently-open Members container, each
-     * one gated by the menu-refresh observed after the previous press,
-     * and invokes {@code onComplete} {@link #PRESS_DELAY_TICKS} after the
-     * last press is confirmed by a refresh event. Can stop early: if no
-     * Members screen is open when a press is due &mdash; checked by title,
-     * so a Members menu reopened under a new id still counts &mdash; if the
-     * slot has come to hold another member, or if a
-     * press's refresh is not observed within {@link #REFRESH_TIMEOUT_TICKS},
-     * a yellow chat line says how many presses went out and the callback
-     * runs then. A {@code count} that is not positive runs it at once.
+     * Presses {@code resource}'s key {@code count} times on {@code slot} of the open Members menu,
+     * then runs {@code onComplete}. The batch ends early, with a yellow line saying how many
+     * presses went out, if no Members menu is open when a press is due, if the slot has come to
+     * hold another member, or if a refresh is not seen within {@link #REFRESH_TIMEOUT_TICKS};
+     * {@code onComplete} runs then too. The menu is left open, for the callback to go on in or
+     * close.
      *
-     * <p>The screen is intentionally left open so the callback can chain the
-     * next recipient &mdash; used by {@link DistributionQueue} to visit
-     * multiple recipients in one menu session. The single-target command
-     * passes one that closes the menu instead.</p>
+     * @param recipientName only for the "Sending" chat line
      */
     public static void fire(
             int slot, Resource resource, int count, String recipientName, Runnable onComplete) {
@@ -227,21 +197,15 @@ public final class MemberSlotPresser {
                                                     + total
                                                     + " (server didn't refresh the menu).")
                                     .withStyle(ChatFormatting.YELLOW));
-                    // Invoke onComplete so chained callers (e.g.
-                    // DistributionQueue) advance past the timed-out recipient
-                    // rather than stalling.
+                    // The callback runs, so a chained caller goes on past this
+                    // recipient rather than stalling.
                     Runnable cb = takePendingOnComplete();
                     if (cb != null) cb.run();
                 },
                 REFRESH_TIMEOUT_TICKS);
     }
 
-    /**
-     * Reopen refresh path: a Members menu opening under a new container
-     * id is accepted as the refresh (whether a close for the old id
-     * precedes it is not recorded; vanilla's {@code ServerPlayer.openMenu}
-     * sends one).
-     */
+    /** Takes a Members menu opening, under whatever new container id, as the refresh. */
     @SubscribeEvent
     public void onMenuOpenPre(MenuEvent.MenuOpenedEvent.Pre event) {
         if (!awaitingRefresh) return;
@@ -253,11 +217,7 @@ public final class MemberSlotPresser {
         onRefreshObserved();
     }
 
-    /**
-     * In-place refresh path: a full-contents re-send ({@code SetContent})
-     * for the open Members menu's current id is also accepted as the
-     * refresh.
-     */
+    /** Takes a re-send of the open Members menu's contents, under the same id, as the refresh. */
     @SubscribeEvent
     public void onSetContent(ContainerSetContentEvent.Post event) {
         if (!awaitingRefresh) return;

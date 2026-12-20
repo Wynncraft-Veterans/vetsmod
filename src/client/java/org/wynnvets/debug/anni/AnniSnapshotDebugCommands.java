@@ -29,68 +29,46 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
 
 /**
- * The snapshot part of the {@code /wv debug tree anni} harness: the handlers that put a snapshot
- * into {@link AnniSnapshotCache} by hand, write the cached one to disk, and pull a real one.
+ * The {@code snapshot}, {@code guess}, {@code external} and {@code time} handlers of
+ * {@code /wv debug tree anni}: they put a snapshot into {@link AnniSnapshotCache} by hand, write
+ * the cached one to disk, and pull a real one.
  *
- * <p>{@code snapshot inject} (inline JSON, a dump file or a bundled preset), {@code snapshot clear}
- * and {@code time} write the cache directly, and every inject path substitutes the fixture's
- * {@code {NOW…}} tokens first. {@code snapshot refresh} and {@code guess} issue an
- * {@code anni_query} through {@link AnniQueryClient#query()}, whose response handler writes the
- * cache when the reply carries a snapshot. {@code snapshot dump} writes the cached snapshot under
- * the game directory, where {@code inject file} reads it back. Whatever these commands put in the
- * cache lasts until the next pull that returns a snapshot. Inject and {@code time} hold the
- * snapshot poller's scheduled pull ({@code AnniSnapshotPoller.setDebugHold}) until
- * {@code snapshot clear}, {@code snapshot refresh}, {@code guess} or debug mode off releases it;
- * other pulls, such as the post-connect re-pull, still replace an injected snapshot.</p>
+ * <p>Injecting, and {@code time}, hold {@code AnniSnapshotPoller}'s scheduled pull
+ * ({@code setDebugHold}) until {@code snapshot clear}, {@code snapshot refresh}, {@code guess} or
+ * debug mode off releases it. Any other pull that returns a snapshot, the one after a reconnect for
+ * instance, still replaces an injected one.</p>
  *
- * <p>{@code external} and a successful {@code snapshot inject preset} write
- * {@code AnniCommandRenderer}'s external override.</p>
- *
- * <p>The dump's {@link Gson} keeps explicit nulls ({@code serializeNulls}), so a dump keeps the
- * nulls the wire format carries; {@code time} round-trips the cached snapshot through the same
- * instance.</p>
- *
- * <p>Every handler opens with {@code AnniDebugCommands.requireDebug}. {@link #SNAPSHOTS_DIR}
- * resolves the game directory when this class initialises, which happens at a handler's first run
- * or the first dump-file tab completion, never when the tree is built.</p>
+ * <p>Every handler opens with {@code AnniDebugCommands.requireDebug}. Initialising this class
+ * resolves the game directory ({@link #SNAPSHOTS_DIR}). That happens at a handler's first run or
+ * the first tab completion of a dump file, not when the command tree is built.</p>
  */
 final class AnniSnapshotDebugCommands {
 
-    // serializeNulls so dumps keep the explicit nulls the wire format
-    // carries (server-side python json.dumps emits them; Gson drops null
-    // fields by default). Not byte-equivalent: the dump is pretty-printed.
-    // Lets a human-eye diff against the canonical
-    // /api/internal/anni-player/{uuid} response succeed. `inject file`
-    // loads a dump either way: Gson reads an absent field and a JSON null
-    // into the same AnniSnapshot.
+    // serializeNulls keeps the nulls the wire format carries, so a dump can be compared by eye
+    // with vets-anni's own /api/internal/anni-player/{uuid} answer. Loading works either way: an
+    // absent field and a null read the same.
     private static final Gson GSON =
             new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 
-    /** The kind of dump the snapshots are, which names their folder. */
+    /** The dump kind, which names the folder. */
     private static final String SNAPSHOTS_KIND = "anni";
 
-    /** The dump folder ({@code vetsmod/dumps/anni},
-     *  {@link org.wynnvets.debug.dump.DumpFiles DumpFiles}) where
-     *  {@code snapshot dump} writes fixtures and {@code snapshot inject file}
-     *  reads them. Created on first dump. */
+    /** {@code vetsmod/dumps/anni} ({@link org.wynnvets.debug.dump.DumpFiles DumpFiles}), created
+     *  on the first dump. */
     // Package-private for SUGGEST_DUMP_FILES, which lists it for tab completion.
     static final Path SNAPSHOTS_DIR = DumpFiles.folder(SNAPSHOTS_KIND);
 
     private static final DateTimeFormatter DUMP_TS =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
 
-    /** Classpath root for the bundled snapshot fixtures. Resources land here
-     *  via {@code src/client/resources/assets/vetsmod/anni_test_snapshots/}
-     *  and are loadable through {@link Class#getResourceAsStream(String)}. */
+    /** Classpath folder of the bundled fixtures. */
     private static final String PRESET_CLASSPATH_PREFIX = "/assets/vetsmod/anni_test_snapshots/";
 
     private AnniSnapshotDebugCommands() {}
 
     // ─────────────────────────── snapshot inject / dump / clear / refresh
 
-    /** {@code /wv debug tree anni snapshot inject <json>} — inject the rest
-     *  of the line as snapshot JSON through {@code parseAndInject}, tagged
-     *  {@code inline}. NOW tokens are substituted here too. */
+    /** {@code snapshot inject <json>}: injects the rest of the line. */
     static int snapshotInject(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -98,14 +76,8 @@ final class AnniSnapshotDebugCommands {
         return parseAndInject(raw, "inline");
     }
 
-    /** {@code /wv debug tree anni snapshot inject file <name>} — inject
-     *  the snapshot in {@code <name>.json} under {@code SNAPSHOTS_DIR},
-     *  typically one written by {@code snapshot dump}; a trailing
-     *  {@code .json} on the argument is tolerated, and tab completion
-     *  offers that directory's {@code .json} files, extension stripped.
-     *  Reports and returns 0 if the file is missing or unreadable;
-     *  otherwise hands the text to {@code parseAndInject} tagged
-     *  {@code "file:<name>"}. */
+    /** {@code snapshot inject file <name>}: injects a dump from {@link #SNAPSHOTS_DIR}, with or
+     *  without {@code .json} in the name. */
     static int snapshotInjectFile(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -133,24 +105,12 @@ final class AnniSnapshotDebugCommands {
         return parseAndInject(raw, "file:" + name);
     }
 
-    /** {@code /wv debug tree anni snapshot inject preset <name>} — inject
-     *  a bundled fixture, read from the classpath at
-     *  {@code PRESET_CLASSPATH_PREFIX + name + ".json"} (a trailing
-     *  {@code .json} on the argument is tolerated), through
-     *  {@code parseAndInject}, so its NOW tokens are substituted. Any
-     *  {@code .json} file directly under that prefix loads; {@code AnniDebugSuggestions.PRESETS}
-     *  only drives tab completion. Reports and returns 0 for an unknown or
-     *  unreadable preset.
+    /** {@code snapshot inject preset <name>}: injects a bundled fixture.
      *
-     *  <p>A successful inject also sets the renderer's external override
-     *  from the preset name, tested case-insensitively: a name starting
-     *  {@code external} forces external rendering, one starting
-     *  {@code member} forces vets rendering, and anything else (e.g.
-     *  {@code empty}) resets the override to auto (rank signals). This
-     *  replaces any override set earlier with
-     *  {@code /wv debug tree anni external …}; running that command after
-     *  the inject still wins. A failed inject leaves the override
-     *  alone.</p> */
+     *  <p>A preset's name says who it is for, so a successful inject also sets the renderer's
+     *  external override, replacing any earlier one: {@code external…} forces the external render,
+     *  {@code member…} the vets render, and any other name goes back to the real check. A later
+     *  {@code external} command wins.</p> */
     static int snapshotInjectPreset(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -180,13 +140,7 @@ final class AnniSnapshotDebugCommands {
         }
         int result = parseAndInject(raw, "preset:" + name);
         if (result == 1) {
-            // Preset names encode their intended render context — auto-set
-            // the renderer's external override so the user doesn't have to
-            // remember to flip it before each test. "external_*" presets
-            // force external rendering; "member_*" presets force vets;
-            // anything else (e.g. "empty") clears the override back to
-            // auto. Explicit `/wv debug tree anni external …` after the
-            // inject still wins.
+            // See the Javadoc.
             String lower = name.toLowerCase(Locale.ROOT);
             Boolean override;
             String reason;
@@ -212,11 +166,9 @@ final class AnniSnapshotDebugCommands {
         return result;
     }
 
-    /** Parse {@code raw} as a snapshot JSON, push into the cache, and
-     *  report. Returns 1 on success, 0 on parse error (after surfacing
-     *  the error to chat). {@code source} is a short tag like "inline",
-     *  "file:foo", or "preset:foo" — included in the success line so the
-     *  user can tell which path actually ran. */
+    /** Substitutes the {@code NOW} tokens, parses {@code raw}, stores the snapshot and holds the
+     *  poller. Reports to chat, and returns 1 on success and 0 on a parse error. {@code source}
+     *  names the path in the message: "inline", "file:foo" or "preset:foo". */
     private static int parseAndInject(String raw, String source) {
         String resolved;
         try {
@@ -272,17 +224,8 @@ final class AnniSnapshotDebugCommands {
         return 1;
     }
 
-    /** Replace {@code "{NOW}"} and {@code "{NOW±<n>(h|m|s)}"} tokens in
-     *  a raw snapshot JSON string with the current epoch-seconds.
-     *  Lets bundled preset fixtures stay valid across long stretches
-     *  of time — without substitution, fixtures bake in absolute
-     *  epochs that read poorly months later (e.g. "60664 hours from
-     *  now"). Tokens are matched as JSON string literals so post-
-     *  substitution the document remains valid JSON with a numeric
-     *  value where the placeholder lived.
-     *
-     *  Inline JSON arguments are unaffected unless they happen to
-     *  include the same token syntax. */
+    /** Replaces every quoted {@code "{NOW}"} or {@code "{NOW±<n>(h|m|s)}"} with epoch seconds, as
+     *  a bare number, so that a fixture keeps its distance from the present however old it is. */
     static String substituteNowTokens(String raw) {
         long now = java.time.Instant.now().getEpochSecond();
         java.util.regex.Matcher m = NOW_TOKEN.matcher(raw);
@@ -312,8 +255,6 @@ final class AnniSnapshotDebugCommands {
                 delta = (long) (v * perUnit);
                 if ("-".equals(sign)) delta = -delta;
             }
-            // Matcher.appendReplacement reinterprets $-references; bypass
-            // by replacing through Matcher.quoteReplacement.
             m.appendReplacement(
                     out, java.util.regex.Matcher.quoteReplacement(Long.toString(now + delta)));
         }
@@ -327,15 +268,9 @@ final class AnniSnapshotDebugCommands {
     private static final java.util.regex.Pattern NOW_TOKEN =
             java.util.regex.Pattern.compile("\"\\{NOW(?:([+\\-])(\\d+(?:\\.\\d+)?)([hms]))?\\}\"");
 
-    /** {@code /wv debug tree anni snapshot dump} — write the cached
-     *  snapshot (real or injected) to
-     *  {@code vetsmod/dumps/anni/snapshot-<yyyyMMdd-HHmmss>.json} under the
-     *  game directory, the timestamp in UTC, pretty-printed with explicit
-     *  nulls. Creates the directory if needed. Two dumps within the same
-     *  second get the same name, and the second overwrites the first.
-     *  Reports and returns 0 if the cache is empty or the write fails. The
-     *  file name without {@code .json} is what
-     *  {@code snapshot inject file <name>} takes to load it back. */
+    /** {@code snapshot dump}: writes the cached snapshot, real or injected, to
+     *  {@code snapshot-<yyyyMMdd-HHmmss>.json} in {@link #SNAPSHOTS_DIR}, the time in UTC. A
+     *  second dump within the same second overwrites the first. */
     static int snapshotDump(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -363,19 +298,11 @@ final class AnniSnapshotDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni snapshot clear} — synchronous wipe.
+    /** {@code snapshot clear}: empties the cache, to test the surfaces without a snapshot.
      *
-     *  <p>Pushes {@code null} into the cache so subscribed surfaces
-     *  re-render in their no-snapshot state. Push frames from temp-server
-     *  only fire on a diff against temp-server's own cache, so clearing
-     *  the local cache does NOT trigger a re-push. The cache stays empty
-     *  until something refills it, such as a {@code refresh} or any other
-     *  client-side {@code anni_query} that returns a snapshot (a cold-cache
-     *  {@code /wv anni} can issue one), or a server-side change pushed as
-     *  {@code anni_state} to an authenticated outbound socket.
-     *  Use this command to test the no-snapshot rendering branch; use
-     *  {@code refresh} to undo synthetic injects and re-pull real data —
-     *  it replaces the cache only when the query returns a snapshot.</p> */
+     *  <p>It stays empty until the next pull or push. The server pushes only what changed since
+     *  its own last push, so clearing this side doesn't bring one; {@code snapshot refresh}
+     *  does.</p> */
     static int snapshotClear(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -389,27 +316,11 @@ final class AnniSnapshotDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni snapshot refresh} — async re-fetch.
+    /** {@code snapshot refresh}: pulls the real snapshot, the way to undo an inject. If the pull
+     *  returns nothing, the injected snapshot stays, and the failure line doesn't say so.
      *
-     *  <p>Fires an {@code anni_query} via {@link AnniQueryClient#query()}.
-     *  The query client's response handler already pushes successful
-     *  results through {@link AnniSnapshotCache#update(AnniSnapshot)}, so
-     *  this command only needs to issue the request and report when the
-     *  future completes. The completion callback bounces onto the main
-     *  thread via {@link net.minecraft.client.Minecraft#execute(Runnable)
-     *  Minecraft.execute(Runnable)} — a response completes the {@link AnniQueryClient} future on
-     *  the WS reader thread, and the 8-second deadline completes it from the JDK's
-     *  {@code CompletableFuture} delay scheduler; neither is safe for chat
-     *  dispatch.</p>
-     *
-     *  <p>Pairs with the synthetic-injection paths as the "undo" knob:
-     *  inject any preset/file/inline snapshot to test rendering, then
-     *  {@code refresh} to wipe the synthetic data and re-pull the real
-     *  state from the server. Only a non-null snapshot replaces the cache:
-     *  if the query times out, the WS is down, or the response carries no
-     *  parseable snapshot, the synthetic one stays until a later pull
-     *  replaces it (an {@code anni_state} push would too, when the outbound socket is
-     *  authenticated), and the failure line does not say so.</p> */
+     *  <p>The reply arrives on the WebSocket reader thread, or at the deadline on the JDK's delay
+     *  scheduler, so the result is reported from the client thread.</p> */
     static int snapshotRefresh(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -426,13 +337,9 @@ final class AnniSnapshotDebugCommands {
                                     .execute(
                                             () -> {
                                                 if (snapshot == null) {
-                                                    // Three possible causes: inbound WS down, a
-                                                    // response whose snapshot is missing, null
-                                                    // (player not in vets-anni DB) or fails to
-                                                    // parse, or the 8s deadline elapsed. The
-                                                    // QueryClient doesn't distinguish them in the
-                                                    // future's value — they all come through as
-                                                    // null — so the message is generic.
+                                                    // The query client gives null for every cause:
+                                                    // socket down, no snapshot for this player,
+                                                    // unparseable, or the deadline passed.
                                                     ChatUtils.sendLocalMessage(
                                                             Component.literal(
                                                                             "anni snapshot refresh: no snapshot returned "
@@ -461,20 +368,10 @@ final class AnniSnapshotDebugCommands {
 
     // ───────────── guess (snapshot peek; a successful pull replaces the cache)
 
-    /** {@code /wv debug tree anni guess} — pull a fresh snapshot from
-     *  temp-server and print whatever the prediction / announcement
-     *  currently is, in a one-liner. Useful for sanity-checking that
-     *  fishbot's {@code \guess} model agrees with what vetsmod sees,
-     *  without going through the full {@code /wv anni} renderer.
-     *
-     *  <p>Always issues a fresh {@code anni_query} rather than reading
-     *  the local cache, so the user does not just see whatever was last
-     *  pushed. temp-server may still answer from its own short-lived
-     *  cache, or with its cached copy marked stale when it cannot get a
-     *  fresh one from vets-anni; vetsmod does not read that stale flag,
-     *  so such a reply prints unflagged. If the pull fails (or returns no
-     *  snapshot) it falls back to printing what's in the local cache, if
-     *  any, flagged as stale.</p> */
+    /** {@code guess}: pulls a fresh snapshot and prints its stamp or prediction in one line, to
+     *  compare with what fishbot's {@code \guess} says. If the pull returns nothing, prints the
+     *  cached one, marked stale. temporary-server may itself have answered from its cache, which
+     *  this line can't tell. */
     static int guess(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -521,9 +418,8 @@ final class AnniSnapshotDebugCommands {
         return 1;
     }
 
-    /** One-line render of the snapshot's event field — either the
-     *  announced stamp + countdown, or the prediction window. Mirrors
-     *  what fishbot's {@code \guess} returns in Discord. */
+    /** The snapshot's event in one line: the announced stamp with a countdown, or the
+     *  prediction. */
     private static net.minecraft.network.chat.MutableComponent formatGuess(AnniSnapshot snapshot) {
         AnniSnapshot.Event event = snapshot.event();
         if (event == null) {
@@ -559,8 +455,7 @@ final class AnniSnapshotDebugCommands {
                 java.time.format.DateTimeFormatter.ofPattern("MMM d '@'HH:mm")
                         .withZone(java.time.ZoneId.systemDefault())
                         .format(java.time.Instant.ofEpochSecond(median));
-        // σ = window/√12 — see AnniCommandRenderer.predictionLine for why
-        // this is what ± should represent (not half-window).
+        // The same ± as AnniCommandRenderer.predictionLine, which says why.
         double sigma = prediction.windowHours() / Math.sqrt(12.0);
         long sigmaRounded = Math.round(sigma);
         String sigmaStr = sigmaRounded < 1 ? Math.round(sigma * 60) + "min" : sigmaRounded + "h";
@@ -579,12 +474,8 @@ final class AnniSnapshotDebugCommands {
 
     // ────────────────────────────── external override (rendering only)
 
-    /** {@code /wv debug tree anni external <auto|true|false>} — override the
-     *  renderer's {@code isExternal} classification, which normally
-     *  reads vetsmod's rank signals (Returners guild, waitlist,
-     *  honourary). Lets a vets-tier developer test the external render
-     *  branch with the {@code external_no_anni} preset without having
-     *  to switch accounts. Not persisted; resets on vetsmod reload. */
+    /** {@code external <auto|true|false>}: overrides the renderer's {@code isExternal}, so a
+     *  developer in the guild can see the external render. Not persisted. */
     static int externalSet(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -619,23 +510,14 @@ final class AnniSnapshotDebugCommands {
 
     // ──────────────────────── time (mutate the cached snapshot's stamp)
 
-    /** {@code /wv debug tree anni time <seconds>} — rewrite the cached
-     *  snapshot's {@code event.stamp_epoch} and {@code announced}, and for
-     *  a future stamp clear its {@code prediction}; the rest of the
-     *  snapshot is kept. Round-trips through JSON because
-     *  {@link AnniSnapshot} is immutable.
+    /** {@code time <seconds>}: moves the cached snapshot's stamp to {@code seconds} from now, to
+     *  carry an injected preset across the render branches without a new fixture. Goes through
+     *  JSON, because {@link AnniSnapshot} is immutable.
      *
-     *  <p>Positive seconds → future stamp; sets {@code announced=true}
-     *  and clears any prediction so the imminent/far-out render branch
-     *  fires cleanly. Zero or negative, down to
-     *  {@code -}{@link AnniWindows#HOT_WINDOW_AFTER_SECONDS} → a past stamp with
-     *  {@code announced=false}, which is what vets-anni sends during the fight.
-     *  Below that → null stamp + {@code announced=false}. In both of those the
-     *  snapshot's own prediction, if any, is left untouched.</p>
-     *
-     *  <p>Useful for nudging the existing injected preset across the
-     *  T-2h boundary (far-out ↔ imminent) without re-injecting a whole
-     *  new fixture every time.</p> */
+     *  <p>Positive: {@code announced=true}, and the prediction is cleared. Zero or negative, down
+     *  to {@code -}{@link AnniWindows#HOT_WINDOW_AFTER_SECONDS}: a past stamp with
+     *  {@code announced=false}, as vets-anni sends during the fight. Below that: a null stamp and
+     *  {@code announced=false}. The last two keep the prediction.</p> */
     static int timeSet(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;

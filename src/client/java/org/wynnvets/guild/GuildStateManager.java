@@ -20,24 +20,15 @@ import org.wynnvets.api.V1ApiManager;
  * {@link #isHonouraryUnlocked()}) is another, and each feature chooses which of the
  * predicates below it gates on.</p>
  *
- * <p>Delegates staff-rank detection to {@link StaffRankChecker}, the {@code /gu stats}
- * guild check to {@link GuildChecker}, and bearer-key auth state to
- * {@link UnlockManager}. Callers outside this package reach the three through this
- * class or through {@link GuildLifecycle}, which calls them directly, except that
- * {@link org.wynnvets.debug.diagnostics.GuildDiagnostics GuildDiagnostics} calls
- * {@code GuildChecker} itself, to read its result and start a check.</p>
- *
- * <p>The world-join flow and the disconnect reset are {@link GuildLifecycle}'s, the world-join
- * MOTD and anni-stamp prints are {@link WorldJoinAnnouncer}'s, and the
- * {@code /wv debug trigger forceChecks} readout is {@code GuildDiagnostics}'.</p>
+ * <p>This is the way into the package from outside it: it passes calls on to
+ * {@link StaffRankChecker}, {@link GuildChecker} and {@link UnlockManager}, which hold the state.
+ * What happens on a world join and a disconnect is in {@link GuildLifecycle}.</p>
  */
 public final class GuildStateManager {
 
     private static final String RETURNERS_GUILD_NAME = "Returners";
 
-    // Wynntils readiness gate — set to true once CLIENT_STARTED fires and
-    // WynntilsEventListener has successfully registered.
-    // Package-private for GuildLifecycle, whose recheck guard, poll and delayed check read it.
+    // Package-private for GuildLifecycle. See isWynntilsReady().
     static volatile boolean wynntilsReady = false;
 
     // Package-private for GuildLifecycle, which captures it on world join.
@@ -45,37 +36,19 @@ public final class GuildStateManager {
 
     private GuildStateManager() {}
 
-    /**
-     * Check whether Wynntils' own init has run, so its event bus and {@code Models} exist. It turns
-     * true inside {@code WynntilsEventListener.register()}, once that listener and the two legacy
-     * listeners are on the bus; the rest of {@code VetsmodClient.onClientStarted()}'s bus listeners
-     * register just after, on the same thread.
-     *
-     * @return true once {@code WynntilsEventListener.register()} has run
-     */
+    /** Whether Wynntils' own init has run, so its event bus and {@code Models} exist. */
     public static boolean isWynntilsReady() {
         return wynntilsReady;
     }
 
     /**
-     * Returns {@code true} when the local player can <em>execute</em>
-     * {@code /wv distribute} &mdash; i.e. is {@code CHIEF} or {@code OWNER}
-     * of some guild.
+     * Whether the player is a chief or the owner of some guild, which is who may run
+     * {@code /wv distribute}.
      *
-     * <p>Two sources, in order: first the server-confirmed rank from the
-     * vetsmod WS auth ack ({@link #confirmedStaffRank()}, which survives world joins:
-     * each auth ack rewrites it, and an auth failure or leaving the server clears it),
-     * then Wynntils' live {@code Models.Guild.getGuildRank()}
-     * as the fallback for any chief the auth ack has not confirmed &mdash; a
-     * chief of another guild, say, or a Returners chief without a confirming
-     * auth ack.
-     * Trying the confirmed rank first avoids the execution-time race where
-     * the live rank is still {@code null} (Wynntils fills it from its character-menu
-     * scan, which lands shortly after the first world join of a launch, or from a guild
-     * join or rank-change chat line) and a
-     * confirmed Returners chief would otherwise be refused. Called from
-     * {@code /wv distribute}'s executor-time check ({@code ensureChief}), not
-     * from its {@code .requires} (that is {@link #isStaffOfAnyGuild()}).</p>
+     * <p>The server-confirmed rank is tried first, because Wynntils' live rank is {@code null}
+     * until its character-menu scan lands, shortly after the first world join of a launch, and a
+     * Returners chief would be refused until then. The live rank covers chiefs the server does not
+     * confirm, such as another guild's.</p>
      */
     public static boolean isChiefOfAnyGuild() {
         String confirmed = confirmedStaffRank();
@@ -86,19 +59,9 @@ public final class GuildStateManager {
     }
 
     /**
-     * Returns {@code true} when the local player is server-confirmed vets
-     * staff, or at least {@code CAPTAIN} in their current guild by Wynntils'
-     * live rank &mdash; the visibility tier for {@code /wv distribute}.
-     * Mirrors {@link #isChiefOfAnyGuild()}'s dual-source logic with a wider
-     * band: confirmed staff (strategist and up, since the 2026-07
-     * permission restructure retired captain server-side) plus anyone
-     * Captain&plus; in-game. The members of that band below chief can't run
-     * chief-only actions but benefit from knowing the command exists.
-     *
-     * <p>Used by {@code /wv distribute}'s {@code .requires(...)} predicate
-     * so brigadier surfaces it in autocomplete reliably for staff without
-     * leaking it to non-staff, and by {@code /wv help} to show the
-     * {@code /wv distribute} row to the same players.</p>
+     * Whether the player is server-confirmed vets staff, or Captain or above in whatever guild
+     * they are in. {@code /wv distribute} is shown to these players; {@link #isChiefOfAnyGuild()}
+     * decides who may run it.
      */
     public static boolean isStaffOfAnyGuild() {
         if (isConfirmedStaff()) return true;
@@ -108,16 +71,8 @@ public final class GuildStateManager {
         return rank.ordinal() >= GuildRank.CAPTAIN.ordinal();
     }
 
-    /**
-     * Get whether the player's guild is "Returners".
-     *
-     * <p>If the mod's own guild check ({@link GuildChecker}) has a valid
-     * (non-expired) result, that takes precedence over Wynntils'
-     * {@code Models.Guild} data, whose guild name can stay empty for
-     * extended periods after world join.</p>
-     *
-     * @return true if guild is "Returners", false otherwise
-     */
+    /** Whether the player is in the Returners guild; {@code false} while that is not known yet, as
+     *  early in a session. */
     public static boolean isReturners() {
         if (GuildChecker.hasValidResult()) {
             return GuildChecker.getResult() == GuildChecker.GuildCheckResult.RETURNERS;
@@ -127,48 +82,21 @@ public final class GuildStateManager {
     }
 
     /**
-     * Whether the in-game guild chat channel the local player is reading
-     * belongs to VETS.
+     * Whether the in-game guild chat the player reads belongs to VETS, and so gets vetsmod's
+     * treatment (rank relabelling, supporter glints).
      *
-     * <p>Wynncraft's guild channel only ever carries the guild you are
-     * actually in, and its rank pills carry no guild identity — so this is
-     * the only thing standing between vetsmod's cosmetic guild-chat
-     * treatment (rank relabelling, supporter glints) and it being applied
-     * to some unrelated guild's chat.</p>
-     *
-     * <p>Membership in Returners is the entire test, and deliberately so. An honourary member — a
-     * vets community member whose in-game guild is somewhere else — fails it for the same reason
-     * any other outsider does: the channel they're reading isn't ours. Genuine vets chat reaches them
-     * over the WebSocket bridge instead, where {@link org.wynnvets.chat.OutboundDisplayHandler
-     * OutboundDisplayHandler} keeps the full treatment.</p>
-     *
-     * <p>{@link #isReturners()} resolves in this order: the
-     * {@link GuildChecker} cache (persisted, 3-day expiry, so instant when
-     * warm), then Wynntils' {@code Models.Guild} (which can stay empty for
-     * minutes after world join). When neither has landed this returns
-     * {@code false} and the caller leaves the server's own rendering alone —
-     * a real Returner may see vanilla pills early in a session, which is the
-     * harmless direction to be wrong in, and it self-heals as soon as either source
-     * lands: Wynntils' guild scan, or the {@code /gu stats} check that
-     * {@link GuildLifecycle#scheduleDelayedGuildCheck()} runs a few seconds after world join while
-     * {@code moreReliableGuildCheck} is on (the default).</p>
-     *
-     * @return true when guild chat should get vetsmod's treatment
+     * <p>Wynncraft's guild channel carries only the player's own guild, and its rank pills do not
+     * say which guild that is, so Returners membership is the whole test. An honourary member in
+     * another guild fails it: that channel is not ours, and they get vets chat over the WebSocket
+     * instead. While the guild is not known yet a Returner sees Wynncraft's own pills, the harmless
+     * way to be wrong.</p>
      */
     public static boolean isVetsGuildChat() {
         return isReturners();
     }
 
-    /**
-     * Get whether the player is not in a guild.
-     *
-     * <p>Checks the mod's own guild check result first, falling back to
-     * Wynntils' {@code Models.Guild}. Until one of them reports a guild it answers
-     * {@code true}, so a guild member can read as guildless early in a session: the
-     * opposite default to {@link #isReturners()}.</p>
-     *
-     * @return true if player is not in a guild, false otherwise
-     */
+    /** Whether the player is in no guild. {@code true} while that is not known yet, so a guild
+     *  member can read as guildless early in a session. */
     public static boolean isGuildless() {
         if (GuildChecker.hasValidResult()) {
             return GuildChecker.getResult() == GuildChecker.GuildCheckResult.GUILDLESS;
@@ -177,52 +105,28 @@ public final class GuildStateManager {
         return !Models.Guild.isInGuild();
     }
 
-    /**
-     * Get whether the mod is unlocked (Returners, waitlist, or honourary).
-     *
-     * @return true if mod is unlocked, false otherwise
-     */
+    /** Whether the player is in Returners or has a waitlist or honourary unlock. */
     public static boolean isUnlocked() {
         return isReturners()
                 || UnlockManager.isWaitlistUnlocked()
                 || UnlockManager.isHonouraryUnlocked();
     }
 
-    /**
-     * Whether the player counts as waitlist-unlocked: a waitlist-tier auth this session.
-     * Does not check guildlessness itself; callers that mean the waitlist tier pair it with
-     * {@link #isGuildless()}.
-     *
-     * @return true if waitlist-unlocked, false otherwise
-     */
+    /** Whether the key authenticated with the waitlist tier this session. A caller that means a
+     *  real waitlister also checks {@link #isGuildless()}. */
     public static boolean isWaitlistUnlocked() {
         return UnlockManager.isWaitlistUnlocked();
     }
 
-    /**
-     * Whether the player counts as honourary-unlocked: an honourary-tier auth this
-     * session.
-     *
-     * @return true if honourary-unlocked, false otherwise
-     */
+    /** Whether the key authenticated with the honourary tier this session. */
     public static boolean isHonouraryUnlocked() {
         return UnlockManager.isHonouraryUnlocked();
     }
 
     /**
-     * Whether the player is eligible for the enriched vets-anni experience.
-     *
-     * <p>Three rank-signal trip-wires (any one triggers eligibility): Returners guild membership,
-     * guildless + waitlist-unlocked, or honourary-unlocked. It is the predicate behind
-     * {@link org.wynnvets.mwe.anni.render.AnniCommandRenderer AnniCommandRenderer}'s "external vs
-     * vets" test (enriched printout vs the legacy stamp-only fallback), and it drives the
-     * eligibility-based default anni mode (PASSIVE if eligible, SILENT otherwise) in
-     * {@link org.wynnvets.mwe.anni.mode.AnniModeManager AnniModeManager}. {@code /wv help} also
-     * reads it, with {@link #isAuthenticatedThisSession()}, to pick its {@code /wv anni} row's
-     * text, and {@link org.wynnvets.fetcher.ondemand.StampFetcher StampFetcher} sends its
-     * cold-cache snapshot pulls only while it holds.</p>
-     *
-     * @return true if eligible for enrichment, false otherwise
+     * Whether the player gets the enriched annihilation features: in Returners, guildless with a
+     * waitlist unlock, or with an honourary unlock. Others get the plain countdown, and silent as
+     * their default anni mode.
      */
     public static boolean isEligibleForEnrichment() {
         if (isReturners()) return true;
@@ -230,34 +134,20 @@ public final class GuildStateManager {
         return isHonouraryUnlocked();
     }
 
-    /**
-     * Whether vetsmod's Returners-only features are enabled; today this is
-     * {@link #isReturners()}. Most other features gate on {@link #isUnlocked()} or the
-     * tier predicates instead.
-     *
-     * @return true if features should be enabled, false otherwise
-     */
+    /** Whether the Returners-only features are on. Most other features use {@link #isUnlocked()} or
+     *  the tier predicates. */
     public static boolean areFeaturesEnabled() {
         return isReturners();
     }
 
-    /**
-     * Mark Wynntils as ready: its own init has run, and {@code WynntilsEventListener} and the two
-     * legacy listeners are on its bus. Called once from
-     * {@link org.wynnvets.listeners.WynntilsEventListener#register()} after the event bus is
-     * available.
-     */
+    /** See {@link #isWynntilsReady()}. Called once, by
+     *  {@link org.wynnvets.listeners.WynntilsEventListener#register()}. */
     public static void setWynntilsReady() {
         wynntilsReady = true;
     }
 
-    /**
-     * Whether {@link GuildLifecycle#onEnteredWorld()} has started since the last reset. This
-     * does not mean Wynntils' guild info is available yet: that can lag world join (see
-     * {@link GuildLifecycle#scheduleGuildRecheck()}).
-     *
-     * @return true once the first world-join has been processed
-     */
+    /** Whether the player has entered a world since connecting. The guild may still be unknown
+     *  then. */
     public static boolean canExecuteCommands() {
         return GuildLifecycle.enteredWorld;
     }
@@ -267,66 +157,34 @@ public final class GuildStateManager {
     }
 
     /**
-     * Get whether the user is staff by the cached {@code /gu rank} probe: Captain+ in
-     * whatever guild the player was in when it last answered. The probe does not check
-     * which guild that is.
+     * Whether the cached {@code /gu rank} check last found the player to be Captain or above, in
+     * whatever guild they were in then.
      *
-     * <p><b>Note:</b> This reads the client-side {@link StaffRankChecker}
-     * cache (refreshed daily via {@code /gu rank}). It is suitable for UX
-     * gates ({@code /v}, {@code /a}, {@code /encourage}, {@code /wv list world}) but NOT
-     * for high-trust actions like {@code /caution} /
-     * {@code /warn} / {@code /eject}, any of whose commits can end in a real in-game
-     * {@code /gu} command. Those use
-     * {@link #isConfirmedStaff()} instead -- the server-side roster check
-     * resolved at WS auth time.</p>
-     *
-     * @return true when staff, false otherwise
+     * <p>Good enough to show or hide something. It is a local file the user can edit, so anything
+     * that acts on another member uses {@link #isConfirmedStaff()}.</p>
      */
     public static boolean isStaff() {
         return StaffRankChecker.isStaff();
     }
 
     /**
-     * Server-confirmed staff status from the most recent successful WS
-     * auth. Resolved by temporary-server against the canonical staff
-     * roster (see v1_protocol.md §1.8). This is the only staff signal
-     * that should gate {@code /caution} / {@code /warn} / {@code /eject},
-     * because a commit from any of them can end in a real {@code /gu kick} /
-     * {@code /gu rank} command (when the server's ack reports an eject).
-     *
-     * @return true when the most recent ok auth ack reported {@code is_staff=true};
-     *         an auth failure or leaving the server clears it (a newly stored
-     *         {@code /unlock} key does not, until its own ack arrives)
+     * Whether the server confirmed the player as staff in its latest auth ack. The only staff
+     * signal fit for {@code /caution}, {@code /warn} and {@code /eject}, whose replies can make
+     * this client send a real {@code /gu kick} or {@code /gu rank}. An auth failure or leaving the
+     * server clears it; storing a new key does not, until that key's ack arrives.
      */
     public static boolean isConfirmedStaff() {
         return V1ApiManager.isConfirmedStaff();
     }
 
-    /**
-     * Server-confirmed in-game guild rank for the authenticated user --
-     * one of "strategist", "chief", "owner", or empty string when not
-     * confirmed-staff. Captain was retired in the 2026-07 permission
-     * restructure and the server simply never sends it: {@code staff_rank}
-     * is only populated once the roster resolves {@code is_staff=true}.
-     *
-     * <p>Pure delegate to {@link V1ApiManager#confirmedStaffRank()}. The
-     * only caller is {@link #isChiefOfAnyGuild()} -- nothing here feeds
-     * {@code /eject}, whose kick-vs-demote branch reads the server's
-     * {@code suggested_dispatch} string instead.</p>
-     *
-     * @return server-confirmed staff rank, or empty when not staff
-     */
+    /** The server-confirmed guild rank ({@code strategist}, {@code chief} or {@code owner}), or an
+     *  empty string when the user is not confirmed staff. */
     public static String confirmedStaffRank() {
         return V1ApiManager.confirmedStaffRank();
     }
 
-    /**
-     * Gets the player's guild rank as a lowercase string for pill display,
-     * read live from {@code Models.Guild}.
-     *
-     * @return one of "captain", "strategist", "chief", or "owner" when the
-     *         rank is staff-level, otherwise empty
-     */
+    /** Wynntils' live guild rank in lower case for a pill, {@code captain} and above; otherwise, or
+     *  while it is not known, an empty string. */
     public static String selfStaffRank() {
         if (!wynntilsReady) return StringUtils.EMPTY;
         GuildRank rank = Models.Guild.getGuildRank();
@@ -342,40 +200,29 @@ public final class GuildStateManager {
         };
     }
 
-    /**
-     * Restore the persisted staff-rank and guild-check results from config, and clear
-     * {@link UnlockManager}'s session fields (the stored key itself is read on demand).
-     */
+    /** Restores the stored staff-rank and guild-check results. Call once the config is loaded. */
     public static void loadPersistedState() {
         StaffRankChecker.loadPersistedState();
         GuildChecker.loadPersistedState();
         UnlockManager.loadPersistedState();
     }
 
-    /**
-     * Check if a mod-initiated staff rank check is currently running.
-     *
-     * @return true if currently waiting for /gu rank response
-     */
+    /** Whether vetsmod's own {@code /gu rank} is waiting for its reply. */
     public static boolean isCheckingStaffStatus() {
         return StaffRankChecker.isCheckingStaffStatus();
     }
 
-    /**
-     * Check if currently processing a mod-initiated staff rank check command.
-     *
-     * @return true during a mod-initiated rank check or the brief suppression grace
-     *         period after one completes
-     */
+    /** Like {@link #isCheckingStaffStatus()}, but also for a moment after the reply, so that a
+     *  repeat of it is hidden too. */
     public static boolean isProcessingModStaffRankCheck() {
         return StaffRankChecker.isProcessingModStaffRankCheck();
     }
 
     /**
-     * Refresh staff status when needed.
+     * Starts a {@code /gu rank} check if the last one is over a day old.
      *
-     * @param forceRefresh true to bypass daily cooldown
-     * @return true when a refresh was started, false otherwise
+     * @param forceRefresh starts one whatever its age
+     * @return whether a check was started; {@code false} while one is running
      */
     public static boolean refreshStaffStatusIfNeeded(boolean forceRefresh) {
         return StaffRankChecker.refreshStaffStatusIfNeeded(forceRefresh);
@@ -387,13 +234,11 @@ public final class GuildStateManager {
     }
 
     /**
-     * Process incoming chat messages to detect staff rank-check responses, capturing the
-     * local player name on the first call that has a player.
+     * Feeds a chat line to the staff rank check.
      *
      * @param message the text of a line the server wrote, or {@code null} for any other line
      */
     public static void processMessage(String message) {
-        // Capture player name on first opportunity
         if (playerName.equals(StringUtils.EMPTY)) {
             LocalPlayer player = McUtils.player();
             if (player != null) {
@@ -404,58 +249,36 @@ public final class GuildStateManager {
         StaffRankChecker.processMessage(message);
     }
 
-    /**
-     * Whether a chat line is a reply to {@code /gu rank}, whichever of the three
-     * ({@code StaffRankChecker.isStaffRankReply}). {@code ChatLogMixin} hides it with this while
-     * a mod-initiated check runs.
-     */
+    /** Whether a chat line is a reply to {@code /gu rank}. */
     public static boolean isStaffRankReply(String message) {
         return StaffRankChecker.isStaffRankReply(message);
     }
 
     /**
-     * Process incoming chat messages for guild check responses.
-     * Returns {@code true} when the message should be suppressed from display.
+     * Feeds a chat line the server wrote to the {@code /gu stats} check.
      *
-     * @param message the text of a line the server wrote
-     * @return {@code true} if the message was consumed by the guild checker
+     * @return {@code true} if the line belongs to the check's own output and must not be shown
      */
     public static boolean processGuildCheckMessage(String message) {
         return GuildChecker.processAndShouldSuppress(message);
     }
 
-    /**
-     * Check if currently processing a mod-initiated guild check. Nothing calls it at
-     * present.
-     *
-     * @return true if guild check is active or in suppression grace period
-     */
+    /** Whether vetsmod's own {@code /gu stats} is running, or finished a moment ago. */
     public static boolean isProcessingModGuildCheck() {
         return GuildChecker.isProcessingModGuildCheck();
     }
 
-    /** Local-only outcome of running {@code /unlock &lt;key&gt;}. The eventual
-     *  server verdict on the key arrives asynchronously via
-     *  {@link #onAuthSuccess(String)} / {@link #onAuthFailure(String)}. */
+    /** What {@link #tryUnlock} did locally. The server's verdict on the key comes later. */
     public enum UnlockAttemptResult {
-        /** No key was provided (empty string). */
         MISSING_KEY,
-        /** The key didn't pass the local shape sanity check (length / charset). */
+        /** Not the length or characters of a key, so it was not stored. */
         MALFORMED,
-        /** Key passed local checks and was persisted; its auth frame has been sent, or will
-         *  be on the next inbound (re)connect. */
+        /** Stored; its auth frame is sent now, or on the next connect. */
         STORED_VERIFYING,
     }
 
-    /**
-     * Attempt to store a vetsmod auth key and verify it with the server.
-     * Delegates to {@link UnlockManager}; the network outcome is reported
-     * asynchronously via {@link #onAuthSuccess(String)} /
-     * {@link #onAuthFailure(String)}.
-     *
-     * @param key The bearer key (43-char URL-safe base64 from /vetsmod)
-     * @return the local-only outcome
-     */
+    /** Stores a vetsmod key and sends it to the server. The verdict is shown to the player when it
+     *  arrives. */
     public static UnlockAttemptResult tryUnlock(String key) {
         return UnlockManager.tryUnlock(key);
     }
@@ -465,59 +288,46 @@ public final class GuildStateManager {
         return UnlockManager.isKeyShaped(key);
     }
 
-    /** Called by {@link org.wynnvets.api.InboundAckRouter InboundAckRouter} when the server's
-     *  auth-frame ack returns ok. */
+    /** Called by {@link org.wynnvets.api.InboundAckRouter InboundAckRouter} on an ok auth ack, on
+     *  the socket's thread. */
     public static void onAuthSuccess(String tier) {
         UnlockManager.onAuthSuccess(tier);
     }
 
-    /** Called by {@link org.wynnvets.api.InboundAckRouter InboundAckRouter} when an inbound
-     *  error ack is classed as an auth failure. A staff-action-shaped ack never is; any other
-     *  error ack is when it arrives while an auth ack is awaited (a rejected {@code auth} frame,
-     *  typically) or, when no staff-action callback is pending, when its detail is an auth
-     *  rejection or the server refusing another frame because the session is unauthenticated.
-     *  {@code InboundAckRouter.route} has the exact test. */
+    /** Called by {@link org.wynnvets.api.InboundAckRouter InboundAckRouter}, on the socket's
+     *  thread, when the key is rejected, or when the server refuses some other frame because the
+     *  session is not authenticated. */
     public static void onAuthFailure(String detail) {
         UnlockManager.onAuthFailure(detail);
     }
 
-    /** @return {@code true} from an ok auth ack until an auth failure, a newly stored
-     *  {@code /unlock} key or a disconnect clears it. */
+    /** Whether the stored key has been accepted on this connection. */
     public static boolean isAuthenticatedThisSession() {
         return UnlockManager.isAuthenticatedThisSession();
     }
 
-    /** @return {@code true} when a key is stored locally regardless of validation */
+    /** Whether a key is stored, valid or not. */
     public static boolean hasStoredAuthKey() {
         return UnlockManager.hasStoredKey();
     }
 
-    /** @return {@code true} when an auth ack has rejected the stored key (a verdict on the key,
-     *  not a transient failure); a newly stored {@code /unlock} key clears it */
+    /** Whether the server rejected the stored key itself, as opposed to failing to check it. */
     public static boolean isStoredKeyRejected() {
         return UnlockManager.keyRejectedByAuthAck();
     }
 
-    /** @return the tier from the latest ok auth ack (e.g. {@code "member"},
-     *  {@code "waitlist"}, {@code "honourary"}, {@code "other"}), or empty string when
-     *  none is standing: not yet authenticated, or cleared by an auth failure, a newly
-     *  stored {@code /unlock} key or a disconnect. */
+    /** The authenticated tier ({@code member}, {@code waitlist}, {@code honourary} or
+     *  {@code other}), or an empty string while not authenticated. */
     public static String currentAuthTier() {
         return UnlockManager.currentTier();
     }
 
-    /** @return {@code true} when the standing auth tier is {@code member} (see
-     *  {@link #currentAuthTier()}) */
     public static boolean isAuthTierMember() {
         return UnlockManager.TIER_MEMBER.equals(UnlockManager.currentTier());
     }
 
-    /** @return {@code true} while a Returners join's re-auth is still in progress
-     *  ({@link ReturnersReauth#isInProgress()}: within its retry and the retry's ack of the join)
-     *  and {@link ReturnersReauth} would still re-send the auth frame (a stored, unrejected key,
-     *  the inbound socket up and a tier other than {@code member}). For a Returners player it means
-     *  the member tier may still be on its way; once the retry has come and gone, or for a player
-     *  who was in Returners at login, it is not. */
+    /** Whether the player joined Returners so recently that {@link ReturnersReauth} may still raise
+     *  their tier to {@code member}. */
     public static boolean isReturnersReauthDue() {
         return ReturnersReauth.isInProgress()
                 && ReturnersReauth.shouldReauth(
@@ -527,34 +337,17 @@ public final class GuildStateManager {
                         UnlockManager.keyRejectedByAuthAck());
     }
 
-    /** @return the standing auth-failure reason from the server, or empty string when
-     *  none is standing (a later successful auth, a newly stored {@code /unlock} key or a
-     *  disconnect clears it). It can also be an "Authentication required" refusal of a non-auth
-     *  frame. */
+    /** Why the last auth attempt failed, in the server's words, or an empty string. It can also be
+     *  an "Authentication required" refusal of some other frame. */
     public static String lastAuthFailureReason() {
         return UnlockManager.lastAuthFailureReason();
     }
 
     /**
-     * Send a presence registration to the server if the player is eligible.
-     *
-     * <p>Determines the player's tier (guild / waitlist / honourary) and sends
-     * a {@code register} frame via the inbound WebSocket.  The payload is
-     * cached inside {@link V1ApiManager} so it is automatically re-sent on
-     * reconnect.  Called from {@link GuildLifecycle#onEnteredWorld()},
-     * {@link GuildLifecycle#onGuildInfoUpdated()},
-     * {@link org.wynnvets.debug.diagnostics.GuildDiagnostics#forceGuildRecheck()
-     * GuildDiagnostics#forceGuildRecheck()},
-     * {@link GuildLifecycle#onGuildCheckCompleted()} and
-     * {@link org.wynnvets.guild.UnlockManager#onAuthSuccess UnlockManager#onAuthSuccess}
-     * &mdash; five callers. {@link #tryUnlock} is <b>not</b> one of them; it is a
-     * pure delegate to {@link UnlockManager#tryUnlock(String)} and calls nothing
-     * else here.</p>
-     *
-     * <p>A player who is not eligible is a no-op here: this cannot tell "not eligible" from
-     * "guild state not known yet" (a world join before Wynntils' scan lands), so it never
-     * retracts. Retraction is {@link #reconcileRegistration}'s, called only from events that
-     * mark a loss.</p>
+     * Registers the player in the server's presence list if they qualify, and does nothing
+     * otherwise. It never retracts, because it cannot tell a player who does not qualify from one
+     * whose guild is not known yet; {@link #reconcileRegistration} does that, from events that mark
+     * a loss.
      */
     public static void sendRegistrationIfReady() {
         LocalPlayer player = McUtils.player();
@@ -567,17 +360,13 @@ public final class GuildStateManager {
                 registrationTier(
                         isReturners(), isHonouraryUnlocked(), isGuildless(), isWaitlistUnlocked());
         if (tier == null) {
-            return; // not eligible for registration
+            return;
         }
 
         V1ApiManager.sendRegistration(uuid, username, tier);
     }
 
-    /**
-     * The presence-registration tier for the given eligibility, in priority order: Returners is
-     * {@code guild}, an unlocked honourary is {@code honourary}, a guildless waitlist unlock is
-     * {@code waitlist}, and anything else is {@code null} (no registration).
-     */
+    /** The tier to register the player under, or {@code null} for none. */
     // Package-private for unit tests. See RegistrationTierTest.
     static String registrationTier(
             boolean returners,
@@ -590,33 +379,20 @@ public final class GuildStateManager {
         return null;
     }
 
-    /**
-     * Whether a cached registration should be retracted: the player is no longer eligible
-     * ({@code tierNow} is {@code null}) and a registration is cached. An unknown guild state is
-     * not ineligibility, so a cached {@code guild} registration is retracted only when
-     * {@code definitive} (the caller knows the guild state has changed, as a left or joined
-     * event does); a waitlist or honourary one depends on the auth tier alone, so it is
-     * retracted whatever {@code definitive} says.
-     */
+    /** The test {@link #reconcileRegistration} applies to the tier the player qualifies for now and
+     *  the one they are registered under, either of them {@code null} for none. */
     // Package-private for unit tests. See RegistrationTierTest.
     static boolean shouldRetract(String tierNow, String cachedTier, boolean definitive) {
         return tierNow == null && cachedTier != null && (definitive || !"guild".equals(cachedTier));
     }
 
     /**
-     * Retracts the cached presence registration if the player is no longer eligible for it
-     * ({@link #shouldRetract}), through {@link V1ApiManager#sendUnregistration}. Called on the
-     * client thread by {@link GuildLifecycle#onGuildLeft()} and
-     * {@link GuildLifecycle#onGuildJoined()} (guild state changed, so {@code definitive}) and by
-     * {@link UnlockManager} after an auth ack or failure (not definitive: only a waitlist or
-     * honourary registration can go), and by {@link GuildLifecycle#onGuildCheckCompleted()}
-     * after a {@code /gu stats} check (definitive only when the check found the player in
-     * another guild or none: {@link GuildChecker.GuildCheckResult#isDefinitive()}).
-     * A player who qualifies again re-registers through {@link #sendRegistrationIfReady()}.
+     * Retracts the player's presence registration if they no longer qualify for any. Client thread.
      *
-     * @param definitive whether the guild state is known to have changed
-     * @param reason for the debug log: {@code left}, {@code joined}, {@code auth} or
-     *     {@code guild-check}
+     * @param definitive whether the caller knows the guild has changed. An unknown guild reads like
+     *     a lost one, so without this a {@code guild} registration is kept. A waitlist or honourary
+     *     one rests on the auth tier alone and is retracted either way
+     * @param reason for the debug log
      */
     public static void reconcileRegistration(boolean definitive, String reason) {
         String cached = V1ApiManager.registeredTier();

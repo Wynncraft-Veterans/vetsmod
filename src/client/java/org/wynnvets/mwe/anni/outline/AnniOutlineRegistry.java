@@ -10,40 +10,24 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * Username → tiered colour mapping for the S4 highlight overlay.
- *
- * <p>Built and re-built off {@link AnniSnapshotCache} pushes — every time
- * vetsmod receives a fresh snapshot, the registry rebuilds from:</p>
+ * Username → tier and colour, for the highlight overlay. Rebuilt from every snapshot that reaches
+ * {@link AnniSnapshotCache}:
  * <ul>
- *   <li>{@code snapshot.board.party.members} → local player's own party →
- *       tier {@link Tier#OWN_PARTY} with the spec-canonical role colour.</li>
- *   <li>{@code snapshot.event.all_parties} (schema v2) minus the own-party
- *       members → tier {@link Tier#OTHER_VETS_PARTY} with the light-grey
- *       {@code §7} colour.</li>
+ *   <li>{@code board.party.members} → {@link Tier#OWN_PARTY}, in their role's colour.</li>
+ *   <li>the rest of {@code event.all_parties} (schema v2) → {@link Tier#OTHER_VETS_PARTY}, light
+ *       grey {@code §7}.</li>
  * </ul>
  *
- * <p>Everyone NOT in the registry is treated as an "outsider" by the
- * consumers (no outline, dark-grey nametag while the activation gate
- * holds and the matching toggle is on) — that's a default applied by the
- * outline / nametag mixins, NOT
- * a registry entry. Keeps the table small (~50 entries max during an
- * anni) and the consumer side stateless.</p>
+ * <p>Anyone else is an outsider and has no entry: the readers apply the outsider look (no outline,
+ * dark-grey nametag) themselves when {@link #getEntry} returns {@code null}. The local player has
+ * no entry either.</p>
  *
- * <p>Username-keyed per outlines.md §2.4 ("All three models key by username, not UUID"). vetsmod's
- * existing {@code GameProfile.name()} resolution path in
- * {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} matches this; {@code level.players()}
- * iteration in the ticker matches this too.</p>
+ * <p>Keyed by lower-cased username, not UUID: every reader looks a player up by name.</p>
  *
- * <p>Thread-safety: after the one in {@link #register()}, rebuilds run on whichever thread
- * calls {@link AnniSnapshotCache#update} (this class is one of its listeners) — the one
- * delivering WebSocket frames, or the render thread (which runs client commands) for a debug
- * injection. Reads come from
- * the client tick ({@link AnniOutlineTicker}) and from the
- * render path ({@link org.wynnvets.mixin.client.NametagMixin NametagMixin},
- * {@link org.wynnvets.mixin.client.EntityOutlineColorMixin EntityOutlineColorMixin}, both injecting
- * into {@code extractRenderState}). {@link ConcurrentHashMap} gives both sides lock-free O(1)
- * access; a stale read during a rebuild is harmless because both old and new states are valid
- * registry views.</p>
+ * <p>Thread-safety: a rebuild runs on whichever thread called {@link AnniSnapshotCache#update};
+ * reads come from the client tick and the render path. A rebuild clears the map and then refills
+ * it, so a reader can briefly see it empty or partly filled. The next tick or frame corrects
+ * that.</p>
  */
 public final class AnniOutlineRegistry {
 
@@ -76,7 +60,7 @@ public final class AnniOutlineRegistry {
 
         /** Role code as it appears in the snapshot
          *  ({@code TANK}/{@code HEALER}/{@code FILL}/...); {@code null}
-         *  for non-own-party entries. */
+         *  for {@link Tier#OTHER_VETS_PARTY} entries. */
         public String role() {
             return role;
         }
@@ -85,25 +69,21 @@ public final class AnniOutlineRegistry {
             return outlineColor;
         }
 
-        /** {@link ChatFormatting} the nametag branch in
-         *  {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} should recolour with.
-         *  Matches the outline family for the same tier. */
+        /** The colour {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} gives the
+         *  nametag. Same colour as {@link #outlineColor()}. */
         public ChatFormatting nametagFormatting() {
             return nametagFormatting;
         }
     }
 
-    /** Lowercase-username → entry. Lowercase keys defend against minor
-     *  case mismatches between snapshot data and Mojang profile names. */
+    /** Lowercase-username → entry. */
     private static final Map<String, Entry> entries = new ConcurrentHashMap<>();
 
     private static volatile boolean registered = false;
 
     private AnniOutlineRegistry() {}
 
-    /** Idempotent registration. Subscribes the rebuild listener to the
-     *  shared snapshot cache. Call from {@link org.wynnvets.VetsmodClient VetsmodClient}
-     *  {@code onInitializeClient}. */
+    /** Subscribes the rebuild to the snapshot cache. Idempotent. */
     public static void register() {
         if (registered) return;
         registered = true;
@@ -113,8 +93,7 @@ public final class AnniOutlineRegistry {
     }
 
     /** Look up a player by their {@link com.mojang.authlib.GameProfile}
-     *  name. {@code null} if not on any tracked vets-anni party for the
-     *  current snapshot (consumer should apply the outsider default). */
+     *  name. {@code null} means an outsider, or the local player. */
     public static Entry getEntry(String username) {
         if (username == null) return null;
         return entries.get(username.toLowerCase(Locale.ROOT));
@@ -125,13 +104,8 @@ public final class AnniOutlineRegistry {
         return entries.size();
     }
 
-    /** Drop every entry. Part of the debug API below in everything but
-     *  placement: its only caller is
-     *  {@link org.wynnvets.debug.anni.AnniHighlightDebugCommands#registryClearAll
-     *  AnniHighlightDebugCommands#registryClearAll}
-     *  ({@code /wv debug tree anni registry clearall}). Neither
-     *  a null snapshot nor the activation gate closing reaches it — {@code rebuildFrom} does its
-     *  own inline clear-and-swap, and the gate is the ticker's business, not the registry's. */
+    /** Drops every entry, for {@code /wv debug tree anni registry clearall}. The next snapshot
+     *  fills the registry again. */
     public static void clearAll() {
         entries.clear();
     }
@@ -144,10 +118,8 @@ public final class AnniOutlineRegistry {
             String selfUsername = snapshot.mcUsername();
             String selfLower = selfUsername != null ? selfUsername.toLowerCase(Locale.ROOT) : null;
 
-            // Own-party members first so the per-username overwrite below
-            // resolves to OWN_PARTY when the same player appears in both
-            // board.party.members and event.all_parties (which they will,
-            // since own-party IS one of the all_parties entries).
+            // Own-party members first: the party is also one of the all_parties entries, and the
+            // putIfAbsent below must not downgrade them.
             AnniSnapshot.Board board = snapshot.board();
             if (board != null && board.party() != null) {
                 for (AnniSnapshot.MemberRef m : board.party().members()) {
@@ -186,32 +158,9 @@ public final class AnniOutlineRegistry {
         return new Entry(Tier.OWN_PARTY, role, outline, fmt);
     }
 
-    /** Outline colour for players in any other vets-anni party (schema v2
-     *  {@code event.all_parties} members who aren't on the local player's own
-     *  party). Light grey, {@code §7}, per spec §"FOR PLAYERS IN OTHER VETS
-     *  PARTIES".
-     *
-     *  <p>Declared here rather than in {@link AnniOutlinePalette} so it sits
-     *  beside the {@link ChatFormatting#GRAY} that {@link #OTHER_PARTY_ENTRY}
-     *  pairs it with. This tier's two halves — outline colour and nametag
-     *  formatting — agree by convention rather than by construction, unlike
-     *  {@link #ownPartyEntry}, which derives both from one
-     *  {@link AnniOutlinePalette#chatFormattingForRole} call. A convention is
-     *  only checkable when both halves are in view; a file apart, they were
-     *  not.</p>
-     *
-     *  <p>The move also leaves {@link AnniOutlinePalette} with no fields at
-     *  all, hence an empty {@code <clinit>}, which is what lets a test load
-     *  that class — Wynntils is absent at test runtime. It does <em>not</em>
-     *  make this class loadable: {@link #ownPartyEntry} constructs a
-     *  {@link CustomColor} too.</p>
-     *
-     *  <p>⚠️ {@code OTHER_VETS_PARTY} names <b>two different symbols in
-     *  this one file</b> — this {@link CustomColor} and the
-     *  {@link Tier#OTHER_VETS_PARTY} enum constant — and
-     *  {@link #OTHER_PARTY_ENTRY} uses both in a single expression. A
-     *  grep for the identifier returns both; read which one a hit means
-     *  before acting on it.</p> */
+    /** Outline colour of the other-vets-party tier, {@code §7}. Unlike {@link #ownPartyEntry},
+     *  which derives both colours from one palette call, {@link #OTHER_PARTY_ENTRY} pairs this
+     *  with a separate nametag {@link ChatFormatting#GRAY}: change both together. */
     private static final CustomColor OTHER_VETS_PARTY =
             CustomColor.fromChatFormatting(ChatFormatting.GRAY);
 
@@ -220,13 +169,9 @@ public final class AnniOutlineRegistry {
 
     // ── Debug API ───────────────────────────────────────────────────────
     //
-    // Drives /wv debug tree anni registry … — lets a developer place an
-    // arbitrary nearby player into a chosen tier/role to visually verify
-    // the highlight + nametag branches without coordinating a real anni
-    // party. Debug entries are wiped by every snapshot rebuild (any
-    // AnniSnapshotCache push, including null) because rebuildFrom does an
-    // unconditional clear; the test workflow is fire-and-forget per
-    // snapshot generation.
+    // Drives /wv debug tree anni registry …, which puts a nearby player into a chosen tier and
+    // role to check the highlights without a real anni party. The next snapshot rebuild wipes
+    // debug entries.
 
     /** Test-only: insert an arbitrary registry entry. */
     public static void debugSet(String username, Entry entry) {
@@ -247,9 +192,8 @@ public final class AnniOutlineRegistry {
         }
     }
 
-    /** Test-only: build an OWN_PARTY entry for the given role using the
-     *  same palette as the snapshot rebuild path. {@code null}/unknown
-     *  role falls back to grey per {@link AnniOutlinePalette#chatFormattingForRole}. */
+    /** Test-only: build an OWN_PARTY entry for the given role, coloured as a
+     *  snapshot rebuild would colour it. */
     public static Entry debugOwnPartyEntry(String role) {
         return ownPartyEntry(role);
     }

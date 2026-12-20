@@ -4,42 +4,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 /**
- * The one way this mod renders <em>"this config key is currently that value"</em> to chat.
+ * The chat line that shows a config key and its value ("key = value", "key set to value"), as
+ * {@code /wv config} and {@code /wv debug} print it.
  *
- * <p>Eighteen sites built this line for themselves &mdash; fifteen across {@code /wv config}'s
- * list, get and set paths, three more across {@code /wv debug set}'s. Six of them, the boolean
- * ones, were byte-identical modulo indentation and the verb. The other twelve differed only in
- * how the <em>value</em> half is coloured. The line lives here once so a reader comparing two
- * call sites is comparing the key and the kind rather than re-deriving that both start the
- * same way.</p>
- *
- * <h2>The line is two runs, and that is the contract</h2>
- * <p>Every public method here returns a component whose own run is the GRAY label and which
- * carries exactly one sibling: the value, in the colour its kind dictates. A label and a value
- * concatenated into a single styled run would read the same as plain text and would be a
- * different component &mdash; different sibling count, and the value would inherit the label's
- * grey. The two-run shape is what the callers had before this class existed and is what they
- * must still have after it.</p>
- *
- * <h2>Colour is a property of the kind, not of the caller</h2>
- * <ul>
- *   <li><b>boolean</b> &mdash; GREEN when true, RED when false.</li>
- *   <li><b>tri-state</b> &mdash; a YELLOW {@code "default"} when unset, otherwise exactly the
- *       boolean colours. {@link #triStateLine} delegates its non-null case to
- *       {@link #booleanLine}'s value run for that reason: the two are not merely similar, the
- *       tri-state <em>is</em> the boolean once a value is present.</li>
- *   <li><b>int</b> &mdash; always AQUA. Nothing about the number changes it.</li>
- *   <li><b>string</b> &mdash; the caller supplies the value already styled, and it is appended
- *       untouched. It has to be: colour-name keys resolve through
- *       {@code LegacyItemStyle.getColorRgb}, and {@code LegacyItemStyle} is a class that
- *       cannot load in a test &mdash; and which string keys are colours at all is the
- *       caller's to say, not this class's.</li>
- * </ul>
- *
- * <p>{@link Form} and {@link Verb} are enums rather than a {@code boolean} and a {@code String}
- * because they are closed sets that the call sites read back: three verbs are in use and a
- * fourth would be a deliberate addition, and the indent exists only in the list form, where it
- * is what nests each key under its listing's header.</p>
+ * <p>Each line is a GRAY label with exactly one sibling, the value, whose colour its kind sets. A
+ * label and value joined in one run would read the same as plain text but lose that colour.</p>
  */
 public final class ConfigValueText {
 
@@ -111,8 +80,8 @@ public final class ConfigValueText {
     }
 
     /**
-     * The value arrives already styled and is appended untouched &mdash; see the class note on
-     * why the resolution cannot happen here.
+     * The value arrives already styled and is appended untouched: only the caller knows whether the
+     * key holds a colour name, and how to resolve one.
      */
     public static Component stringLine(Form form, String key, Verb verb, Component value) {
         return line(form, key, verb, value);

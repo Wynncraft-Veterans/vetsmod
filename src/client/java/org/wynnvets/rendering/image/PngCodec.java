@@ -13,7 +13,7 @@ import java.util.zip.Deflater;
 /**
  * PNG files to {@link Pixels} and back. {@link #decode} reads through Minecraft's {@link
  * NativeImage}, which takes any PNG the game itself can load; {@link #png} writes in plain Java,
- * because {@code NativeImage} in 1.21.11 can write a PNG only to a file.
+ * because {@code NativeImage} can write a PNG only to a file.
  */
 public final class PngCodec {
 
@@ -31,7 +31,6 @@ public final class PngCodec {
      * @throws IOException when the bytes are not an image Minecraft can read
      */
     public static Pixels decode(byte[] png) throws IOException {
-        // 26.4's NativeImage.read always decodes to RGBA, which the format argument chose before.
         try (NativeImage image = NativeImage.read(new ByteArrayInputStream(png))) {
             return new Pixels(image.getWidth(), image.getHeight(), image.getPixels());
         }

@@ -1,20 +1,9 @@
 package org.wynnvets.fetcher.lookup;
 
 /**
- * Per-provider result inside the {@link PlayerLookup} cascade.
- *
- * <p>Distinguishes <b>hit</b> (stop cascade), <b>definite miss</b> (upstream
- * said "no such player" — a 404 or {@code success: false}), <b>transient
- * miss</b> (429/5xx/timeout/IO — we don't know) and <b>abstain</b> (this
- * provider could not be asked, or cannot speak to whether the name exists:
- * socket down, not confirmed staff. It says nothing about the name and, unlike
- * a transient miss, does not stop the cascade ending in
- * {@link FailureReason#PLAYER_NOT_FOUND}). The orchestrator needs the
- * distinction to pick between {@link FailureReason#PLAYER_NOT_FOUND} (the
- * answering providers all definite, or an
- * {@linkplain LookupProvider#authoritative() authoritative} one definite) and
- * {@link FailureReason#ALL_PROVIDERS_TRANSIENT} (at least one transient, or no
- * provider gave any evidence) when every provider misses.</p>
+ * One provider's answer inside the {@link PlayerLookup} cascade: a hit, which stops it, a definite
+ * miss, a transient miss or an abstention. {@link PlayerLookup} says how the misses combine into
+ * a {@link FailureReason}.
  */
 public record ProviderOutcome(LookupResult hit, boolean isDefiniteMiss, boolean isAbstain) {
 

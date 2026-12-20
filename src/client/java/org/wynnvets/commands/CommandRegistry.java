@@ -31,20 +31,12 @@ import org.wynnvets.rendering.territory.TerritoryLineManager;
 import org.wynnvets.retro.RetroCommands;
 
 /**
- * Builds and registers the {@code /wv} client command tree and its handlers.
+ * Builds and registers the {@code /wv} command tree and {@code /motd}. The handlers here check
+ * their gate, print a refusal, and hand the work to a fetcher.
  *
- * <p>All command handlers are static — they read guild/config state through
- * the static classes that hold it ({@link GuildStateManager},
- * {@link org.wynnvets.config.VetsConfig VetsConfig}) and delegate API calls to
- * the appropriate fetcher classes.</p>
- *
- * <p>{@link org.wynnvets.VetsmodClient#onInitializeClient() VetsmodClient#onInitializeClient()}
- * registers {@link #register} as a {@code ClientCommandRegistrationCallback}. Fabric calls it on
- * every login, so the tree is built afresh, into a new dispatcher, each time.</p>
- *
- * <p>Tab completion reads a copy of the tree that Fabric takes when a command-tree packet arrives,
- * leaving out the nodes whose {@code .requires} fails at that moment.
- * {@link CommandCompletionSync} rebuilds the copy when a gate has changed since.</p>
+ * <p>Fabric calls {@link #register} on every login, so the tree is built afresh each time. A
+ * {@code .requires} gate is tested live when a command is typed, but tab completion reads a copy
+ * that {@link CommandCompletionSync} keeps up to date.</p>
  */
 public final class CommandRegistry {
 
@@ -59,12 +51,7 @@ public final class CommandRegistry {
 
     // ── Registration ────────────────────────────────────────────────────
 
-    /**
-     * Builds and registers all client commands with the Brigadier dispatcher.
-     *
-     * @param dispatcher     the Brigadier command dispatcher
-     * @param registryAccess the registry access context
-     */
+    /** Adds the client commands to a new login's dispatcher. */
     public static void register(
             CommandDispatcher<FabricClientCommandSource> dispatcher,
             CommandBuildContext registryAccess) {
@@ -130,9 +117,8 @@ public final class CommandRegistry {
                                                                 StringArgumentType.string())
                                                         .executes(CommandRegistry::check)))
 
-                        // /wv invite-force <playerName> — staff-only bypass of the
-                        // /gu invite gate. Wired up to the [Invite anyway] click in
-                        // InviteGate's warning UI; also typeable directly.
+                        // /wv invite-force <playerName>: InviteGate's [Invite anyway]
+                        // button runs it, and staff may type it.
                         .then(
                                 ClientCommands.literal("invite-force")
                                         .requires(src -> GuildStateManager.isConfirmedStaff())
@@ -181,10 +167,7 @@ public final class CommandRegistry {
                         // /wv motd
                         .then(ClientCommands.literal("motd").executes(CommandRegistry::motd))
 
-                        // /wv anni — base form runs the dispatcher; mode subcommands
-                        // route through AnniModeManager.transitionTo so the /stream
-                        // mutex is enforced and the boss-bar / outline subsystems
-                        // pick up the change on the next tick.
+                        // /wv anni
                         .then(
                                 ClientCommands.literal("anni")
                                         .executes(CommandRegistry::anni)
@@ -227,12 +210,8 @@ public final class CommandRegistry {
                                                                         .executes(
                                                                                 AnniRsvpCommand
                                                                                         ::revoke))))
-                        // Note: scrollspot host-write lives under
-                        // /wv debug tree anni scrollspot (see AnniDebugCommands).
-                        // Hidden from the main /wv anni tree because it's used by
-                        // a small set of staff hosts only — surfacing it via tab-
-                        // complete would clutter the suggestion list for everyone
-                        // else.
+                        // The scrollspot command is under /wv debug tree anni, since only a few
+                        // staff hosts use it.
 
                         // /wv config
                         .then(
@@ -398,9 +377,8 @@ public final class CommandRegistry {
     }
 
     /**
-     * The gate {@code /wv list} and its {@code xp} and {@code graids} rankings share: true when
-     * the player is unlocked, else prints the refusal and returns false. {@code /wv list world}
-     * has a staff gate of its own.
+     * Whether {@code /wv list}, {@code xp} or {@code graids} may run, with a refusal if not.
+     * {@code /wv list world} has a staff gate of its own.
      */
     private static boolean listAllowed() {
         if (GuildStateManager.isUnlocked()) return true;
@@ -413,9 +391,7 @@ public final class CommandRegistry {
     private static int list(CommandContext<FabricClientCommandSource> ctx) {
         if (!listAllowed()) return 0;
 
-        // "Looking up..." is a transient progress line, not the real response —
-        // let it dedup to the compact indicator. The new-block separator is
-        // reserved for the actual "Online Members" header that follows.
+        // Not a new block: the list that follows opens one.
         ChatUtils.sendLocalMessage(
                 Component.literal("Looking up online members...").withStyle(ChatFormatting.GREEN));
 
@@ -492,10 +468,6 @@ public final class CommandRegistry {
         return 1;
     }
 
-    /** {@code /wv anni silent|passive|aggressive} — request a mode
-     *  transition. The actual config write, /stream mutex check, and
-     *  chat feedback live in {@link AnniModeManager#transitionTo}; this
-     *  is just the brigadier shim. */
     private static int anniMode(CommandContext<FabricClientCommandSource> ctx, AnniMode target) {
         AnniModeManager.transitionTo(target, AnniModeManager.Source.USER_COMMAND);
         return 1;

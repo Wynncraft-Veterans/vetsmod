@@ -24,7 +24,10 @@ import org.wynnvets.util.Json;
  */
 final class SudokuBoard {
 
-    /** What a cell is showing, which picks its glass. */
+    /**
+     * What a cell is showing, which picks its glass. The glass goes by this rather than by digit:
+     * no nine colours read well for everyone, and the white digits would be lost on some of them.
+     */
     enum CellRole {
         /** A blank away from the selection. */
         EMPTY,

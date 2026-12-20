@@ -17,10 +17,19 @@ import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.guild.GuildStateManager;
 
 /**
- * Rewrites lock-prefixed private messages from confirmed staff into staff-channel styled
- * messages; a lock-prefixed message from anyone else is left as an ordinary private message.
- * Under {@code /stream} every lock-prefixed message is dropped before the sender check, a
- * staff sender's rank not yet cached included.
+ * Shows an incoming {@code /v} line, a private message that starts with the 🔐 marker
+ * {@link org.wynnvets.chat.dispatcher.MessageFanoutDispatcher MessageFanoutDispatcher} sends, in
+ * the red staff-channel styling.
+ *
+ * <p>Only a sender {@link StaffRanksPoller#confirmedRankFor} knows as staff gets it. Anyone else's
+ * line stays the private message it is, which includes a staff member who has just come online,
+ * until a push or the next poll tells {@link StaffRanksPoller}. The player's own line is hidden,
+ * since {@code /v} has already echoed it. In {@code /stream} mode every marked line is dropped,
+ * whoever sent it.</p>
+ *
+ * <p>The sender's real name comes from what Wynncraft attaches to the name: the click that
+ * suggests {@code /msg <name>}, then the real-name hover. The visible name is the last
+ * resort.</p>
  */
 public final class StaffChannelMessageRewriter {
 
@@ -33,11 +42,11 @@ public final class StaffChannelMessageRewriter {
     private StaffChannelMessageRewriter() {}
 
     /**
-     * Rewrites incoming messages whose content starts with 🔐.
+     * Shows or hides a marked private message.
      *
-     * @param component     original message component
-     * @param messageString flattened plain text
-     * @return true when rewritten (caller should cancel original display)
+     * @param component     the original chat component
+     * @param messageString its plain text
+     * @return {@code true} if the original must be cancelled
      */
     public static boolean tryRewrite(Component component, String messageString) {
         if (messageString == null || messageString.isEmpty()) {
@@ -58,9 +67,6 @@ public final class StaffChannelMessageRewriter {
             return false;
         }
 
-        // Privacy guard: while in /stream mode, drop incoming vchat entirely so
-        // staff conversations aren't shown to viewers. Returning true causes
-        // ChatLogMixin to ci.cancel() the original 🔐-prefixed /msg line too.
         if (Models.StreamerMode.isInStream()) {
             return true;
         }
@@ -78,9 +84,6 @@ public final class StaffChannelMessageRewriter {
             return true;
         }
 
-        // Only a sender in the confirmed-staff cache gets the red staff-channel
-        // rendering. Anyone else's lock-prefixed /msg is shown as the plain private
-        // message it is (the self case already returned above).
         Optional<String> knownRank = StaffRanksPoller.confirmedRankFor(sender);
         if (knownRank.isEmpty()) {
             return false;
@@ -106,12 +109,7 @@ public final class StaffChannelMessageRewriter {
         return matcher.group(1);
     }
 
-    /**
-     * Walks the Component tree looking for the real Minecraft username attached
-     * by Wynncraft to the sender name part (before the private separator glyph).
-     * Wynncraft attaches {@code /msg <username>} as a SUGGEST_COMMAND ClickEvent
-     * and {@code <nick>'s real name is <username>} as a SHOW_TEXT HoverEvent.
-     */
+    /** The sender's real name from the parts before the separator, or {@code null}. */
     private static String extractSenderFromComponent(Component component) {
         if (component == null) {
             return null;

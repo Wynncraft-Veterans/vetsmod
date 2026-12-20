@@ -20,9 +20,8 @@ import org.wynnvets.retro.manifest.PartSections;
 import org.wynnvets.retro.manifest.RetroPart;
 
 /**
- * Builds the {@code /wv retro} client command, which turns retro textures on and off and says
- * what state they are in. It has no gate: the textures are the player's own choice, and are built
- * from their own game files and the art the jar bundles.
+ * Builds the {@code /wv retro} client command, which turns retro textures on and off and says what
+ * state they are in. It has no gate.
  *
  * <ul>
  *   <li>{@code /wv retro on} and {@code /wv retro off} go through
@@ -47,7 +46,7 @@ public final class RetroCommands {
             URI.create("https://github.com/Wynncraft-Veterans/vetsmod#credits");
 
     private static final String CREDITS_HOVER =
-            "This feature relies on present and historical textures from wynntils.net,"
+            "This feature relies on present and historical textures from wynntils.com,"
                     + " wynncraft.com, mojang.com and vanillatweaks.net. Licenses differ where"
                     + " applicable. For more info, see the Credits section of vetsmod's README:"
                     + " click to open it.";
@@ -71,11 +70,7 @@ public final class RetroCommands {
 
     private RetroCommands() {}
 
-    /**
-     * Builds the {@code retro} literal.
-     *
-     * @return the node, for {@code /wv} to mount
-     */
+    /** Builds the {@code retro} literal, for {@code /wv} to mount. */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
         return ClientCommands.literal("retro")
                 .executes(RetroCommands::state)
@@ -158,7 +153,6 @@ public final class RetroCommands {
      * @param wrote whether it downloaded any client's textures
      * @param complete whether it downloaded every client's
      * @param reloading whether a resource reload follows
-     * @return the line
      */
     // Package-private for unit tests. See RetroCommandsTest.
     static Component fetchedLine(boolean wrote, boolean complete, boolean reloading) {
@@ -241,14 +235,7 @@ public final class RetroCommands {
                 "Retro part " + part.yamlName() + " " + state);
     }
 
-    /**
-     * The parts that are off once one part is turned on or off.
-     *
-     * @param partsOn the parts that are on now
-     * @param part the part
-     * @param on whether it goes on
-     * @return the parts off then
-     */
+    /** The parts that are off once {@code part} is turned on or off, from the parts on now. */
     // Package-private for unit tests. See RetroCommandsTest.
     static Set<RetroPart> offAfter(Set<RetroPart> partsOn, RetroPart part, boolean on) {
         Set<RetroPart> off = EnumSet.noneOf(RetroPart.class);
@@ -295,7 +282,6 @@ public final class RetroCommands {
      * @param done what was done, without a full stop
      * @param outcome what happened to the resources
      * @param enabled whether retro is on, without which no part shows
-     * @return the line's text
      */
     // Package-private for unit tests. See RetroCommandsTest.
     static String partsText(String done, RetroModeManager.Outcome outcome, boolean enabled) {

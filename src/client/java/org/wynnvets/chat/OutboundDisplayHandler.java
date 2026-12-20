@@ -19,34 +19,18 @@ import org.wynnvets.queue.QueueStateManager;
 import org.wynnvets.util.Json;
 
 /**
- * Handles outbound messages received from the v1 WebSocket and displays them
- * in the player's chat HUD.
+ * Shows the chat temporary-server relays over the outbound WebSocket in the player's chat.
  *
- * <p>Replaces the old polling fetchers ({@code ChatMessageFetcher} and
- * {@code BridgeMessageFetcher}) with a push-based approach. A
- * {@code "warning"} frame goes to {@link WarningFrameRenderer} ahead of every
- * gate below. Any other frame displays only while
- * {@link VetsConfigKeys#PRINT_BRIDGE_MESSAGES} is on, and only for (see
- * {@code shouldDisplayMessages()}):
- * <ul>
- *   <li>Returners members &mdash; except, outside a world queue, their
- *       {@code "guild"} frames, which the Wynncraft server already delivers</li>
- *   <li>guildless, waitlist-unlocked users</li>
- *   <li>honourary-unlocked users</li>
- * </ul>
+ * <p>A {@code warning} frame goes straight to {@link WarningFrameRenderer}. Any other frame shows
+ * only while {@link VetsConfigKeys#PRINT_BRIDGE_MESSAGES} is on, and only to a Returner, a
+ * guildless waitlister or an honourary member. These gates read this client's settings and state;
+ * which frames arrive is temporary-server's decision, and it sends an authenticated member every
+ * type of chat.</p>
  *
- * <p>Apart from that Returners exception ({@link #seenNatively}), these gates
- * test this client's own settings and state, not the frame's {@code type};
- * which types arrive is temporary-server's call. Once this socket is
- * authenticated (a member tier, see {@code V1ApiManager}), the server sends
- * every member tier every chat type, so each of the viewers above renders
- * guild, queue, waitlist, honourary and bridge lines, each once. A socket that
- * is not authenticated (no key, or tier {@code other}) gets the same chat
- * while the server's {@code unauth} toggle is on and none with it off, and
- * never gets a {@code warning} frame.</p>
+ * <p>Each line must show once, so three checks drop a repeat: the frame's UUID, a line this
+ * player just sent and has seen echoed, and {@link #seenNatively}.</p>
  *
- * <p>Self-message suppression prevents echo of messages the player just sent.
- * Server-side dedup handles guild message fingerprinting.</p>
+ * <p>Frames arrive on the socket's delivery thread, so the caches are locked.</p>
  */
 public final class OutboundDisplayHandler {
 
@@ -58,9 +42,7 @@ public final class OutboundDisplayHandler {
 
     private static Consumer<JsonObject> registeredListener;
 
-    // UUID-based dedup: prevents duplicate display when the same outbound
-    // message is delivered more than once, e.g. over two overlapping outbound
-    // sockets during a reconnect.
+    // A frame can arrive twice, over two overlapping sockets during a reconnect.
     private static final int MAX_RECENT_UUIDS = 200;
     private static final long UUID_TTL_MS = TimeUnit.SECONDS.toMillis(10);
     private static final LinkedHashMap<String, Long> recentUuids =
@@ -70,11 +52,8 @@ public final class OutboundDisplayHandler {
     private OutboundDisplayHandler() {}
 
     /**
-     * Registers the outbound listener with the V1ApiManager; a call while already
-     * registered is a no-op. Called at client init, before any socket opens, and again
-     * on every server join (the disconnect handler unregisters it), after
-     * {@link org.wynnvets.api.V1ApiManager#connect() V1ApiManager.connect()} when that join is
-     * to Wynncraft.
+     * Registers the outbound listener, if it isn't already. Called at client init, before any
+     * socket opens, and on every server join, since the disconnect handler unregisters it.
      */
     public static void register() {
         if (registeredListener != null) {
@@ -85,9 +64,6 @@ public final class OutboundDisplayHandler {
         VetsLogger.debug("Outbound display handler registered");
     }
 
-    /**
-     * Unregisters the outbound listener.
-     */
     public static void unregister() {
         if (registeredListener != null) {
             V1ApiManager.removeOutboundListener(registeredListener);
@@ -96,11 +72,8 @@ public final class OutboundDisplayHandler {
     }
 
     /**
-     * Queues a message the local player just sent so it can be matched against
-     * incoming outbound messages and suppressed as a duplicate.
-     *
-     * @param username the sender's username
-     * @param message  the message content
+     * Remembers a line this player just sent and saw echoed, so its copy from the server is
+     * dropped.
      */
     public static void queuePendingSelfMessage(String username, String message) {
         if (username == null || username.isEmpty() || message == null || message.isEmpty()) {
@@ -117,11 +90,11 @@ public final class OutboundDisplayHandler {
     }
 
     /**
-     * Removes the oldest queued self-message from {@code username} with exactly
-     * {@code message}, if any. Called when the server refused that relay, so the entry cannot
-     * swallow a later identical line the player sends.
+     * Forgets the oldest remembered line from {@code username} with exactly {@code message}.
+     * Called when the server refused that relay, so the entry cannot swallow a later identical
+     * line.
      *
-     * @return whether an entry was removed
+     * @return whether there was one
      */
     public static boolean dropPendingSelfMessage(String username, String message) {
         synchronized (pendingSelfLock) {
@@ -138,9 +111,7 @@ public final class OutboundDisplayHandler {
         return false;
     }
 
-    /**
-     * Clears all dedup caches. Called on server disconnect.
-     */
+    /** Clears both caches, on disconnect. */
     public static void clearCaches() {
         synchronized (pendingSelfLock) {
             pendingSelfMessages.clear();
@@ -152,14 +123,8 @@ public final class OutboundDisplayHandler {
     }
 
     private static void onOutboundMessage(JsonObject json) {
-        // Staff-pushed private warning / eject frames (v1_protocol.md §2.5)
-        // bypass every display gate -- the warned player must always see
-        // their own warning even if PRINT_BRIDGE_MESSAGES is off or they
-        // aren't a tier that normally renders outbound chat. Targeting is
-        // enforced server-side by mc_uuid match before the frame is
-        // pushed, so receiving the frame here implies it's for us. The
-        // server pushes it only to an authenticated outbound socket, which
-        // needs a member tier (V1ApiManager.sendOutboundAuth).
+        // Ahead of every gate: the server sends a warning only to the warned player, who must see
+        // it even with bridge messages off.
         if ("warning".equals(Json.stringOrEmpty(json, "type"))) {
             WarningFrameRenderer.render(json);
             return;
@@ -173,9 +138,6 @@ public final class OutboundDisplayHandler {
             return;
         }
 
-        // UUID dedup: skip messages already processed within the TTL window.
-        // Guards against the same frame arriving twice, e.g. over two
-        // overlapping outbound sockets during a reconnect.
         String uuid = Json.stringOrEmpty(json, "uuid");
         if (!uuid.isEmpty() && isDuplicateUuid(uuid)) {
             VetsLogger.debug("onOutboundMessage: duplicate UUID suppressed [{}]", uuid);
@@ -184,13 +146,8 @@ public final class OutboundDisplayHandler {
 
         String type = Json.stringOrEmpty(json, "type");
         String rawRank = Json.stringOrEmpty(json, "rank");
-        // ``pill_display`` is the 2026-07 additive field carrying the
-        // client-facing label ("Steward"/"Returner"). Prefer it when the
-        // server sent it; otherwise remap the raw rank locally.
-        // temporary-server sets it only on the bridge frames its Discord bot
-        // relays (app/discord/bot.py; v1_protocol.md §2.3 agrees), so every
-        // relayed non-bridge frame with a rank takes the local remap too, as
-        // does every frame from a pre-2026-07 server.
+        // Only the bridge frames relayed from Discord carry pill_display, the label to show.
+        // Every other frame has the raw rank.
         String pillDisplay = Json.stringOrEmpty(json, "pill_display");
         // displayFor hands back a rank it does not know as it is, so either may have line breaks.
         String rank =
@@ -198,13 +155,9 @@ public final class OutboundDisplayHandler {
                         pillDisplay.isEmpty() && !rawRank.isEmpty()
                                 ? RankDisplayMap.displayFor(rawRank)
                                 : pillDisplay);
-        // The username and the body are free text from another player or a Discord author,
-        // and an older client or server may not have stripped them, so drop the banned sets
-        // before anything compares or renders them. No Minecraft name can hold either set, and
-        // a Discord name loses only characters that would break or spoof the render. A bridge
-        // body keeps the soft set: temporary-server strips it from non-admin Discord text and
-        // lets Discord admins send it on purpose. A bridge body may also have several lines,
-        // as a Discord post may; a name may not, or it could pass for two.
+        // Other people's free text, which an older client or server may not have stripped. A
+        // bridge body keeps the soft set, which Discord admins may send on purpose, and its line
+        // breaks; a name may not have any, or it could pass for two lines.
         String username = oneLine(BannedChars.stripAll(Json.stringOrEmpty(json, "username")));
         String rawMessage = Json.stringOrEmpty(json, "message");
         String message =
@@ -216,27 +169,16 @@ public final class OutboundDisplayHandler {
             return;
         }
 
-        // Self-message suppression: don't show messages the player just sent
         if (shouldSuppressSelfMessage(username, message, type)) {
             return;
         }
 
-        // Returners members already receive guild chat from the Wynncraft
-        // server, with its own pills and nicknames (which
-        // ServerGuildChatRewriter may restyle on that path) — normally we
-        // suppress outbound guild echoes to avoid double-display.  While
-        // queued, however, the game-server channel is silent, so we must
-        // render WS-delivered guild chat ourselves.
         if (seenNatively(type, GuildStateManager.isReturners(), QueueStateManager.isInQueue())) {
             return;
         }
 
-        // Staff messages with a display of their own: an /encourage broadcast
-        // becomes its version result, and a ‼-prefixed line the shout-style
-        // ALERT box. The copy a Returner reads in the game's own guild channel
-        // is handled by the same two rewriters via ChatLogMixin instead; this
-        // branch tries every guild- or queue-typed frame that gets past the
-        // checks above.
+        // Staff lines with a display of their own. ChatLogMixin gives the same two rewriters the
+        // copy a Returner reads in the game.
         if (("guild".equals(type) || "queue".equals(type))
                 && (EncourageUpdateRewriter.tryRewriteOutbound(username, message)
                         || StaffGuildAlertRewriter.tryRewriteOutbound(username, message))) {
@@ -263,16 +205,12 @@ public final class OutboundDisplayHandler {
     }
 
     private static boolean shouldDisplayMessages() {
-        // Returners members see outbound messages (onOutboundMessage still
-        // drops their "guild" frames unless they are queued)
         if (GuildStateManager.isReturners()) {
             return true;
         }
-        // Waitlist-unlocked guildless users see outbound messages
         if (GuildStateManager.isGuildless() && GuildStateManager.isWaitlistUnlocked()) {
             return true;
         }
-        // Honourary-unlocked users see outbound messages
         if (GuildStateManager.isHonouraryUnlocked()) {
             return true;
         }
@@ -280,9 +218,7 @@ public final class OutboundDisplayHandler {
     }
 
     private static boolean shouldSuppressSelfMessage(String username, String message, String type) {
-        // Only suppress game-sourced messages (sent by this client through the temp server).
-        // Covers guild (Returners), queue (queued Returners), waitlist
-        // (guildless relay), and honourary relay types.
+        // Every type this client can send. A bridge line comes from Discord.
         if (!"guild".equals(type)
                 && !"queue".equals(type)
                 && !"waitlist".equals(type)
@@ -307,10 +243,7 @@ public final class OutboundDisplayHandler {
         return false;
     }
 
-    /**
-     * Checks whether a message UUID has been seen recently, and records it
-     * if not.  Returns true when the UUID is a duplicate (already processed).
-     */
+    /** Whether this UUID was seen within the TTL. Records it if not. */
     private static boolean isDuplicateUuid(String uuid) {
         synchronized (recentUuidLock) {
             long now = System.currentTimeMillis();

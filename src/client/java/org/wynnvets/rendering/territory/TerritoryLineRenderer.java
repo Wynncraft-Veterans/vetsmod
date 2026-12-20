@@ -10,17 +10,14 @@ import net.minecraft.world.phys.Vec3;
 import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
- * Renders territory boundary outlines in the world using the Gizmos API.
+ * Draws each {@code /wv line} that is on ({@link TerritoryLineManager}) as a cage at the
+ * territory's edges: a horizontal rectangle every 4 blocks, for about 80 blocks above and below
+ * the player, green when the player is inside the territory and red when outside. From outside it
+ * shows within 15 blocks per chunk of render distance, up to 16 chunks.
  *
- * <p>Draws a cage of coloured horizontal rectangles at the territory edges,
- * green when the player is inside the territory, red when outside.</p>
- *
- * <p><b>Credit:</b> The rendering approach — cage layout, distance culling,
- * green/red colour logic, and use of the {@code Gizmos} API — is directly
- * inspired by avomod2's {@code TerritoryOutlineRenderer} by Avicia
- * ({@code cf.avicia.avomod2}). The Yarn-to-Mojang mapping translation and
- * the restriction to specific named territories are the only substantive
- * changes from the original design.</p>
+ * <p><b>Credit:</b> The cage, the distance culling, the colours and the use of {@code Gizmos} are
+ * adapted from avomod2's {@code TerritoryOutlineRenderer} by Avicia
+ * ({@code cf.avicia.avomod2}).</p>
  */
 public final class TerritoryLineRenderer {
 
@@ -28,8 +25,8 @@ public final class TerritoryLineRenderer {
 
     /** Register the world render callback. Call once during client init. */
     public static void register() {
-        // 26.4: WorldRenderEvents.AFTER_ENTITIES is gone; BEFORE_GIZMOS runs while this frame's
-        // gizmos are still being collected, so the cage draws in the same frame.
+        // BEFORE_GIZMOS runs while this frame's gizmos are still being collected, so the cage
+        // draws in the same frame.
         LevelRenderEvents.BEFORE_GIZMOS.register(context -> render());
     }
 
@@ -60,7 +57,6 @@ public final class TerritoryLineRenderer {
             boolean inTerritory =
                     playerX > startX && playerX < endX && playerZ > startZ && playerZ < endZ;
 
-            // Distance culling — skip territories too far away
             double dist =
                     Math.min(Math.abs(playerVec.x - startX), Math.abs(playerVec.x - endX))
                             + Math.min(
@@ -71,7 +67,6 @@ public final class TerritoryLineRenderer {
             int color = inTerritory ? 0xFF00FF00 : 0xFFFF0000;
             GizmoStyle strokeStyle = GizmoStyle.stroke(color, 2.0f);
 
-            // Draw cage lines at 4-block intervals around the player's Y
             for (int level = playerY / 4 - 20; level < playerY / 4 + 20; level++) {
                 Gizmos.cuboid(
                         new AABB(startX, 4.0 * level, startZ, endX, 4.0 * level, endZ),

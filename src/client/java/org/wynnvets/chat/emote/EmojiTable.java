@@ -79,49 +79,28 @@ public final class EmojiTable {
             names = List.copyOf(names);
         }
 
-        /**
-         * Whether it is a vetscord emote, drawn in the {@code vetsmod:emote} font.
-         *
-         * @return {@code true} for a row of {@code emotes.tsv}'s shape
-         */
+        /** Whether it is a vetscord emote, drawn in the {@code vetsmod:emote} font. */
         public boolean custom() {
             return sequence.isEmpty();
         }
 
-        /**
-         * Whether vetsmod draws it at all.
-         *
-         * @return {@code false} for a {@code none} row
-         */
+        /** Whether vetsmod draws it: {@code false} for a {@code none} row. */
         public boolean drawable() {
             return render != null;
         }
 
-        /**
-         * Whether it draws its own codepoints, as a single emoji does, rather than one stand-in.
-         *
-         * @return {@code true} when the render is the sequence
-         */
+        /** Whether it draws its own codepoints, as a single emoji does, not one stand-in. */
         public boolean single() {
             return sequence.equals(render);
         }
 
-        /**
-         * Its primary name.
-         *
-         * @return the first name, or {@code null} for a sequence Discord has no name for
-         */
+        /** Its primary name, or {@code null} for a sequence Discord has no name for. */
         public String name() {
             return names.isEmpty() ? null : names.get(0);
         }
     }
 
-    /**
-     * A longest match: the row and where its text ends.
-     *
-     * @param row the row matched
-     * @param end the index just past the match
-     */
+    /** A longest match: its row, and the index just past its text. */
     record Hit(Row row, int end) {}
 
     /** One step of the sequence trie. */
@@ -160,41 +139,27 @@ public final class EmojiTable {
         }
     }
 
-    /**
-     * The table, loaded the first time it is wanted.
-     *
-     * @return the table; empty if the files would not load
-     */
+    /** The table, loaded the first time it is wanted. It is empty if the files would not load. */
     public static EmojiTable get() {
         return Holder.INSTANCE;
     }
 
-    /**
-     * Every row, the vetscord emotes first, each file in its own order.
-     *
-     * @return the rows
-     */
+    /** Every row, the vetscord emotes first, each file in its own order. */
     public List<Row> rows() {
         return rows;
     }
 
     /**
-     * The row a name belongs to, a vetscord emote's before Discord's.
-     *
-     * @param name a name, without colons, in any case
-     * @return the row, or {@code null} when no row has the name
+     * The row a name belongs to, a vetscord emote's before Discord's, or {@code null}. The name
+     * comes without colons, in any case.
      */
     public Row byName(String name) {
         return byName.get(fold(name));
     }
 
     /**
-     * The longest sequence starting at {@code start} and ending by {@code limit}.
-     *
-     * @param text the text
-     * @param start where the match must start
-     * @param limit where it must end by
-     * @return the match, or {@code null} when no sequence starts there
+     * The longest sequence that starts at {@code start} and ends by {@code limit}, or {@code null}
+     * when none starts there.
      */
     Hit longest(String text, int start, int limit) {
         Node node = root;
@@ -229,13 +194,11 @@ public final class EmojiTable {
     }
 
     /**
-     * Parses the files into one table.
+     * Parses the files, given in any order, into one table.
      *
-     * @param files the files' contents, in any order
-     * @return the table
      * @throws IOException when a file cannot be read
-     * @throws IllegalArgumentException for a malformed row, a sequence given twice, or a name
-     *     given twice in one file
+     * @throws IllegalArgumentException for a malformed row, a sequence given twice, or a name given
+     *     twice in one file
      */
     // Package-private for unit tests. See EmojiTableTest.
     static EmojiTable parse(InputStream... files) throws IOException {

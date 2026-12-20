@@ -8,17 +8,12 @@ import org.wynnvets.logging.VetsLogger;
  *
  * <p>While queued, the Wynncraft game server silently drops outbound
  * {@code /g} commands and does not relay inbound guild chat to the client.
- * Features that need to work around this (e.g. the WebSocket-backed guild
- * chat relay in {@link org.wynnvets.chat.OutboundDisplayHandler} and
- * {@link org.wynnvets.chat.dispatcher.GuildChatDispatcher GuildChatDispatcher}) query this
- * manager to decide whether to take the queue-aware path.</p>
+ * Guild chat then goes over vetsmod's WebSocket instead
+ * ({@link org.wynnvets.chat.dispatcher.GuildChatDispatcher GuildChatDispatcher}).</p>
  *
- * <p>State is driven by {@link QueueDetector}, which subscribes to the relevant Wynntils and
- * Fabric events, and one exit is raised elsewhere:
- * {@link org.wynnvets.listeners.WynntilsEventListener WynntilsEventListener} clears the state
- * when server-native guild chat arrives. This class is a plain state store and does not know
- * about detection signals &mdash; detection logic lives in {@link QueueDetector} so the two can
- * evolve independently.</p>
+ * <p>{@link QueueDetector} drives the state, except for one exit:
+ * {@link org.wynnvets.listeners.WynntilsEventListener WynntilsEventListener} clears it when
+ * Wynncraft's own guild chat arrives, which a queued client never receives.</p>
  *
  * <p>The mutators are {@code static synchronized} (they lock the class) and invoke listeners
  * while still holding that lock; the listener list is a {@link CopyOnWriteArrayList} so
@@ -37,29 +32,20 @@ public final class QueueStateManager {
 
     // ── Query ──────────────────────────────────────────────────────────
 
-    /**
-     * @return {@code true} if the client is currently in a world queue.
-     */
     public static boolean isInQueue() {
         return inQueue;
     }
 
-    /**
-     * @return epoch millis when the current queue state was entered, or
-     *         {@code 0} if not queued.
-     */
+    /** Epoch millis when the client entered the queue, or 0 if not queued. */
     public static long getEnteredAtMs() {
         return enteredAtMs;
     }
 
-    // ── State transitions (QueueDetector; exit also WynntilsEventListener) ──
+    // ── State transitions ──────────────────────────────────────────────
 
     /**
-     * Marks the client as having entered a world queue.  Idempotent: repeated
-     * calls with the same world name are ignored, so detection can fire
-     * freely from tick-rate signals like the queue title packet.
-     *
-     * @param worldName the target world (e.g. {@code "NA30"}); may be empty
+     * Enters the queue for a world. Repeating the same world does nothing, since Wynncraft
+     * re-sends the queue title every few ticks; another world is a new entry.
      */
     public static synchronized void enter(String worldName) {
         String normalized = worldName == null ? "" : worldName;
@@ -80,10 +66,9 @@ public final class QueueStateManager {
     }
 
     /**
-     * Marks the client as having exited the queue.  No-op if not currently
-     * queued.
+     * Leaves the queue, if in one.
      *
-     * @param reason short machine-readable tag for diagnostics
+     * @param reason one of the tags {@link QueueStateListener#onQueueExited} lists
      */
     public static synchronized void exit(String reason) {
         if (!inQueue) {
@@ -104,11 +89,6 @@ public final class QueueStateManager {
 
     // ── Listener registration ──────────────────────────────────────────
 
-    /**
-     * Subscribes a listener to queue state transitions.  Listeners are
-     * invoked on the thread that triggered the state change (typically the
-     * render/netty thread).
-     */
     public static void addListener(QueueStateListener listener) {
         if (listener != null) {
             listeners.addIfAbsent(listener);

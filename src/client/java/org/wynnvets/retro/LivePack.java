@@ -21,9 +21,6 @@ public final class LivePack {
      * pack is live and its generation wrote both sprites of
      * {@link RetroAssetIds#LEGACY_TOOLTIP_STYLE}. While it is, that style is the gold border;
      * Wynncraft's own {@code minecraft:unique} is vanilla's frame.
-     *
-     * @return {@code true} while {@link RetroAssetIds#LEGACY_TOOLTIP_STYLE} draws Wynncraft's
-     *     unique border
      */
     public static boolean isLegacyTooltipStyle() {
         RetroReport report = RetroModeManager.liveReport();
@@ -72,10 +69,10 @@ public final class LivePack {
 
     /**
      * Whether the pack drawn right now has an item definition {@code accessory_tiers} or
-     * {@code outlined_icons} wrote.
+     * {@code outlined_icons} wrote, so a stack may be drawn with it. Never while the pack is not
+     * live.
      *
      * @param itemId its id, such as {@code vetsmod:retro/accessory/ring_gold}
-     * @return whether a stack may be drawn with it; never while the pack is not live
      */
     public static boolean isGeneratedItem(String itemId) {
         RetroReport report = RetroModeManager.liveReport();
@@ -86,10 +83,10 @@ public final class LivePack {
      * Whether the pack drawn right now left an Avomod item model as Avomod's: its generation had
      * the part that owns the model on, but wrote no stub for it, so Avomod's own art stands where
      * retro would draw the 2013 look. The parts are the generation's, not the ones on now, which
-     * differ until the reload a change of parts starts has finished.
+     * differ until the reload a change of parts starts has finished. Never while the pack is not
+     * live.
      *
      * @param modelId the model, such as {@code avomod2:item/scroll_sd}
-     * @return whether it did; never while the pack is not live
      */
     public static boolean isUnstubbedAvomodModel(String modelId) {
         RetroReport report = RetroModeManager.liveReport();

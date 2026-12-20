@@ -65,9 +65,9 @@ import org.wynnvets.retro.render.RetroHud;
  *       apart.</li>
  * </ol>
  *
- * <p>Some of the order in {@link #onInitializeClient()} matters: {@code DebugConfigManager.init()},
- * {@code VetsConfig.load()}, the debug-logging restore and
- * {@code GuildStateManager.loadPersistedState()} each read what the one before set up;
+ * <p>Some of the order in {@link #onInitializeClient()} matters: {@code VetsConfig.load()} reads
+ * only the keys already registered, so {@code DebugConfigManager.init()} comes first, and the
+ * debug-logging restore and {@code GuildStateManager.loadPersistedState()} read what it loaded;
  * {@code AnniAggressiveTicker} registers before the {@code END_CLIENT_TICK} listeners that read
  * its flag; and the socket listeners register here, before any server join can open a socket,
  * so they are in place before the first handshake completes. {@code VetsConfig.load()} must also
@@ -82,12 +82,9 @@ public class VetsmodClient implements ClientModInitializer {
     public void onInitializeClient() {
         VetsLogger.info("Client initializing");
 
-        // Initialise debug config keys *before* VetsConfig.load() so that any
-        // persisted debug settings are picked up when config values are read.
         DebugConfigManager.init();
         VetsConfig.load();
 
-        // Restore persisted debug logging if enabled within the last 3 days
         restorePersistedDebugLogging();
 
         GuildStateManager.loadPersistedState();
@@ -100,15 +97,8 @@ public class VetsmodClient implements ClientModInitializer {
         VetsBossBarManager.register();
         AnniOutlineRegistry.register();
         AnniOutlineTicker.register();
-        // S5 — aggressive-mode components. AnniAggressiveTicker computes the
-        // per-tick "is aggressive active" flag the aggressive-mode components
-        // read. Registering it before AggressiveAlertDispatcher and
-        // GhostsPromptHandler, its readers on the same END_CLIENT_TICK event,
-        // means they see this tick's value (Fabric runs a phase's listeners in
-        // registration order); readers on other hooks are not ordered by this.
-        // ScrollSpotMarkerProvider is deferred to CLIENT_STARTED (onClientStarted
-        // below) — touching Wynntils' Models class here can crash the game (see
-        // the comment there).
+        // Before AggressiveAlertDispatcher and GhostsPromptHandler, so that they read this tick's
+        // flag: Fabric runs an event's listeners in registration order.
         AnniAggressiveTicker.register();
         AggressiveAlertDispatcher.register();
         AnniZoneLineRenderer.register();
@@ -163,7 +153,7 @@ public class VetsmodClient implements ClientModInitializer {
      *       schedules a server-list update on a pool thread. If that thread reaches
      *       {@code Managers} before Wynntils' entrypoint has created the bus, {@code Managers}'
      *       static initialiser fails, and Wynntils' own entrypoint then dies with
-     *       {@code NoClassDefFoundError}. That crashed the client on 2026-06-18.</li>
+     *       {@code NoClassDefFoundError}. This has crashed the client.</li>
      * </ul>
      *
      * <p>Wynntils' bus calls listeners of equal priority in the order they registered, so the order
@@ -180,26 +170,8 @@ public class VetsmodClient implements ClientModInitializer {
         RankChangeListener.register();
         PartyRosterListener.register();
         QueueDetector.register();
-        // S5 — ScrollSpotMarkerProvider.register() touches `Models.Marker`, a
-        // Wynntils core component, so it runs here and never in
-        // onInitializeClient. In production, onInitializeClient runs before
-        // Wynntils' entrypoint (`com.wynntils.fabric.WynntilsModFabric`) has
-        // created its event bus, and a first touch of `Models` there starts the
-        // `ServerListModel` -> `Managers` race in this method's Javadoc. If the
-        // race is lost, `Managers.<clinit>` fails, `Managers` stays unusable and
-        // Wynntils' own init dies, as the client did on 2026-06-18.
+        // Touches Models.Marker.
         ScrollSpotMarkerProvider.register();
-        // S7 — AnniPartyReporter.register() itself touches no Wynntils class, and
-        // its snapshot listener reaches Models.Party only through
-        // PartyRosterListener.requestRecapture(), which defers the read to a
-        // render-thread task. Snapshots arrive only over the sockets, which open
-        // at a Wynncraft join, or from a /wv debug tree anni command, both after
-        // CLIENT_STARTED, so this placement is kept beside the
-        // other Wynntils-facing registrations rather than needed. The reporter
-        // subscribes to AnniSnapshotCache and fires
-        // PartyRosterListener.requestRecapture() on organiser-set transitions
-        // and on the first snapshot update inside the anni window, so a
-        // window-open mid-static-party does not go silent.
         org.wynnvets.mwe.anni.AnniPartyReporter.register();
         QueueStatusReporter.register();
         // Retro's Wynntils settings: its tick reaches Managers, so it registers here. It waits

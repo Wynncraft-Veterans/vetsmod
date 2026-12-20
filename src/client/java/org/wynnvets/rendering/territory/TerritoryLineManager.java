@@ -18,8 +18,12 @@ import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
 
 /**
- * Manages territory line toggle states and territory coordinate data
- * fetched from the Wynncraft API.
+ * The territories {@code /wv line} can outline, which of them are on, and their bounds, for
+ * {@link TerritoryLineRenderer} to draw. Nothing is saved, so every line is off at start-up.
+ *
+ * <p>The bounds come from the Wynncraft API, once a session, the first time a line is turned on,
+ * and arrive off the render thread. Until then, or if the request fails, a line that is on draws
+ * nothing; the next line turned on asks again.</p>
  *
  * <p><b>Credit:</b> The territory data format (Wynncraft API
  * {@code /v3/guild/list/territory}, {@code location.start}/{@code location.end}
@@ -31,7 +35,6 @@ public final class TerritoryLineManager {
 
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
 
-    /** Maps command alias → Wynncraft territory name. */
     private static final Map<String, String> LINE_ALIASES =
             Map.of(
                     "church", "Forest of Eyes",
@@ -51,9 +54,9 @@ public final class TerritoryLineManager {
     private TerritoryLineManager() {}
 
     /**
-     * Toggle the display of a territory boundary line.
+     * Turns a territory's line on or off and says so in chat.
      *
-     * @param alias the shorthand name ("church", "scrap", "bat", "hegea", or "lighthouse")
+     * @param alias a key of {@link #getAliases()}; any other does nothing
      */
     public static void toggle(String alias) {
         String territoryName = LINE_ALIASES.get(alias);
@@ -94,6 +97,7 @@ public final class TerritoryLineManager {
         return false;
     }
 
+    /** Each alias {@code /wv line} takes, and the Wynncraft territory it names. */
     public static Map<String, String> getAliases() {
         return LINE_ALIASES;
     }

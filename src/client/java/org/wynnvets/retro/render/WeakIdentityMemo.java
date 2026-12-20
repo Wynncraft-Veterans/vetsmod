@@ -17,11 +17,8 @@ final class WeakIdentityMemo<K, V> {
     private V value;
 
     /**
-     * The value for {@code key}.
-     *
-     * @param key the key, not {@code null}
-     * @param make works the value out, when {@code key} is not the key it holds
-     * @return the value
+     * The value for {@code key}, not {@code null}, which {@code make} works out when {@code key} is
+     * not the key held.
      */
     V get(K key, Function<? super K, ? extends V> make) {
         if (this.key.get() != key) {
@@ -32,10 +29,8 @@ final class WeakIdentityMemo<K, V> {
     }
 
     /**
-     * The value for {@code key} if it has one already, working nothing out.
-     *
-     * @param key the key, or {@code null}
-     * @return the value; {@code null} for any other key, and for {@code null}
+     * The value for {@code key} if it has one already, working nothing out; {@code null} for any
+     * other key, and for {@code null}.
      */
     V peek(K key) {
         return key != null && this.key.get() == key ? value : null;

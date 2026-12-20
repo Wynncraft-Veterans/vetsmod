@@ -33,26 +33,16 @@ import org.wynnvets.logging.VetsLogger;
  *       regex exits the state.</li>
  * </ul>
  *
- * <p>This class deliberately contains no chat or command logic — it only
- * raises/lowers the queue flag.  Consumers of queue state read
- * {@link QueueStateManager} or register a {@link QueueStateListener}.</p>
+ * <p>Code that depends on the queue reads {@link QueueStateManager} or registers a
+ * {@link QueueStateListener}.</p>
  */
 public final class QueueDetector {
 
-    /**
-     * Matches Wynncraft's queue title.  The text has a leading green colour
-     * code in the component, but we match on the plain-text form.  Wynncraft
-     * animates a trailing "…"/"..."; {@code .*} absorbs that suffix as well
-     * as any future additions.
-     */
+    /** Wynncraft's queue title, in plain text. {@code .*} absorbs the dots it animates. */
     private static final Pattern QUEUE_TITLE_PATTERN =
             Pattern.compile("Queueing for ([A-Z]{2}\\d{1,2}).*");
 
-    /**
-     * Fail-safe upper bound on queue duration.  Real Wynncraft queues finish
-     * within a few minutes at worst; if we somehow never see an exit signal
-     * this prevents the client from being stuck in queue mode forever.
-     */
+    /** How long a queue may last before the timeout exit. Real ones take a few minutes at most. */
     private static final long MAX_QUEUE_DURATION_MS = TimeUnit.MINUTES.toMillis(10);
 
     private static final QueueDetector INSTANCE = new QueueDetector();
@@ -60,11 +50,7 @@ public final class QueueDetector {
 
     private QueueDetector() {}
 
-    /**
-     * Subscribes the detector to the Wynntils event bus and Fabric client
-     * networking events.  Safe to call multiple times — only the first call
-     * takes effect.
-     */
+    /** Subscribes to the events above. Only the first call takes effect. */
     public static void register() {
         if (registered) {
             return;
@@ -77,17 +63,9 @@ public final class QueueDetector {
     }
 
     /**
-     * Processes a raw title string for queue detection. Called from the Wynntils
-     * {@code TitleSetTextEvent} handler and from
-     * {@link org.wynnvets.mixin.client.QueueTitleMixin QueueTitleMixin}, which reads the packet
-     * at the head of {@code ClientPacketListener.setTitleText} &mdash; including vanilla's first
-     * entry on the network thread, so this method also runs off the render thread. That second
-     * path means a mod cancelling Wynntils' event does not blind queue detection. The mixin's
-     * priority of 500 puts it ahead of the default-priority {@code HEAD} injects on both
-     * entries, so a mod cancelling {@code setTitleText} itself at {@code HEAD} does not either
-     * (short of one below 500; {@code vetsmod_mixins.md} §"Injection priorities").
-     *
-     * @param text the plain-text title string
+     * Updates the queue state from a title's plain text. Runs on the render thread and, through
+     * {@link org.wynnvets.mixin.client.QueueTitleMixin QueueTitleMixin}, on the network thread.
+     * The mixin sees titles that another mod hides from Wynntils' event.
      */
     public static void handleTitleText(String text) {
         if (text == null || text.isEmpty()) {
@@ -98,8 +76,6 @@ public final class QueueDetector {
             QueueStateManager.enter(m.group(1));
             return;
         }
-        // Title packet that is NOT a queue title after the timeout window
-        // exits the state — this is the safety net for signal-drift cases.
         if (QueueStateManager.isInQueue()) {
             long age = System.currentTimeMillis() - QueueStateManager.getEnteredAtMs();
             if (age > MAX_QUEUE_DURATION_MS) {

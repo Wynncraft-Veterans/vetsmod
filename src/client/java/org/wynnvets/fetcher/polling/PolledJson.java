@@ -41,8 +41,7 @@ import org.wynnvets.util.HttpClients;
  *   <li>{@code AnniSnapshotPoller} is not HTTP: it queries over the WebSocket.</li>
  * </ul>
  *
- * <p>Package-private by design rather than as a test seam, so it carries no seam comment. See
- * {@code PolledJsonTest}.</p>
+ * <p>Package-private by design rather than as a test seam, so it carries no seam comment.</p>
  *
  * @param <T> the immutable snapshot type
  */

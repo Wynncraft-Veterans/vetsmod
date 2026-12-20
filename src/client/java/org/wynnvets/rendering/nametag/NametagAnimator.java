@@ -33,10 +33,8 @@ public final class NametagAnimator {
     private static final int CYCLE_TIME_MS = 3000;
 
     /**
-     * How far {@link #lighten(int)} blends the original colour toward light
-     * lavender (255, 225, 255) when computing the animation end-colour outside
-     * colour-blind mode.  0.65 produces a clearly visible lightening that
-     * works across all nametag colours (aqua, blue, green, yellow, etc.).
+     * How far {@link #lighten(int)} blends a colour, outside colour-blind mode: enough to show on
+     * every nametag colour.
      */
     private static final float LIGHTEN_FACTOR = 0.65f;
 
@@ -48,8 +46,7 @@ public final class NametagAnimator {
     private static final float CV_DARKEN_FACTOR = 0.30f;
     private static final float CV_LIGHTEN_FACTOR = 0.85f;
 
-    /** Fallback colour when the username has no explicit style colour.
-     *  Minecraft's default text colour (white / light grey). */
+    /** The colour of a username whose style sets none: Minecraft's default, white. */
     private static final int DEFAULT_TEXT_COLOR = 0xFFFFFF;
 
     private static boolean colorBlindMode() {
@@ -92,10 +89,7 @@ public final class NametagAnimator {
 
         int usernameEnd = usernameStart + usernameLen;
 
-        // Resolve the original colour of the first username character, then
-        // pick the wave's two endpoints. CV mode swings from a darkened to a
-        // strongly-lightened copy of the base so the wave is a brightness
-        // pulse rather than a hue ripple.
+        // Both ends of the wave come from the colour of the username's first character.
         int origColor = resolveColorAt(segments, usernameStart);
         boolean cv = colorBlindMode();
         int startColor = cv ? darken(origColor, CV_DARKEN_FACTOR) : origColor;
@@ -246,20 +240,14 @@ public final class NametagAnimator {
     }
 
     /**
-     * Lightens a colour by blending it {@value #LIGHTEN_FACTOR} of the way
-     * toward a very light lavender, producing a visible brightness shift with
-     * a subtle hue drift towards purple on high-brightness displays.
-     *
-     * <p>The blend target {@code (255, 225, 255)} nudges green slightly below
-     * the red/blue channels, giving the bright end a faint purple tint.</p>
+     * Blends a colour {@link #LIGHTEN_FACTOR} of the way toward light lavender,
+     * {@code (255, 225, 255)}: the lower green gives the bright end a faint purple tint.
      */
     private static int lighten(int rgb) {
         int r = (rgb >> 16) & 0xFF;
         int g = (rgb >> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        // Blend towards light lavender (255, 225, 255) instead of pure white
-        // to add a slight hue shift towards purple at the bright end.
         int lr = Math.round(r + LIGHTEN_FACTOR * (255 - r));
         int lg = Math.round(g + LIGHTEN_FACTOR * (225 - g));
         int lb = Math.round(b + LIGHTEN_FACTOR * (255 - b));

@@ -18,11 +18,7 @@ final class IdentityMemo<K, V> {
     private boolean filled;
 
     /**
-     * The value for {@code key}.
-     *
-     * @param key the key
-     * @param make works the value out, when {@code key} is not the key it holds
-     * @return the value
+     * The value for {@code key}, which {@code make} works out when {@code key} is not the key held.
      */
     V get(K key, Function<? super K, ? extends V> make) {
         if (!filled || this.key != key) {

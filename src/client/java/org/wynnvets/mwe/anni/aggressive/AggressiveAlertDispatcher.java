@@ -21,88 +21,36 @@ import org.wynnvets.mwe.anni.state.AnniSnapshots;
 import org.wynnvets.mwe.anni.zone.AnniZone;
 
 /**
- * S5 — aggressive-mode chat alerts.
+ * Chat alerts of aggressive mode, in two families.
  *
- * <p>Two trigger families, and they do not share a thread, a latch policy or
- * a lifetime:</p>
  * <ul>
- *   <li><b>Snapshot-diff alerts.</b> {@code board.role / board.party.world
- *       / board.party.ordinal / rsvp.notice} transitions fire a one-line
- *       chat message. First observation per field in a session is silent
- *       (login-with-existing-state shouldn't bing on every reconnect — same
- *       {@code *Observed} sentinel pattern as
- *       {@link org.wynnvets.mwe.anni.bossbar.FlashTracker}). Per-field 5s
- *       cooldown so a rapid snapshot churn doesn't spam.</li>
- *   <li><b>Time-triggered readiness alerts.</b> At T-10m, if the player's
- *       current world doesn't match the assigned party world, fire a
- *       world-mismatch alert. At T-5m, if the player isn't in the anni zone,
- *       fire a zone-absence alert. Both are once per {@code stamp_epoch};
- *       neither fires past the stamp. These are advisory pings the user asked
- *       for in S5 planning — they're NOT gates, just nudges.</li>
+ *   <li><b>Snapshot changes</b>: one line when the player's role, party, party world or RSVP
+ *       changes, at most one per field every 5 seconds. The first snapshot after start-up only sets
+ *       the baseline.</li>
+ *   <li><b>Readiness</b>, checked each tick and at most once per {@code stamp_epoch}: at T-10m if
+ *       the player isn't on the party's world, and at T-5m if they aren't in the anni zone. Neither
+ *       fires after the start.</li>
  * </ul>
  *
- * <h2>The two readiness sentinels latch on different conditions</h2>
+ * <p>The two readiness alerts latch differently. The world alert waits until the party has a world,
+ * so it can come late. The zone alert uses up its one chance on the first tick inside T-5m, so a
+ * player who is in the zone then and leaves hears nothing. Both latches live in memory, so a
+ * restart inside the window fires them again.</p>
  *
- * <p>The T-10m world alert latches only once a party world is actually
- * assigned — the {@code worldReadinessFired = true} sits inside the
- * {@code assigned != null} branch — so an <b>unassigned player gets this alert
- * late, or not at all</b>, because the tick keeps retrying until a world
- * appears. The T-5m zone alert latches <b>unconditionally</b> on the first
- * tick inside T-5m, fired or not, so a player who is in the zone at T-5m and
- * leaves immediately afterwards gets nothing. Only the first of the two
- * carries a comment explaining its policy; they are not the same policy.</p>
+ * <p>Gated on {@link AnniAggressiveTicker#isAggressiveActive()} and
+ * {@link VetsConfigKeys#VETS_ANNI_CHAT_ALERTS}. While the gate is closed the snapshot listener
+ * still records what it sees; otherwise switching aggressive mode on would announce changes the
+ * player already knows about.</p>
  *
- * <p>Both sentinels are <b>in-memory</b> and reset when the observed
- * {@code stamp_epoch} moves, so they are once-per-anni <em>per client
- * session</em>: a restart mid-window re-fires them. This is the opposite of
- * the ghosts prompt, whose sentinel persists in
- * {@link VetsConfigKeys#VETS_ANNI_GHOSTS_PROMPT_SHOWN_FOR_STAMP}.</p>
- *
- * <h2>Threading</h2>
- *
- * <p>None of the six {@code fire*} methods calls
- * {@link Minecraft#execute(Runnable)}; each calls
- * {@link ChatUtils#sendLocalMessage(Component)} directly. <b>That is safe from
- * any thread, and not because of anything in this class:</b>
- * {@code sendLocalMessage} delegates to {@code LocalChatDispatch.dispatchToChat}, which
- * wraps the {@code sendSystemMessage} call in {@code minecraft.execute(...)}
- * unconditionally. There is no path around it. So the chat write is already on
- * the main thread one frame below every emitter, and a new emitter added here
- * inherits that for free.</p>
- *
- * <p>Which means the {@code mc.execute(...)} in {@code onSnapshot} is <b>not</b>
- * there for the chat write, and it is not there for field visibility either —
- * every field this class diffs is {@code volatile}. What it buys is
- * <em>serialisation</em>: {@code applyDiff} does read-compare-write across
- * several of those fields per snapshot, and volatile makes each read and write
- * visible without making the sequence atomic. Hopping to the client thread means
- * two pushes arriving close together cannot interleave their comparisons. That
- * reading is inferred from the code; no comment states it.</p>
- *
- * <p>{@code tick} needs no hop at all: it is registered on
- * {@code ClientTickEvents.END_CLIENT_TICK} and already runs on the client
- * thread. {@code forceAlert}'s own {@code mc.execute(...)} is likewise
- * redundant rather than required — Fabric dispatches client commands on the
- * client thread too. Harmless, and left alone.</p>
- *
- * <p><b>Gated on</b> {@link AnniAggressiveTicker#isAggressiveActive()} AND
- * {@link VetsConfigKeys#VETS_ANNI_CHAT_ALERTS}. ⚠️ <b>The two trigger families
- * obey that gate differently.</b> For the readiness ticker it is absolute:
- * {@code tickInner} opens with {@code if (!gateHolds()) return;}, so the whole
- * tick is skipped. For the snapshot listener it governs <em>emission</em> only
- * — {@code applyDiff} resets the per-stamp sentinels and refreshes
- * {@code lastSeen*} <em>before</em> consulting the gate, so state stays current
- * while alerts are off. Without that, the first snapshot after aggressive mode
- * is switched on would diff against stale state and bing for changes the user
- * already saw.</p>
+ * <p>Snapshots are diffed on the client thread, so two that arrive close together can't interleave
+ * their read-compare-write of the {@code last*} fields.</p>
  */
 public final class AggressiveAlertDispatcher {
 
-    /** Per-field cooldown — collapses rapid snapshot churn into one
-     *  alert per field per window. */
+    /** Minimum time between two alerts for the same field. */
     private static final long FIELD_COOLDOWN_MS = 5_000L;
 
-    /** Time-trigger boundaries — wall-clock seconds before stamp_epoch. */
+    /** When the readiness alerts start, in seconds before the stamp. */
     private static final long T_MINUS_WORLD_READY_S = 10L * 60L;
 
     private static final long T_MINUS_ZONE_READY_S = 5L * 60L;
@@ -152,9 +100,7 @@ public final class AggressiveAlertDispatcher {
     private static void applyDiff(AnniSnapshot snapshot) {
         if (snapshot == null) return;
 
-        // Reset readiness sentinels whenever the stamp_epoch we observe
-        // moves (anni was wiped/rescheduled): the readiness alerts are
-        // per-stamp, not per-session.
+        // A new or moved stamp is a new anni, so the readiness alerts may fire again.
         AnniSnapshot.Event event = snapshot.event();
         Long stamp = event != null ? event.stampEpoch() : null;
         long stampVal = stamp != null ? stamp : -1L;
@@ -165,9 +111,7 @@ public final class AggressiveAlertDispatcher {
         }
 
         if (!gateHolds()) {
-            // Still mirror lastSeen so we don't fire on the FIRST aggressive
-            // activation either — the *Observed pattern depends on us
-            // updating state regardless of gate.
+            // Keep the baseline current while alerts are off; see the class Javadoc.
             updateLastSeen(snapshot);
             return;
         }
@@ -261,9 +205,8 @@ public final class AggressiveAlertDispatcher {
                 if (current == null || !current.equalsIgnoreCase(assigned)) {
                     fireWorldReadinessAlert(assigned, current);
                 }
-                // Latch the sentinel regardless — even if the user happens
-                // to be on the right world at T-10m, we don't want a re-fire
-                // if they briefly leave.
+                // Latch even when the player is on the right world, so briefly leaving it later
+                // doesn't fire the alert.
                 worldReadinessFired = true;
             }
         }
@@ -356,24 +299,10 @@ public final class AggressiveAlertDispatcher {
     }
 
     /**
-     * T-5m zone-absence alert: "get to the anni zone", with coordinates.
-     *
-     * <p>The coordinates are the party's pinned scroll spot when there is one.
-     * <b>The {@code "345 45 -1315"} fallback is unguarded</b>, so this alert
-     * prints that literal to a player with no party at all. Nothing states
-     * whether that is intended; it is at least arguable (a partyless player
-     * still needs somewhere to go) and the owning doc says only "do not
-     * generalise 'only in a party' beyond the waypoint". Either way it makes the
-     * fallback behave differently here than in the only other place the same
-     * coordinate is hard-coded. ⚠️ It is not the same literal: this file holds
-     * the whole string {@code "345 45 -1315"}, while
-     * {@code ScrollSpotMarkerProvider} holds three separate {@code int}
-     * constants. Nothing links them, which is the point.
-     * {@code ScrollSpotMarkerProvider.computeEntry} returns
-     * null on a null {@code board.party()} <em>before</em> it reads the spot,
-     * so the waypoint shows nothing outside a party. "Only in a party" is true
-     * of the marker and false of this alert; the two are not a shared
-     * constant and do not move together.</p>
+     * T-5m alert: "get to the anni zone", with the party's scroll spot as coordinates. Without a
+     * pinned spot, or without a party at all, it prints a fixed default.
+     * {@link org.wynnvets.mwe.anni.ScrollSpotMarkerProvider ScrollSpotMarkerProvider} has the same
+     * default as its own constants (change both), but shows no marker outside a party.
      */
     private static void fireZoneReadinessAlert(AnniSnapshot snapshot) {
         AnniSnapshot.ScrollSpot spot = null;
@@ -392,8 +321,7 @@ public final class AggressiveAlertDispatcher {
 
     // ── Debug entry ────────────────────────────────────────────────────
 
-    /** Debug hook — synthesise a chat alert without waiting for a
-     *  snapshot diff or T-N boundary. Used by
+    /** Debug: prints one alert with made-up values, for
      *  {@code /wv debug tree anni alert <field>}. */
     public static void forceAlert(String field) {
         Minecraft mc = McUtils.mc();

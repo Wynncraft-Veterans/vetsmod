@@ -35,19 +35,16 @@ import org.wynnvets.retro.pack.RetroPackInjector;
  * {@code /wv debug tree retro …}: the retro report, for whoever edits {@code retro.yml}, and
  * {@code /wv debug trigger retroDump}: retro's state.
  *
- * <p>{@code report} writes {@link RetroAudit}'s report on the
- * retro pack drawn now to a new file under {@code vetsmod/dumps/retro/}, and says in one chat
- * line where it went and what it found; {@code report ingredients} lists every ingredient stem,
- * with the Wynntils ingredients it draws, rather than the ones that need a look. A bare
- * {@code retro} prints its usage line. Neither leaf has a gate: they only read, and write a
- * file. Each needs the retro pack drawn now ({@code RetroModeManager.isPackLive()}), since the
- * report reads that pack's generation and the packs it was built over, and refuses while a report
- * is being written.</p>
+ * <p>{@code report} writes {@link RetroAudit}'s report on the retro pack drawn now to a new file
+ * under {@code vetsmod/dumps/retro/}, and says in one chat line where it went and what it found;
+ * {@code report ingredients} lists every ingredient stem, with the Wynntils ingredients it draws,
+ * rather than the ones that need a look. Neither has a gate. Each needs the retro pack drawn now,
+ * since the report reads that pack's generation and the packs it was built over, and refuses while
+ * a report is being written.</p>
  *
- * <p>The report reads thousands of files and decodes hundreds of images, so a daemon thread
- * builds and writes it. The handler reads on the render thread what the thread needs from the
- * game (the resources, the vanilla pack and, for {@code ingredients}, Wynntils' ingredients); the
- * chat lines are handed back to it.</p>
+ * <p>A daemon thread builds and writes the report. The handler reads on the render thread what that
+ * thread needs from the game (the resources, the vanilla pack and, for {@code ingredients},
+ * Wynntils' ingredients); the chat lines are handed back to it.</p>
  */
 public final class RetroDebugCommands {
 
@@ -57,12 +54,8 @@ public final class RetroDebugCommands {
     private RetroDebugCommands() {}
 
     /**
-     * Builds the {@code retro} literal, which the caller mounts under {@code /wv debug tree}, so
-     * every path here is {@code /wv debug tree retro …}: the usage line on {@code retro}, and the
-     * two leaves {@code report} and {@code report ingredients}. Caller is
-     * {@link org.wynnvets.debug.DebugCommands#buildCommandTree() DebugCommands#buildCommandTree()}.
-     *
-     * @return the node
+     * Builds the {@code retro} literal, for {@code /wv debug tree} to mount. Bare, it prints its
+     * usage line.
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
         return ClientCommands.literal("retro")
@@ -79,8 +72,6 @@ public final class RetroDebugCommands {
      * {@code /wv debug trigger retroDump}: prints the setting, whether the retro pack is drawn now,
      * why it stopped if it did, the last generation's summary, the parts that are off and the
      * Wynntils settings retro has changed.
-     *
-     * @return the command's result
      */
     public static int dump() {
         boolean enabled = RetroModeManager.isEnabled();

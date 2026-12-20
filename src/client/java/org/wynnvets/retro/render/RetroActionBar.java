@@ -179,10 +179,8 @@ public final class RetroActionBar {
 
     /**
      * The ultimate's charge as Wynntils read it, by reflection, since {@link UltimateSegment} keeps
-     * it in a field with no getter.
-     *
-     * @return the charge, or one with no maximum, which draws no bubbles, if the field cannot be
-     *     read
+     * it in a field with no getter. If the field cannot be read, a charge with no maximum, which
+     * draws no bubbles.
      */
     private static RetroHudReadings.Value charge(UltimateSegment segment) {
         return CHARGE_GUARD.call(

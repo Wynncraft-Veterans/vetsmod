@@ -18,14 +18,10 @@ import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Rewrites any incoming chat message that contains PUA-encoded spoiler blocks
- * ({@code \uF600…\uF601}), replacing them with hoverable
- * "[Spoiler]" labels.
- *
- * <p>This rewriter fires for server-originating messages (guild chat from
- * other players).  Bridge and mod-constructed messages are handled by
- * {@link org.wynnvets.chat.spoiler.SpoilerFormatter} through the
- * {@link MessageBodyFormatter#formatMessageBody} path instead.</p>
+ * Replaces the encoded spoilers of a line that no earlier rewriter took, from any channel, with
+ * hoverable "[Spoiler]" labels. A line vetsmod builds itself gets its labels from
+ * {@link org.wynnvets.chat.spoiler.SpoilerFormatter SpoilerFormatter}, through
+ * {@link MessageBodyFormatter#formatMessageBody}.
  */
 public final class SpoilerRewriter {
 
@@ -34,11 +30,11 @@ public final class SpoilerRewriter {
     private SpoilerRewriter() {}
 
     /**
-     * Attempts to rewrite a chat message containing PUA-encoded spoiler blocks.
+     * Rewrites a line that holds an encoded spoiler, unless {@code handleSpoilers} is off.
      *
      * @param component     the original chat component
-     * @param messageString the plain-text form of the message
-     * @return {@code true} if rewritten (caller should cancel the original)
+     * @param messageString its plain text
+     * @return {@code true} if it was rewritten, so the original must be cancelled
      */
     public static boolean tryRewrite(Component component, String messageString) {
         if (Boolean.FALSE.equals(VetsConfig.getTriState(VetsConfigKeys.HANDLE_SPOILERS))) {
@@ -60,28 +56,16 @@ public final class SpoilerRewriter {
     // ── Component rebuild ─────────────────────────────────────────────
 
     /**
-     * Walks the component tree, replacing any PUA-encoded spoiler blocks in
-     * text fragments with hoverable spoiler labels.  All other fragments
-     * (badges, pills, interactive elements) are preserved as-is.
-     *
-     * <p>When Wynncraft wraps a long message across multiple lines, the encoded
-     * spoiler ({@code \uF600…\uF601}) may be split across separate component
-     * fragments.  If no single fragment contains a complete spoiler pair, we
-     * fall back to accumulating the message body across fragments and processing
-     * it through {@link MessageBodyFormatter#formatMessageBody}, which strips continuation
-     * markers and handles spoiler formatting correctly.</p>
+     * Rebuilds the line. Where a fragment holds a whole spoiler, only the spoiler changes and every
+     * other fragment keeps its style. A line the server wrapped, or whose spoiler is split between
+     * fragments, goes to {@link #rebuildCrossFragmentSpoilers}.
      */
     private static MutableComponent rebuildWithDecodedSpoilers(Component component) {
         List<NickResolver.FlatPart> fragments = new ArrayList<>();
         NickResolver.flattenComponent(component, component.getStyle(), fragments);
 
-        // Fast path: if any single fragment contains a complete spoiler pair,
-        // process fragments individually (works for short, unwrapped spoilers).
-        // However, if the message has server-injected line continuations (\n),
-        // we must always use the cross-fragment path which strips the
-        // continuation markers via formatMessageBody → stripServerContinuations.
-        // Otherwise the single-fragment path preserves embedded \n + marker
-        // fragments, causing wrapBlockMessage to add a second prepend.
+        // A line the server wrapped always takes the cross-fragment path, which strips the
+        // continuation markers: kept, they would get a second one when the line is wrapped again.
         boolean anySingleFragmentHasSpoiler = false;
         boolean hasServerWrapping = false;
         for (NickResolver.FlatPart frag : fragments) {
@@ -94,8 +78,6 @@ public final class SpoilerRewriter {
         }
 
         if (!anySingleFragmentHasSpoiler || hasServerWrapping) {
-            // Spoiler spans multiple fragments, or server wrapping is present
-            // — use the cross-fragment path that strips continuation markers.
             VetsLogger.debug(
                     "SpoilerRewriter: using cross-fragment path (singleFrag={}, serverWrap={})",
                     anySingleFragmentHasSpoiler,
@@ -159,11 +141,10 @@ public final class SpoilerRewriter {
     }
 
     /**
-     * Handles spoilers that span multiple component fragments due to Wynncraft
-     * line-wrapping.  Prefix fragments (rank pill, badge, display name, colon)
-     * are preserved as-is; body fragments are accumulated and processed through
-     * {@link MessageBodyFormatter#formatMessageBody} which strips continuation markers and
-     * handles spoiler formatting via {@link org.wynnvets.chat.spoiler.SpoilerFormatter}.
+     * Keeps the fragments up to the first colon (badge, pill, name) and joins the text after it
+     * into one body for {@link MessageBodyFormatter#formatMessageBody}, which strips the
+     * continuation markers and so makes a split spoiler whole. The body loses its own colours,
+     * clicks and hovers, an item's included. A line with no colon comes back unchanged.
      */
     private static MutableComponent rebuildCrossFragmentSpoilers(
             List<NickResolver.FlatPart> fragments) {
@@ -219,8 +200,6 @@ public final class SpoilerRewriter {
             bodyBuilder.append(fragments.get(i).text());
         }
 
-        // Process accumulated body through formatMessageBody, which strips
-        // continuation markers, detects URLs, and formats spoilers.
         result.append(
                 MessageBodyFormatter.formatMessageBody(
                         bodyBuilder.toString(), ChatUtils.RANK_STYLE));

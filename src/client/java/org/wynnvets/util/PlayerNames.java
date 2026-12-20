@@ -10,10 +10,7 @@ public final class PlayerNames {
 
     private PlayerNames() {}
 
-    /**
-     * @param text what may be a name, or {@code null}
-     * @return whether the whole of {@code text} has the shape of a username
-     */
+    /** Whether the whole of {@code text} has the shape of a username; false for {@code null}. */
     public static boolean isUsername(String text) {
         return text != null && USERNAME.matcher(text).matches();
     }

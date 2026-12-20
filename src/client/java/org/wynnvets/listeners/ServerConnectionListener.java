@@ -65,10 +65,8 @@ public final class ServerConnectionListener {
                     VetsLogger.debug("Connected to server");
                 });
 
-        // Reset the flag when disconnecting
         ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> {
-                    // Reset guild info when disconnecting
                     GuildLifecycle.reset();
                     // BEGIN PATCH(old-server-compat): Remove this line.
                     LegacyItemHandler.newTooltipStylesAvailable = false;

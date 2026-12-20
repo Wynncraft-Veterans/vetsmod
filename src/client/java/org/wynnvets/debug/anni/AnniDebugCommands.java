@@ -19,53 +19,30 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * {@code /wv debug tree anni …} — simulation hooks for the MWE/anni subsystem.
+ * {@code /wv debug tree anni …}: a harness that reproduces every anni surface without waiting for a
+ * real anni. {@code .claude/vetsmod_mwe_anni.md}, "Debug harness", lists every leaf.
  *
- * <p>Anni is infrequent and hard to test against live events; these commands
- * let a developer reproduce every render branch without waiting for a real
- * anni cycle. Gated by {@link VetsLogger#isDebugEnabled()} so the whole subsystem stays
- * testable while still being accidentally-safe (debug logging is off by
- * default, is opt-in via {@code /wv debug true}, and is not restored at
- * startup once three days have passed since it was switched on — that check
- * runs only at client init, so a session left running keeps it on).</p>
+ * <p>This class builds the tree and holds the two gates, with the {@code flash},
+ * {@code scrollspot}, {@code rsvp}, {@code alert} and {@code mode set} handlers. The rest are in
+ * {@link AnniSnapshotDebugCommands} and {@link AnniHighlightDebugCommands}, and the tab-completion
+ * providers in {@link AnniDebugSuggestions}.</p>
  *
- * <p>The nodes that still need an argument print their own red usage line when typed bare
- * ({@code usage}), so a command missing an argument never reaches the server as "Invalid
- * command". A bare container literal that needs a subcommand ({@code snapshot}, {@code mode},
+ * <p>Every handler opens with {@link #requireDebug}. That is a mode flag, which any player turns on
+ * with {@code /wv debug true}, and not a permission: the tree tab-completes either way. The
+ * {@code scrollspot} handlers also ask {@code requireStaffOrOrganiser}. Both are there for a clear
+ * message; whatever reaches the server is checked there.</p>
+ *
+ * <p>A node typed without its argument prints a red usage line, so the line never reaches the
+ * server as an invalid command. A bare container ({@code snapshot}, {@code mode},
  * {@code scrollspot}, {@code rsvp}, {@code registry}) still goes to the server.</p>
- *
- * <p>Two gates, and only one of them restricts who may call. Every handler
- * opens with {@code requireDebug}, which tests
- * {@link VetsLogger#isDebugEnabled()} — a flag any player sets with
- * {@code /wv debug true}, a node that carries no permission check of its own
- * — so it is a mode flag that refuses execution, not an
- * authorisation gate. It hides nothing: no node in this tree carries a
- * brigadier {@code requires(…)}, so the paths tab-complete whether or
- * not debug is on. The five {@code scrollspot} handlers add
- * {@code requireStaffOrOrganiser} (vetsmod staff, or the local player's UUID
- * in the cached snapshot's {@code organisers}); that is the one permission
- * check here, and it too is UX only — for the three that write to the
- * server, vets-anni makes the real decision.</p>
- *
- * <p>This class builds the tree and holds both gates, with the {@code flash},
- * {@code scrollspot}, {@code rsvp}, {@code alert} and {@code mode set} handlers.
- * The {@code snapshot}, {@code guess}, {@code external} and {@code time} handlers
- * are in {@link AnniSnapshotDebugCommands}, the {@code zone} and {@code registry}
- * handlers in {@link AnniHighlightDebugCommands}, and the tab-completion providers
- * in {@link AnniDebugSuggestions}. {@code rsvp} mirrors {@code /wv anni rsvp};
- * {@code scrollspot} mirrors nothing, because this tree is its only entry
- * point.</p>
  */
 public final class AnniDebugCommands {
 
     private AnniDebugCommands() {}
 
-    /** Build the {@code anni} literal, which the caller mounts under
-     *  {@code /wv debug tree} — so every path here is
-     *  {@code /wv debug tree anni …}. One handler per executable leaf, in this
-     *  class or a sibling handler class; an inner node's command is a usage line.
-     *  Caller is {@link org.wynnvets.debug.DebugCommands#buildCommandTree()
-     *  DebugCommands#buildCommandTree()}. */
+    /** Builds the {@code anni} literal, which
+     *  {@link org.wynnvets.debug.DebugCommands#buildCommandTree() DebugCommands} mounts under
+     *  {@code /wv debug tree}. */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
         return ClientCommands.literal("anni")
                 .then(
@@ -75,10 +52,9 @@ public final class AnniDebugCommands {
                                                 .executes(
                                                         usage(
                                                                 "snapshot inject file <name> | preset <name> | <json>"))
-                                                // Literal branches are tried before the
-                                                // greedyString fallback, so `inject file …`
-                                                // and `inject preset …` resolve cleanly even
-                                                // though the inline form accepts anything.
+                                                // Brigadier tries literals before the
+                                                // greedyString argument, so `inject file …` and
+                                                // `inject preset …` never end up as JSON.
                                                 .then(
                                                         ClientCommands.literal("file")
                                                                 .executes(
@@ -178,12 +154,9 @@ public final class AnniDebugCommands {
                                                                 .executes(
                                                                         AnniDebugCommands
                                                                                 ::modeSet))))
-                // S5 — scrollspot host-write. Lives under `/wv debug tree`
-                // (rather than `/wv anni`) so it doesn't clutter
-                // tab-complete for everyone else; staff hosts using this
-                // already need debug logging on (gating below). `set`/
-                // `here`/`clear` round-trip the server; `localinject` /
-                // `localclear` bypass it for visual testing.
+                // Kept out of `/wv anni`, where it would clutter everyone's tab-complete for the
+                // few hosts who use it. `set`, `here` and `clear` write to the server;
+                // `localinject` and `localclear` only change the marker.
                 .then(
                         ClientCommands.literal("scrollspot")
                                 .then(
@@ -270,9 +243,6 @@ public final class AnniDebugCommands {
                                 .then(
                                         ClientCommands.literal("localclear")
                                                 .executes(AnniDebugCommands::scrollspotLocalClear)))
-                // S5 — alert debug: fire a synthesised chat alert
-                // without contriving a snapshot diff. Bypasses the 5s
-                // cooldown so back-to-back invocations work.
                 .then(
                         ClientCommands.literal("alert")
                                 .executes(usage("alert <role|world|party|rsvp|zone|world_ready>"))
@@ -280,13 +250,8 @@ public final class AnniDebugCommands {
                                         ClientCommands.argument("field", StringArgumentType.word())
                                                 .suggests(AnniDebugSuggestions.SUGGEST_ALERT_FIELDS)
                                                 .executes(AnniDebugCommands::alert)))
-                // S6 — rsvp debug mirror. Same three subcommands as the
-                // main `/wv anni rsvp` tree, gated on requireDebug only
-                // (the action only affects the caller's own RSVP, so no
-                // staff/organiser perm is required). The main brigadier
-                // command is preferred. This is the mirror: scrollspot,
-                // above, has no main-tree registration and lives only
-                // here, while rsvp is registered in both trees.
+                // The same handlers as `/wv anni rsvp`. No staff check: it only touches the
+                // caller's own RSVP.
                 .then(
                         ClientCommands.literal("rsvp")
                                 .then(
@@ -298,10 +263,7 @@ public final class AnniDebugCommands {
                                 .then(
                                         ClientCommands.literal("revoke")
                                                 .executes(AnniDebugCommands::rsvpRevoke)))
-                // Arbitrary registry injection for visually verifying the
-                // S4 highlight + nametag branches without coordinating a
-                // real anni party. Wiped on the next snapshot rebuild —
-                // re-inject after `snapshot inject` / `snapshot clear`.
+                // Wiped by the next snapshot rebuild: run it again after `snapshot inject`.
                 .then(
                         ClientCommands.literal("registry")
                                 .then(
@@ -342,18 +304,16 @@ public final class AnniDebugCommands {
                                                                 ::registryClearAll)));
     }
 
-    /** The command for a node typed without the argument it needs:
-     *  {@link org.wynnvets.commands.CommandUsage#usage CommandUsage#usage}'s red usage line, with
-     *  this tree's prefix. No {@code requireDebug}: the usage is the same with debug logging on
-     *  or off. */
+    /** The command of a node typed without its argument: a red usage line. It works with debug
+     *  logging off too. */
     private static Command<FabricClientCommandSource> usage(String rest) {
         return CommandUsage.usage("/wv debug tree anni " + rest);
     }
 
     // ──────────────────────────────────────────────────────────── gating
 
-    /** Print a "debug logging required" notice and return 0; used by every
-     *  command in this tree to short-circuit when debug logging is off. */
+    /** Returns 0, after saying that debug logging is required, when it is off; otherwise -1 and the
+     *  caller goes on. */
     // Package-private for the sibling handler classes, which open every handler with it.
     static int requireDebug(CommandContext<FabricClientCommandSource> ctx) {
         if (VetsLogger.isDebugEnabled()) {
@@ -366,15 +326,9 @@ public final class AnniDebugCommands {
         return 0;
     }
 
-    /** Permission gate for the scrollspot subcommands: must be either
-     *  vetsmod staff OR an organiser of the current anni (i.e. the local
-     *  player's UUID appears in {@code snapshot.organisers}, which is
-     *  {@code [lead, every party host, ...]}). Other players see a clear
-     *  refusal so they don't think the command is broken.
-     *
-     *  <p>Client-side gate is UX only — vets-anni independently verifies
-     *  host status on the server before persisting any scrollspot write,
-     *  so a permissive client gate can't be exploited.</p> */
+    /** Returns 0, after a refusal in chat, unless the player is vetsmod staff or an organiser of
+     *  the current anni; otherwise -1. UX only: vets-anni checks that the writer is the party's
+     *  host. */
     private static int requireStaffOrOrganiser(CommandContext<FabricClientCommandSource> ctx) {
         if (GuildStateManager.isStaff() || isLocalPlayerOrganiser()) {
             return -1;
@@ -385,12 +339,8 @@ public final class AnniDebugCommands {
         return 0;
     }
 
-    /** Whether the local player's UUID appears, case-insensitively, in the
-     *  cached snapshot's {@code organisers} — the organiser half of
-     *  {@code requireStaffOrOrganiser}. {@code false} if the cache is
-     *  empty or there is no local player. Reads
-     *  {@link AnniSnapshotCache#latest()}, so an injected snapshot counts
-     *  the same as a real one — one more reason that gate is UX only. */
+    /** Whether the cached snapshot's {@code organisers} list the local player. An injected snapshot
+     *  counts as well as a real one. */
     private static boolean isLocalPlayerOrganiser() {
         AnniSnapshot snap = AnniSnapshotCache.latest();
         if (snap == null) return false;
@@ -405,12 +355,9 @@ public final class AnniDebugCommands {
         return false;
     }
 
-    // ───────────────────────────────────────── S3+ consumers
+    // ───────────────────────────────────────── handlers
 
-    /** {@code /wv debug tree anni flash <field>} — force a FlashTracker
-     *  pulse for one of {@code role|party|world|rsvp}. Useful for
-     *  visually verifying the {@code &l ↔ &n&l} pulse + sound without
-     *  having to ginger a snapshot diff. */
+    /** {@code flash <role|party|world|rsvp>}: plays the boss bar's change pulse and ping. */
     private static int flash(CommandContext<FabricClientCommandSource> ctx) {
         int gate = requireDebug(ctx);
         if (gate == 0) return 0;
@@ -436,37 +383,28 @@ public final class AnniDebugCommands {
         }
     }
 
-    /** {@code /wv debug tree anni scrollspot set <x> <y> <z>} — host
-     *  write: sends an {@code anni_scrollspot_set} frame to the server.
-     *  Delegates to {@link org.wynnvets.mwe.anni.command.AnniScrollspotCommand#set}.
-     *  The server verifies the actor is the host of their assigned party
-     *  via vets-anni's {@code anni-party-scrollspot} endpoint. */
+    /** {@code scrollspot set <x> <y> <z>}: pins the party's scroll spot on the server. */
     private static int scrollspotSet(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         if (requireStaffOrOrganiser(ctx) == 0) return 0;
         return org.wynnvets.mwe.anni.command.AnniScrollspotCommand.set(ctx);
     }
 
-    /** {@code /wv debug tree anni scrollspot here} — host write using the
-     *  player's current block-position. */
+    /** {@code scrollspot here}: pins it at the player's position. */
     private static int scrollspotHere(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         if (requireStaffOrOrganiser(ctx) == 0) return 0;
         return org.wynnvets.mwe.anni.command.AnniScrollspotCommand.here(ctx);
     }
 
-    /** {@code /wv debug tree anni scrollspot clear} — host write that
-     *  clears the party's scroll spot. */
+    /** {@code scrollspot clear}: clears it on the server. */
     private static int scrollspotClear(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         if (requireStaffOrOrganiser(ctx) == 0) return 0;
         return org.wynnvets.mwe.anni.command.AnniScrollspotCommand.clear(ctx);
     }
 
-    /** {@code /wv debug tree anni scrollspot localinject <x> <y> <z>} —
-     *  local-only inject into the marker provider without bothering the
-     *  server. For visual testing of the waypoint render without
-     *  coordinating a host. */
+    /** {@code scrollspot localinject <x> <y> <z>}: moves the marker on this client only. */
     private static int scrollspotLocalInject(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         if (requireStaffOrOrganiser(ctx) == 0) return 0;
@@ -480,10 +418,8 @@ public final class AnniDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni scrollspot localclear} — clear the
-     *  local marker, whether it came from {@code localinject} or from the
-     *  latest snapshot (the party's scroll spot or the in-party default);
-     *  the next snapshot update recomputes it. Never touches the server. */
+    /** {@code scrollspot localclear}: removes the marker on this client, wherever it came from,
+     *  until the next snapshot update recomputes it. */
     private static int scrollspotLocalClear(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         if (requireStaffOrOrganiser(ctx) == 0) return 0;
@@ -493,37 +429,25 @@ public final class AnniDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni rsvp hard} — debug mirror of
-     *  {@code /wv anni rsvp hard}. Identical effect: both paths call
-     *  {@link org.wynnvets.mwe.anni.command.AnniRsvpCommand#hard AnniRsvpCommand#hard},
-     *  and this one adds only the {@code requireDebug} check. {@code rsvp}
-     *  is a true mirror of a main-tree command; {@code scrollspot} is not
-     *  a mirror at all — it has no main-tree registration, and this tree is
-     *  its only entry point. */
+    /** {@code rsvp hard}: {@code /wv anni rsvp hard} behind the debug gate. The two below do the
+     *  same for {@code soft} and {@code revoke}. */
     private static int rsvpHard(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         return org.wynnvets.mwe.anni.command.AnniRsvpCommand.hard(ctx);
     }
 
-    /** {@code /wv debug tree anni rsvp soft} — debug mirror. */
     private static int rsvpSoft(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         return org.wynnvets.mwe.anni.command.AnniRsvpCommand.soft(ctx);
     }
 
-    /** {@code /wv debug tree anni rsvp revoke} — debug mirror. */
     private static int rsvpRevoke(CommandContext<FabricClientCommandSource> ctx) {
         if (requireDebug(ctx) == 0) return 0;
         return org.wynnvets.mwe.anni.command.AnniRsvpCommand.revoke(ctx);
     }
 
-    /** {@code /wv debug tree anni alert <field>} — synthesise a chat
-     *  alert. Verifies formatting / bouncing without contriving a
-     *  snapshot diff. It cannot verify the cooldown:
-     *  {@link org.wynnvets.mwe.anni.aggressive.AggressiveAlertDispatcher#forceAlert
-     *  AggressiveAlertDispatcher#forceAlert} calls the alert emitters directly,
-     *  bypassing both the 5s per-field cooldown and the aggressive-mode /
-     *  chat-alerts gate. */
+    /** {@code alert <field>}: prints one aggressive-mode chat alert with made-up values. Skips the
+     *  aggressive gate and the per-field cooldown. */
     private static int alert(CommandContext<FabricClientCommandSource> ctx) {
         int gate = requireDebug(ctx);
         if (gate == 0) return 0;
@@ -535,9 +459,7 @@ public final class AnniDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni mode set <silent|passive|aggressive>} —
-     *  unconditional mode transition that bypasses the /stream mutex
-     *  for testing rendering during a screen capture. */
+    /** {@code mode set <silent|passive|aggressive>}: sets the mode even while streaming. */
     private static int modeSet(CommandContext<FabricClientCommandSource> ctx) {
         int gate = requireDebug(ctx);
         if (gate == 0) return 0;

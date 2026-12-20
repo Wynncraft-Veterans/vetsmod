@@ -27,79 +27,33 @@ import org.wynnvets.rendering.nametag.NametagAnimator;
 import org.wynnvets.util.ModCompat;
 
 /**
- * Replaces the {@code nameTag} on the per-frame {@link AvatarRenderState}
- * with either an anni-tier-coloured literal (S4) or an animated supporter
- * gradient (existing behaviour) immediately after vanilla finishes
- * populating the state.
+ * Recolours player nametags, by replacing the {@code nameTag} of each player's per-frame
+ * {@link AvatarRenderState}.
  *
- * <p><b>Why {@code extractRenderState} TAIL instead of
- * {@code submitNameDisplay} HEAD.</b> Wynntils'
- * {@code CustomNametagRendererFeature.onPlayerNameTagRender} (subscribed
- * to {@code PlayerNametagRenderEvent}, dispatched from Wynntils'
- * own HEAD inject on {@code submitNameDisplay}) reads {@code state.nameTag}
- * directly and then <em>cancels</em> the vanilla submit whenever it
- * draws the nametag itself — when it adds gear-hover lines for the
- * hovered player, or when the player is a Wynntils user, in both cases
- * unless Wynntils' own player-viewer screen is open on that player — and
- * also when its {@code hidePlayerNametags} option is on. A cancel from any
- * priority-1000 HEAD inject short-circuits every HEAD inject that runs
- * after it — i.e. every <em>numerically lower</em> priority, since Mixin
- * applies in ascending order and prepends at HEAD —
- * on the same method via the mixin processor's generated
- * {@code if (ci.isCancelled()) return;} guard — which is exactly the
- * earlier HEAD design's failure mode, on 1.21.11's {@code submitNameTag} (observed in
- * S4 testing 2026-06-17: party tier outlines applied, nametag colours
- * did not, because Wynntils intercepted before our inject ran).</p>
+ * <p>While the anni highlight gate holds ({@link AnniOutlineTicker#isOutlineSuppressionActive()}),
+ * a player in the {@link AnniOutlineRegistry} gets their tier's colour
+ * ({@link AnniOutlineRegistry.Entry#nametagFormatting()}) and everyone else dark grey. Otherwise a
+ * supporter gets the animated gradient ({@link NametagAnimator}), which therefore gives way to
+ * the role colour until the gate closes.</p>
  *
- * <p>Modifying the field at {@code extractRenderState} TAIL guarantees
- * the value Wynntils' event handler reads is already ours — there is no
- * code path between extract and submit that vanilla could override
- * {@code state.nameTag} on. Per-frame, regardless of cancellation, the
- * field carries our tier colour and Wynntils' custom rendering picks it
- * up verbatim into the prefixed-name component it builds.</p>
+ * <p><b>Why at the TAIL of {@code extractRenderState}.</b> Wynntils' {@code HEAD} hook on
+ * {@code submitNameDisplay} reads {@code state.nameTag}, and when it draws the nametag itself
+ * (with a gear line for the hovered player, or an account line for a Wynntils user) it cancels
+ * vanilla's. Changed while the state is extracted, the nametag is already ours when Wynntils
+ * reads it, whatever the order of the hooks on {@code submitNameDisplay}.</p>
  *
- * <p><b>Branch order:</b> anni first, then supporter — a supporter who
- * is also on a vets-anni party gets the role colour for the duration of
- * the highlight gate, then reverts to the animated glint after the gate
- * closes. Outsiders get dark-grey ({@code §8}); registry members get the
- * tier colour from {@link AnniOutlineRegistry.Entry#nametagFormatting()}.</p>
- *
- * <p><b>wynnmod interop ({@link #vetsmod$reapplyAfterWrap}).</b>
- * wynnmod's {@code PlayerNametagFeature} (config "Wynncraft Rank") wraps
- * the {@code submitNameDisplay(EntityRenderState→AvatarRenderState)} call
- * inside the bridge method with {@code @WrapOperation}. Its PRE listener
- * uses {@code state.nameTag} as a {@code badgeNameCache} key, and on
- * cache hit rebuilds {@code state.nameTag} from {@code playerName.toString()}
- * — discarding our per-character glint Style. We can't avoid being read
- * as the cache key, but we can re-apply after wynnmod mutates: by
- * wrapping the same call site at mixin priority 900, vetsmod becomes the
- * <em>inner</em> wrap (wynnmod default 1000 → outer), so vetsmod's wrap
- * runs after wynnmod's PRE event handler but before the real
- * {@code submitNameDisplay} draws. We just re-run the same anni/supporter
- * override logic on whatever Component wynnmod left behind —
- * {@link NametagAnimator#tryAnimate} locates the username substring with
- * {@code lastIndexOf} and only rewrites segments inside it, so the rank
- * icon prefix wynnmod added is preserved verbatim. Result with wynnmod's
- * Wynncraft Rank ON: {@code (rankPUALogo)(glinted)(rankColour)Username},
- * matching the pre-Stage-4 behaviour. When wynnmod is absent there is no
- * outer wrap and vetsmod's wrap runs on its own extractRenderState TAIL
- * output. The anni branch rebuilds an equal literal there, and the
- * supporter branch is skipped at the wrap: the TAIL pass has already
- * glinted the name, and {@link NametagAnimator#tryAnimate} would take the
- * gradient's base colour from the recoloured first character and re-base
- * the glint rather than reproduce it.</p>
+ * <p><b>wynnmod.</b> Its {@code PlayerNametagFeature} ("Wynncraft Rank") wraps the
+ * {@code submitNameDisplay} call in the bridge method, and before that call swaps
+ * {@code state.nameTag} for a cached copy with a rank icon and without our per-character
+ * colours. {@link #vetsmod$reapplyAfterWrap} wraps the same call to put them back. This mixin's
+ * priority of 900 is applied before wynnmod's default 1000, which makes ours the inner wrap: it
+ * runs after wynnmod's change and before the draw. {@link NametagAnimator#tryAnimate} recolours
+ * the username alone, so the icon stays.</p>
  */
 @Mixin(value = AvatarRenderer.class, priority = 900)
 public class NametagMixin {
 
-    /**
-     * {@code extractRenderState} TAIL: runs {@code applyOverride} with
-     * {@code fromWrap = false} on the state vanilla has just populated.
-     * The anni branch is unaffected by that flag; the supporter branch is
-     * skipped when wynnmod is loaded (see {@link #applyOverride}). Why
-     * TAIL rather than a {@code submitNameDisplay} HEAD inject: see the class
-     * doc.
-     */
+    /** Applies the override to the state vanilla has just filled in (see the class Javadoc). */
     @Inject(
             method =
                     "extractRenderState("
@@ -113,15 +67,9 @@ public class NametagMixin {
     }
 
     /**
-     * Wraps the bridge method's call into the {@code AvatarRenderState}
-     * overload of {@code submitNameDisplay}: runs {@code applyOverride} with
-     * {@code fromWrap = true} on whatever {@code state.nameTag} holds at
-     * that point, then makes the original call with its arguments
-     * unchanged. The entity is read from Wynntils'
-     * {@code EntityRenderStateExtension}, which Wynntils populates at
-     * {@code EntityRenderer.extractRenderState} RETURN. Why the wrap exists
-     * and why the mixin's priority is 900: see the class doc's
-     * wynnmod-interop paragraph.
+     * Applies the override again just before vanilla draws the nametag, for wynnmod (see the
+     * class Javadoc). The entity comes from Wynntils' {@code EntityRenderStateExtension}, which
+     * Wynntils fills in at the RETURN of {@code EntityRenderer.extractRenderState}.
      */
     @WrapOperation(
             method =
@@ -154,29 +102,20 @@ public class NametagMixin {
     }
 
     /**
-     * Anni-first / supporter-second nametag override, shared between the
-     * extractRenderState TAIL inject and the submitNameDisplay inner-wrap.
-     * Both call sites pass a non-null {@code state} but {@code entity} may
-     * be {@code null} from the wrap path if the render-state extension was
-     * never populated.
+     * Applies the anni colour, or else the supporter gradient, to {@code state.nameTag}.
      *
-     * <p>{@code fromWrap} gates the supporter branch only, so it runs once
-     * per frame. When wynnmod is loaded ({@link ModCompat#WYNNMOD_PRESENT})
-     * we must <em>not</em> pre-glint at TAIL: wynnmod's
-     * {@code badgeNameCache} is keyed on {@code state.nameTag}, and every
-     * frame's glint is a fresh per-character Component (see
-     * {@link NametagAnimator#tryAnimate}), so the key would vary per frame,
-     * the cache would sometimes miss, and wynnmod's PRE handler would leave
-     * the badge off for a tick, a visible flash back to
-     * {@code (glint)(partycolour)}. Left vanilla at TAIL, the key is the
-     * unmodified Wynncraft nametag, so wynnmod always writes the badged
-     * form, and {@link #vetsmod$reapplyAfterWrap} re-glints inside it,
-     * giving {@code (rankPUALogo)(glint)(rankColour)}. When wynnmod is
-     * absent the wrap skips the branch instead, since TAIL has already
-     * glinted the name.
-     * The anni branch is unconditional — anni overrides wynnmod by design,
-     * and writing the anni literal at TAIL gives wynnmod a stable key
-     * for the duration of the highlight gate.</p>
+     * <p>The anni colour is applied at both call sites: the second writes an equal component.
+     * The gradient is applied at one only, as a second pass would take its base colour from the
+     * first one's output:</p>
+     * <ul>
+     *   <li>without wynnmod, at the TAIL;</li>
+     *   <li>with it ({@link ModCompat#WYNNMOD_PRESENT}), in the wrap. wynnmod's cache is keyed on
+     *       {@code state.nameTag}, and each frame's gradient is a new component, so a gradient
+     *       set at the TAIL would keep missing the cache and wynnmod's icon would flicker.</li>
+     * </ul>
+     *
+     * @param entity   the state's entity; {@code null} from the wrap if Wynntils never recorded it
+     * @param fromWrap whether the wrap is calling, rather than the TAIL inject
      */
     private static void applyOverride(AvatarRenderState state, Entity entity, boolean fromWrap) {
         if (state.nameTag == null) return;
@@ -185,35 +124,25 @@ public class NametagMixin {
         String username = player.getGameProfile().name();
         if (username == null) return;
 
-        // S4 anni nametag overlay. Runs before the supporter branch so
-        // an own-party supporter shows their role colour for the
-        // duration of the highlight gate and the supporter glint
-        // resumes afterwards.
         if (AnniOutlineTicker.isOutlineSuppressionActive()
                 && VetsConfig.get(VetsConfigKeys.VETS_ANNI_NAMETAGS_ENABLED)) {
             AnniOutlineRegistry.Entry anni = AnniOutlineRegistry.getEntry(username);
             ChatFormatting fmt =
                     (anni != null) ? anni.nametagFormatting() : ChatFormatting.DARK_GRAY;
             String original = state.nameTag.getString();
-            // Wynncraft embeds the team colour as a legacy `§<code>`
-            // prefix INSIDE the string content (e.g. "§awonderkas" for
-            // a friend-team-coloured nametag) rather than only in the
-            // Component's Style. Leaving that prefix in causes vanilla's
-            // text renderer to parse it at draw time, silently
-            // overriding our .withStyle(...) colour. Stripping § codes
-            // first guarantees our Style is what actually paints.
-            // /wv debug trigger nametagsDump shows that prefix: its
-            // original= column prints getDisplayName(), the component
-            // vanilla copies into state.nameTag, with § shown as &.
+            // Wynncraft puts the team colour in the text itself, as a leading §-code
+            // ("§aSteve"), and vanilla's text renderer lets that win over our Style, so the
+            // codes are stripped. /wv debug trigger nametagsDump shows them, with § as &, in
+            // its original= column.
             String stripped = ChatFormatting.stripFormatting(original);
             if (stripped == null || stripped.isEmpty()) stripped = original;
             state.nameTag = Component.literal(stripped).withStyle(fmt);
             return;
         }
 
-        // wynnmod: the wrap owns the glint (see the method doc).
+        // wynnmod: the wrap applies the gradient (see the method Javadoc).
         if (!fromWrap && ModCompat.WYNNMOD_PRESENT) return;
-        // No wynnmod: TAIL already glinted the name.
+        // No wynnmod: the TAIL inject has already applied it.
         if (fromWrap && !ModCompat.WYNNMOD_PRESENT) return;
 
         if (!SupportersPoller.isSupporter(username)) return;

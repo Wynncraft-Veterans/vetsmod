@@ -31,77 +31,36 @@ import org.wynnvets.distribute.walker.MembersListSearcher;
 import org.wynnvets.guild.GuildStateManager;
 
 /**
- * Builds the {@code /wv distribute <name> <aspects|tomes|emeralds> <count>}
- * client command.
+ * The {@code /wv distribute <name|@selector> <aspects|tomes|emeralds> <count>} command: its
+ * Brigadier tree, its two gates and the literal-name send. Each {@code @}-selector hands the
+ * command to a class in {@code distributor/} ({@link #SELECTORS}).
  *
- * <p>Drives the in-game "send to member" hand-over by composing the
- * helpers under {@code distribute/}:</p>
- * <ol>
- *   <li>{@link GuildManageOpener} sends {@code /guild manage} and clicks
- *       the top-left "Manage Members" tile.</li>
- *   <li>{@link MembersListSearcher} paginates through the resulting
- *       members list until it locates {@code <name>}'s player-head slot.</li>
- *   <li>{@link MemberSlotPresser} synthesises {@code <count>} hotbar-key
- *       presses against that slot &mdash; one press per resource send
- *       (1 Aspect, 1 Guild Tome, or 1024 Emeralds depending on resource).</li>
- * </ol>
+ * <p>A literal-name send resolves the name to the one on the player's tile ({@link NameResolver}),
+ * so a renamed player is found by either name. {@link GuildManageOpener} then opens the Members
+ * menu, {@link MembersListSearcher} finds the tile and {@link MemberSlotPresser} sends to it. On an
+ * aspects run, a member on the NoAspects opt-out list ({@link NoAspectsFilter}) is refused here
+ * and skipped by every selector.</p>
  *
- * <p>The {@code <name>} argument may be either the current Mojang username
- * or the {@code legacyName} shown on the in-game tile. {@link NameResolver}
- * translates current&rarr;legacy via the Wynncraft API so renamed players
- * are locatable by either form.</p>
- *
- * <p>On an aspects run, members on the NoAspects opt-out list (see
- * {@link org.wynnvets.distribute.recipients.NoAspectsFilter NoAspectsFilter}) are refused with a
- * red chat line on the literal-name path and skipped by every selector. Tomes and emeralds go
- * to them as to anyone.</p>
- *
- * <h2>{@code @-selectors}</h2>
+ * <p>What {@code <count>} means depends on the target:</p>
  * <ul>
- *   <li>{@code @random} &mdash; pick {@code <count>} random guild
- *       members and give each one of the resource. Count means
- *       "recipients" in this mode. See {@link RandomDistributor}.</li>
- *   <li>{@code @objectives} &mdash; spread {@code <count>} rewards
- *       evenly across members who've finished their guild objective.
- *       Count means "total rewards", with {@code count % completers}
- *       random completers receiving a bonus +1. See
- *       {@link ObjectivesDistributor}.</li>
- *   <li>{@code @graids} &mdash; spread {@code <count>} rewards
- *       proportionally to each member's graid participation count in
- *       the guild log (Wynncraft caps at ~100 most-recent entries).
- *       See {@link GraidsDistributor}.</li>
- *   <li>{@code @split} &mdash; divide {@code <count>} by 3 and run
- *       {@code @graids}, {@code @objectives}, {@code @random}
- *       sequentially, each with a third (modulo distributed randomly
- *       among the three pools). {@code @graids} runs first by
- *       necessity, not by accident &mdash; see {@link SplitDistributor}
- *       for why reordering the phases loses graid records.</li>
+ *   <li>a literal name: presses, all to that player;</li>
+ *   <li>{@code @random}: recipients, picked at random and sent one each
+ *       ({@link RandomDistributor});</li>
+ *   <li>{@code @objectives}: total rewards, split evenly over the members who completed their
+ *       guild objective ({@link ObjectivesDistributor});</li>
+ *   <li>{@code @graids}: total rewards, in proportion to each member's graids in the guild log
+ *       ({@link GraidsDistributor});</li>
+ *   <li>{@code @split}: total rewards, a third to each of the three pools above, in a fixed order
+ *       ({@link SplitDistributor}).</li>
  * </ul>
  *
- * <p>Any other token starting with {@code @} is refused in red as an unknown
- * selector, before any lookup: a Minecraft username can't contain one.</p>
- *
- * <p>A command that passes these checks becomes a run, handed to
- * {@link DistributeRuns#submit}: it starts at once, or queues behind a run already in
- * progress.</p>
- *
- * <h2>Gating</h2>
- * <p>Visibility ({@code .requires}) uses
- * {@link GuildStateManager#isStaffOfAnyGuild()} so the command surfaces in
- * autocomplete reliably for vets-confirmed staff (server-confirmed, stable
- * across world transitions). Autocomplete reads a copy of the tree, which
- * {@link org.wynnvets.commands.CommandCompletionSync CommandCompletionSync}
- * rebuilds when the gate changes. Execution is gated more tightly by
- * {@link GuildStateManager#isChiefOfAnyGuild()} via {@link #ensureChief()}
- * &mdash; a strategist, say, sees the command but gets a red error if
- * they try to run it. (A Returners captain has not been confirmed staff
- * since the 2026-07 permission restructure, so a captain passes the
- * visibility check only through Wynntils' live rank.)</p>
+ * <p>Staff of any guild see the command ({@link GuildStateManager#isStaffOfAnyGuild()}); only a
+ * chief or owner may run it ({@link #ensureChief()}). An accepted command becomes a run, which
+ * starts at once or queues ({@link DistributeRuns#submit}).</p>
  */
 public final class DistributeCommands {
 
-    /** Bounds on {@code <count>} &mdash; one press at minimum, capped at the
-     *  unsigned-byte range to keep accidental "500-aspect" typos from
+    /** Bounds on {@code <count>}. The unsigned-byte cap keeps a mistyped "500 aspects" from
      *  spamming the server. */
     private static final int COUNT_MIN = 1;
 
@@ -116,13 +75,7 @@ public final class DistributeCommands {
     /** The usage line for a node above the resource. */
     private static final String USAGE = USAGE_PREFIX + "<aspects|tomes|emeralds> <count>";
 
-    /**
-     * Dispatch signature shared by the selector heads: every one of them exposes a
-     * {@code dispatch(int, Resource)} taking the parsed {@code <count>} and the chosen
-     * resource. Three of them also carry a three-argument overload with a completion
-     * callback; that one belongs to {@link SplitDistributor}'s phase chaining and is never
-     * reached from here.
-     */
+    /** A selector head's entry point. */
     @FunctionalInterface
     private interface SelectorDispatch {
         void dispatch(int count, MemberSlotPresser.Resource resource);
@@ -132,29 +85,14 @@ public final class DistributeCommands {
     private record Selector(String token, SelectorDispatch head) {}
 
     /**
-     * The four {@code @}-selectors. What {@code <count>} means differs per head &mdash; see
-     * the {@code @-selectors} section of this class's Javadoc.
-     *
-     * <p>Row order carries no meaning, and it is emphatically <em>not</em>
-     * {@link SplitDistributor}'s phase order, which is fixed for a reason that lives in that
-     * class. Dispatch matches one whole token case-insensitively, so no row can shadow
-     * another; and the order the suggester emits in is not observable either, because
-     * Brigadier's {@code Suggestions.create} collects every suggestion into a
-     * {@code HashSet} and sorts case-insensitively before the client sees it.</p>
+     * The {@code @}-selectors. Row order carries no meaning: dispatch matches a whole token,
+     * ignoring case, and Brigadier sorts the suggestions.
      */
     private static final List<Selector> SELECTORS =
             List.of(
-                    // N random guild members, one of the resource each.
                     new Selector("@random", RandomDistributor::dispatch),
-                    // Members who completed their guild objective, with N spread evenly
-                    // across them.
                     new Selector("@objectives", ObjectivesDistributor::dispatch),
-                    // Members appearing in the guild log's graid completions, with N spread
-                    // proportionally to participation frequency.
                     new Selector("@graids", GraidsDistributor::dispatch),
-                    // N split three ways, running @graids, @objectives and @random
-                    // back-to-back with a third each (random remainder). The phase order is
-                    // fixed and load-bearing; see SplitDistributor.
                     new Selector("@split", SplitDistributor::dispatch));
 
     private DistributeCommands() {}
@@ -166,12 +104,7 @@ public final class DistributeCommands {
      */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
         return ClientCommands.literal("distribute")
-                // Visibility tier: any staff (Captain+) in any guild, with a
-                // vets-confirmed-staff bypass so the command shows for Returners
-                // staff even when Wynntils' live guild model is briefly null
-                // after a world transition. Tab completion follows the gate as
-                // it changes (CommandCompletionSync).
-                // Execution is still gated to Chief/Owner via ensureChief().
+                // Wider than the executor's chief gate: see ensureChief.
                 .requires(src -> GuildStateManager.isStaffOfAnyGuild())
                 .executes(CommandUsage.usage(USAGE))
                 .then(
@@ -205,10 +138,6 @@ public final class DistributeCommands {
         String name = NameOrSelectorArgument.get(ctx, "name");
         int count = IntegerArgumentType.getInteger(ctx, "count");
 
-        // Selector heads, checked before the literal-name fan-out: an exact,
-        // case-insensitive whole-token match hands the command to one
-        // distributor, and what <count> means from there is that head's
-        // business. See SELECTORS.
         for (Selector selector : SELECTORS) {
             if (selector.token().equalsIgnoreCase(name)) {
                 DistributeRuns.submit(
@@ -230,16 +159,10 @@ public final class DistributeCommands {
     /** The literal-name run: its lookups, then {@link #dispatchSingleTarget}. */
     private static void startSingleTarget(
             String name, MemberSlotPresser.Resource resource, int count) {
-        // Fan out two lookups in parallel: legacy-name resolution (so we
-        // know the canonical tile name for renamed targets) and the
-        // NoAspects opt-out list (so we can reject before opening the menu).
-        // On an aspects run that is up to three requests, not two: the opt-out
-        // lookup makes its own wapi roster read to translate its UUIDs. On any
-        // other run the opt-out set is empty and already complete.
-        // We deliberately wait on both before arming the searcher — even
-        // though it costs ~200-500ms upfront, rejecting after the menu has
-        // already opened would be a confusing UX. Per-command refresh and
-        // fail-open semantics (see NoAspectsFilter) keep this safe.
+        // Wait for both lookups before opening the menu: a refusal once the
+        // menu is up would confuse. On an aspects run they make up to three
+        // requests, because the opt-out lookup reads the roster too, to
+        // translate its UUIDs.
         int generation = DistributeRuns.generation();
         CompletableFuture<String> resolveF = NameResolver.resolveLegacyName(name);
         CompletableFuture<Set<String>> excludeF =
@@ -259,11 +182,11 @@ public final class DistributeCommands {
     }
 
     /**
-     * Runs on the Minecraft tick thread. Rejects the dispatch with a chat
-     * line if either the literal input or the wapi-resolved name is on
-     * the NoAspects opt-out list, which is empty unless the resource is
-     * aspects; otherwise arms the searcher (with both
-     * forms when a rename is detected) and opens the Members menu.
+     * Refuses an opted-out target; otherwise arms the searcher and opens the Members menu. Runs on
+     * the client thread.
+     *
+     * @param resolved the target's tile name, or {@code name} itself if it could not be resolved
+     * @param excludeNames the opted-out members' tile names, empty unless the resource is aspects
      */
     private static void dispatchSingleTarget(
             String name,
@@ -271,13 +194,9 @@ public final class DistributeCommands {
             Set<String> excludeNames,
             MemberSlotPresser.Resource resource,
             int count) {
-        // The opt-out set holds tile (legacy) names translated from the
-        // opted-out UUIDs (see NoAspectsFilter), so the client never sees
-        // what staff typed at `!noaspects add` (a name in any form, or a
-        // UUID) — only the UUID it resolved to. `resolved` is the
-        // check that catches a current-name or tile-name input; the
-        // literal input is checked too, which only adds anything when it
-        // is one member's tile name but resolved to a different member.
+        // `resolved` catches a current-name or tile-name input. The literal
+        // input only adds the case where it is one member's tile name but
+        // resolved to a different member.
         String optedOutForm = null;
         if (excludeNames.contains(name)) optedOutForm = name;
         else if (resolved != null && excludeNames.contains(resolved)) optedOutForm = resolved;
@@ -289,10 +208,8 @@ public final class DistributeCommands {
                             + " can fix that if it is an error.");
             return;
         }
-        // Arm with the literal input — covers the case where the user
-        // already typed the legacy name. addAlternative covers the rename
-        // case where the wapi resolution returns a different canonical name.
-        // A search that gives up closes the Members menu it was searching.
+        // The literal input matches if the user typed the tile name; the
+        // alternative covers a renamed player typed by current name.
         MembersListSearcher.armSearch(
                 name,
                 slot ->
@@ -347,33 +264,15 @@ public final class DistributeCommands {
     // ── Suggestion providers ─────────────────────────────────────────────
 
     /**
-     * Suggests the {@code @}-selectors matching the typed prefix, plus the
-     * current Wynncraft usernames of the local player's guild, for the
-     * {@code <name>} argument.
-     *
-     * <p>Reads {@link com.wynntils.models.guild.GuildModel}'s synchronous
-     * {@code getGuildMembers()} cache and triggers a refresh request when
-     * empty &mdash; on a cold cache the first keystroke may show no member
-     * names (the selectors are offered regardless) while the background
-     * fetch resolves; later keystrokes see them once that fetch has
-     * landed.</p>
-     *
-     * <p>Returns current Mojang usernames rather than legacy names; the
-     * {@link NameResolver} step on execution converts either form to the
-     * legacy name shown on the in-game tile, so users can tab-complete by
-     * whichever name they remember.</p>
+     * Suggests the {@code @}-selectors and the guild's current usernames. The usernames come from
+     * Wynntils' cached member list; when that is empty this requests a refresh, so the first
+     * keystrokes may offer the selectors alone.
      */
     private static CompletableFuture<Suggestions> suggestGuildMembers(
             CommandContext<FabricClientCommandSource> ctx, SuggestionsBuilder builder) {
         String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
 
-        // Always offer the @-selectors — none of their dispatchers reads
-        // Models.Guild.getGuildMembers(), so they don't need the member
-        // cache that the name suggestions below depend on. `remaining` is
-        // already case-folded and the tokens are lowercase literals, so
-        // this is the prefix test the four branches
-        // this loop replaced each did by hand. Emission order does not
-        // survive Brigadier's Suggestions.create, which sorts — see SELECTORS.
+        // No selector reads the member cache, so they are offered regardless.
         for (Selector selector : SELECTORS) {
             if (selector.token().startsWith(remaining)) {
                 builder.suggest(selector.token());
@@ -396,12 +295,8 @@ public final class DistributeCommands {
         return builder.buildFuture();
     }
 
-    /**
-     * Suggests {@link #COMMON_COUNTS} for the {@code <count>} argument.
-     * {@code IntegerArgumentType} has no built-in tab-completion, so
-     * without this the user sees only the argument's usage hint,
-     * {@code <count>}.
-     */
+    /** Suggests {@link #COMMON_COUNTS}; {@code IntegerArgumentType} has no suggestions of its
+     *  own. */
     private static CompletableFuture<Suggestions> suggestCounts(
             CommandContext<FabricClientCommandSource> ctx, SuggestionsBuilder builder) {
         for (int n : COMMON_COUNTS) {
@@ -413,17 +308,8 @@ public final class DistributeCommands {
     // ── Permission ───────────────────────────────────────────────────────
 
     /**
-     * The chief gate itself, checked at executor time &mdash; the only
-     * Chief/Owner check in vetsmod for this command. Brigadier's
-     * {@code .requires(...)} admits any staff
-     * ({@link GuildStateManager#isStaffOfAnyGuild()}), so staff-but-not-chief
-     * users (strategists, and captains by Wynntils' live rank) reach here
-     * and need the friendly error. It shares only the
-     * red-error-at-execute shape with {@code /wv check} and
-     * {@code /wv invite-force}: those re-check the same predicate their own
-     * {@code .requires} uses, so their red line fires only if state changes
-     * between parse and execute, while this one is the normal path for
-     * staff below chief.
+     * The Chief/Owner check, with a red line when it fails. That line is the normal answer for
+     * staff below chief, whom {@code .requires} lets see the command.
      */
     private static boolean ensureChief() {
         if (GuildStateManager.isChiefOfAnyGuild()) return true;

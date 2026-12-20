@@ -34,8 +34,8 @@ import org.wynnvets.util.Durations;
 final class SudokuScreen extends WynntilsMenuScreenBase {
 
     /**
-     * The board's corner on the book, which leaves its cells on the right page's plain part; the
-     * far line lands on the first stripe past it.
+     * The board's corner on the book. The book's art, 339 by 220, is plain on the right page from
+     * x 174 to 328, where the cells lie; the far line lands on the first page-edge stripe, at 329.
      */
     private static final int BOARD_X = 174;
 
@@ -149,7 +149,9 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
     /** What the last hint said, until the next key or click; it takes the status's place. */
     private String hintLine;
 
+    /** Whether the timer runs; {@link #timingSinceNanos} is when its time was last banked. */
     private boolean timing;
+
     private long timingSinceNanos;
 
     private SudokuScreen(SudokuBoard board, String difficulty) {
@@ -550,8 +552,8 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
      * @return the digit a number key sets, 0 for a key that clears the cell, or -1 for any other
      */
     private static int digitForKey(int key) {
-        // 26.4: SDL scancodes put 0 after 9 on both rows (KEY_0 = 39, KEY_NUMPAD0 = 98), unlike
-        // GLFW's key codes, so each digit counts from 1.
+        // SDL scancodes put 0 after 9 on both rows (KEY_0 = 39, KEY_NUMPAD0 = 98), so each digit
+        // counts from 1.
         if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) {
             return key - InputConstants.KEY_1 + 1;
         }

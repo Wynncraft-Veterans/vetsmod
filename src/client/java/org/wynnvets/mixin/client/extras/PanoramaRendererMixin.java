@@ -19,8 +19,8 @@ import org.wynnvets.extras.panorama.ExtrasPanorama;
  * is on and retro is off, else the renderer's own, so the turn and the overlay stay vanilla's.
  * The body is one call into code that throws only what the renderer's own draw throws.</p>
  */
-// 26.4: PanoramaRenderer is gone. Panorama extracts the turn and GuiRenderer, which now holds the
-// stock cube map, draws it; the class keeps its name, which the extras docs and tests use.
+// Named after PanoramaRenderer, which drew the panorama on 1.21.11; the extras docs and tests use
+// the name.
 @Mixin(GuiRenderer.class)
 public abstract class PanoramaRendererMixin {
 

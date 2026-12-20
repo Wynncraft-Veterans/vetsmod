@@ -25,39 +25,29 @@ import org.wynnvets.retro.rules.TextureDecision;
 
 /**
  * The retro report behind {@code /wv debug tree retro report}: what the last generation did, in
- * full, and what no generation measures because only someone editing {@code retro.yml} needs it.
- * It starts from that generation's {@link RetroReport} and reads the packs loaded now again only
- * for what the report says about them, so a generation pays nothing for it.
+ * full, and what no generation measures because only someone editing {@code retro.yml} needs it. It
+ * is plain text, a section each:
  *
- * <p>The report is plain text, a section each:</p>
  * <ul>
  *   <li>the summary, the parts the generation left out, the counts, and the rules it skipped;</li>
- *   <li>every pattern row of {@code retro.yml} with how many ids it decided
- *       ({@link RuleUsage#of}), the rows that decided none first;</li>
- *   <li>the ingredient stems without a row whose model parents no vanilla model, the ones that
- *       need a look; asked for {@code ingredients}, every stem instead, with its row, its parent
- *       and the Wynntils ingredients whose icon it is;</li>
+ *   <li>every pattern row of {@code retro.yml} with how many ids it decided ({@link RuleUsage#of}),
+ *       the rows that decided none first;</li>
+ *   <li>the ingredient stems without a row whose model parents no vanilla model, the ones that need
+ *       a look; asked for {@code ingredients}, every stem instead, with its row, its parent and the
+ *       Wynntils ingredients whose icon it is;</li>
  *   <li>the models whose chain of parents reaches a stubbed model ({@link AuditModels#derived}),
- *       and among them those that draw the stub, with no art of their own on the way
- *       ({@link AuditModels#drawnThroughParent});</li>
+ *       and among them those that draw the stub ({@link AuditModels#drawnThroughParent});</li>
  *   <li>each {@code tints} row, with the factors it multiplied each of its textures by;</li>
  *   <li>the equipment assets Wynncraft ships that no {@code equipment} row covers;</li>
- *   <li>the block textures Wynncraft ships that {@code same_name} replaced while Wynncraft's art
- *       barely resembles vanilla's: their brightness correlation
- *       ({@link TextureDivergence#brightnessCorrelation}) below
- *       {@value TextureDivergence#DIVERGENT}, for a {@code keep_wynncraft} row where Wynncraft
- *       repurposed the texture. Vanilla's is the art Wynncraft repainted, so a repaint keeps its
- *       shapes and scores high; the 2013 art of most blocks is another picture altogether, so
- *       measuring against it would list nearly every block. A texture vanilla lacks is measured
- *       against the copy the retro pack drew.</li>
+ *   <li>the block textures {@code same_name} replaced whose Wynncraft art no longer pictures
+ *       vanilla's ({@link TextureDivergence#divergent}), for a {@code keep_wynncraft} row where
+ *       Wynncraft repurposed the texture.</li>
  * </ul>
  *
- * <p>It reads Wynncraft's item models (about four thousand small files) and decodes two images
- * per texture compared (several hundred), and with {@code ingredients} parses the item
- * definitions behind the Wynntils icons ({@code items/potion.json}, about 1.5 MB), so the caller
- * runs it off the render thread; only the walks of those icons go to the render thread, which it
- * waits for. It reads the Wynncraft pack and Minecraft's vanilla pack as they are loaded now; a
- * resource reload in the middle can close them under it, and that run fails.</p>
+ * <p>It reads thousands of models and decodes hundreds of images, so it runs off the render thread;
+ * only the walks of Wynntils' ingredient icons go to the render thread, which it waits for. It
+ * reads the packs as they are loaded now; a resource reload in the middle can close them under it,
+ * and that run fails.</p>
  */
 public final class RetroAudit {
 

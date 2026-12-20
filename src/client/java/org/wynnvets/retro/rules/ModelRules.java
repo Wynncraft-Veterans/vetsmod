@@ -18,11 +18,7 @@ public final class ModelRules {
 
     private final ModelSections sections;
 
-    /**
-     * Decides with these sections' rules.
-     *
-     * @param sections the parsed sections
-     */
+    /** Decides with these sections' rules. */
     public ModelRules(ModelSections sections) {
         this.sections = sections;
     }

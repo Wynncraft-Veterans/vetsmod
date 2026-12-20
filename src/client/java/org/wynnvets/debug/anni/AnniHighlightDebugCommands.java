@@ -9,13 +9,9 @@ import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
 
 /**
- * The highlight part of the {@code /wv debug tree anni} harness: debug hooks for the S4 player
- * highlight overlay, that is {@code AnniOutlineRegistry} and {@code AnniOutlineTicker}'s gate.
- *
- * <p>{@code zone enter|exit} sets or removes the ticker's in-zone override, which only the
- * highlight gate reads. The {@code registry} handlers put one player into the registry, drop one,
- * or drop every entry, through the registry's debug methods and {@code clearAll}; the next
- * snapshot rebuild replaces whatever they leave there.</p>
+ * The {@code zone} and {@code registry} handlers of {@code /wv debug tree anni}, which drive the
+ * player highlight overlay: {@code AnniOutlineTicker}'s in-zone override and
+ * {@code AnniOutlineRegistry}'s entries. The next snapshot rebuild replaces registry changes.
  *
  * <p>Every handler opens with {@code AnniDebugCommands.requireDebug}.</p>
  */
@@ -23,20 +19,9 @@ final class AnniHighlightDebugCommands {
 
     private AnniHighlightDebugCommands() {}
 
-    /** {@code /wv debug tree anni zone <enter|exit>} — set the in-zone
-     *  override on {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker
-     *  AnniOutlineTicker}. {@code enter} makes the zone check pass
-     *  regardless of position; {@code exit} removes the override so the
-     *  real position check applies again — it does not force the player
-     *  out of the zone. The action is case-insensitive; not persisted.
-     *
-     *  <p>The zone check is one condition of the S4 highlight gate; the
-     *  others (a non-silent mode, an outline or nametag toggle, a snapshot
-     *  with a stamp, the time window) still apply. Only that ticker reads
-     *  the override: every other in-zone check (the boss bar, the T-5m
-     *  zone-absence alert, the ghosts prompt) calls
-     *  {@link org.wynnvets.mwe.anni.zone.AnniZone#isInZone(double, double)
-     *  AnniZone.isInZone} directly and ignores it.</p> */
+    /** {@code zone <enter|exit>}: {@code enter} makes the highlight gate's zone check pass wherever
+     *  the player is, and {@code exit} goes back to the real check. The gate's other conditions
+     *  still apply, and no other surface reads the override. Not persisted. */
     static int zone(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -61,14 +46,9 @@ final class AnniHighlightDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni registry set <username> <role>} — inject
-     *  one player into the highlight registry. Picks the OWN_PARTY tier
-     *  with the role's spec colour ({@code PRIMARY} = red, {@code TANK} =
-     *  aqua, etc.), or the OTHER_VETS_PARTY tier (light grey) for the
-     *  {@code other} alias. The injection is wiped by the next snapshot
-     *  rebuild — re-run after any {@code snapshot inject} / {@code clear}.
-     *  Renders only while the activation gate holds, so we report whether
-     *  it does and remind the caller what else to flip if it doesn't. */
+    /** {@code registry set <username> <role>}: puts one player into the registry, as an own-party
+     *  member in the role's colour, or as another vets party's member for the role {@code other}.
+     *  Highlights only show while the gate holds, so the reply says whether it does. */
     static int registrySet(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -88,8 +68,7 @@ final class AnniHighlightDebugCommands {
         if ("other".equalsIgnoreCase(normalised)) {
             entry = org.wynnvets.mwe.anni.outline.AnniOutlineRegistry.debugOtherPartyEntry();
         } else {
-            // null-tolerant — chatFormattingForRole falls back to GRAY on
-            // unknown codes, which is also a useful test case.
+            // An unknown role gives grey, which is worth testing too.
             entry =
                     org.wynnvets.mwe.anni.outline.AnniOutlineRegistry.debugOwnPartyEntry(
                             normalised);
@@ -129,10 +108,7 @@ final class AnniHighlightDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni registry clear <username>} — drop a
-     *  single entry, debug-injected or snapshot-derived; a derived one
-     *  returns on the next snapshot rebuild if that snapshot still lists
-     *  the player. No-op if the username isn't present. */
+    /** {@code registry clear <username>}: drops one entry, injected or real. */
     static int registryClear(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;
@@ -144,12 +120,7 @@ final class AnniHighlightDebugCommands {
         return 1;
     }
 
-    /** {@code /wv debug tree anni registry clearall} — drop every entry,
-     *  including any naturally-derived from the current snapshot. The
-     *  next snapshot push (or {@code snapshot refresh}) rebuilds. A push arrives only on an
-     *  authenticated outbound socket; without one the rebuild comes with the next cache
-     *  write, which is a pull that returns a snapshot (a successful
-     *  {@code snapshot refresh}, say) or a debug command. */
+    /** {@code registry clearall}: drops every entry, real ones included. */
     static int registryClearAll(CommandContext<FabricClientCommandSource> ctx) {
         int gate = AnniDebugCommands.requireDebug(ctx);
         if (gate == 0) return 0;

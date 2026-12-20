@@ -14,10 +14,8 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.HttpClients;
 
 /**
- * On-demand fetcher for the guild Message of the Day.
- *
- * <p>Provides asynchronous methods that return {@link CompletableFuture} results,
- * suitable for use from command handlers and lifecycle hooks.</p>
+ * Fetches the VetsMod message of the day and the guild's, each as one chat component. The futures
+ * never complete exceptionally: a request that fails gives {@link #UNAVAILABLE_LINE}.
  */
 public final class MotdFetcher {
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
@@ -29,21 +27,12 @@ public final class MotdFetcher {
 
     private MotdFetcher() {}
 
-    /**
-     * Fetches the MOTD from the API asynchronously
-     *
-     * @return CompletableFuture containing the MOTD Component
-     */
+    /** The VetsMod message of the day. */
     public static CompletableFuture<MutableComponent> fetchMotd() {
         return fetchFromUri(VetsApi.MOTD);
     }
 
-    /**
-     * Fetches the guild MOTD from the API asynchronously.
-     *
-     * @return CompletableFuture containing the guild MOTD Component, or empty
-     *         literal if the server returned an empty body
-     */
+    /** The guild's message of the day, an empty component when none is set. */
     public static CompletableFuture<MutableComponent> fetchGuildMotd() {
         return fetchFromUri(VetsApi.GUILD_MOTD);
     }

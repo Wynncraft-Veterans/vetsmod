@@ -7,10 +7,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Registry of named colours available for legacy-item highlight configuration.
- *
- * <p>All values are stored as opaque RGB ({@code 0xRRGGBB}).  Alpha is applied
- * at render time based on a separate opacity setting.</p>
+ * The colour names the {@code legacyItem*} settings take, with their RGB values
+ * ({@code 0xRRGGBB}). Opacity is a separate setting. Names match in any letter case.
+ * {@code transparent} is stored as black: {@link LegacyItemStyle} checks for the name.
  */
 public final class NamedColor {
 
@@ -74,42 +73,27 @@ public final class NamedColor {
 
     private NamedColor() {}
 
-    /** Returns the ordered set of all valid colour names. */
+    /** The colour names, in declaration order. */
     public static Set<String> getNames() {
         return COLORS.keySet();
     }
 
-    /** Check whether a value is a valid colour name. */
     public static boolean isValid(String name) {
         return name != null && COLORS.containsKey(name.toLowerCase(Locale.ROOT));
     }
 
-    /**
-     * Look up the RGB int for a colour name.
-     *
-     * @return the RGB value, or {@code null} if the name is not recognised
-     */
+    /** The colour's RGB, or {@code null} for an unknown name. */
     public static Integer getRgb(String name) {
         if (name == null) return null;
         return COLORS.get(name.toLowerCase(Locale.ROOT));
     }
 
-    /**
-     * Look up the RGB int for a colour name, returning a default on miss.
-     */
     public static int getRgbOrDefault(String name, int defaultRgb) {
         Integer rgb = getRgb(name);
         return rgb != null ? rgb : defaultRgb;
     }
 
-    /**
-     * Combine an RGB colour with an opacity percentage (0–100) to produce an
-     * ARGB int suitable for Minecraft rendering.
-     *
-     * @param rgb     base colour ({@code 0xRRGGBB})
-     * @param opacity percentage 0–100 (clamped)
-     * @return ARGB int ({@code 0xAARRGGBB})
-     */
+    /** ARGB from an RGB colour and an opacity in percent, clamped to 0 to 100. */
     public static int withAlpha(int rgb, int opacity) {
         int clamped = Math.max(0, Math.min(100, opacity));
         int alpha = (int) Math.round(clamped * 255.0 / 100.0);

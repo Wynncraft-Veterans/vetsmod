@@ -16,28 +16,19 @@ import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 
 /**
  * Puts a mod-built chat line on the player's chat HUD. It wraps the line in Wynncraft's block style
- * for the chat width, records how many lines it renders for {@link Prepend}'s badge deduplication,
- * and displays it on the client thread, dropping it while there is no player.
+ * for the chat width, counts the lines it renders for {@link Prepend}'s badge deduplication, and
+ * displays it on the render thread. With no player the line is dropped.
  *
- * <p>While the line is displayed, an internal-dispatch flag is set on that thread, so the chat
- * hooks the line passes through can tell it from server chat: they do not log it, parse it as a
- * guild check, run the rewriter chain on it or relay it as guild chat. The flag's previous value
- * is restored in a {@code finally} block, and the restore must stay there: a display that threw
- * would otherwise leave the flag set, and every later chat line on the thread would be taken for
- * the mod's own.</p>
+ * <p>While the line is displayed an internal-dispatch flag is set on that thread, so the chat hooks
+ * it passes through don't log it, parse it, rewrite it or relay it. The flag is restored in a
+ * {@code finally} block, which must stay: a display that threw would otherwise leave every later
+ * line on the thread taken for the mod's own.</p>
  *
- * <p>The animated dispatch also sets the animated gradient context around the display and ends it
- * in the same {@code finally} block, but that context is not what animates the line; see
- * {@link #dispatchAnimatedChat}.</p>
- *
- * <p>Server lines count toward that dedup too: see {@link #countServerLine}.</p>
- *
- * <p>{@link Prepend}'s badge dedup state is confined to the render thread by
- * {@link #dispatchBadged}: the badge is chosen, the new-block reset applied and the rendered lines
- * counted inside one {@code minecraft.execute} task, so decisions and counts keep the order of
- * the tasks. {@code Minecraft.execute} runs a task inline when it is called on the render thread
- * outside any running task, and queues it otherwise (from any other thread, or from inside a
- * running task such as packet handling).</p>
+ * <p>{@link Prepend}'s state is confined to the render thread by {@link #dispatchBadged}, which
+ * chooses the badge, applies the new-block reset and counts the lines inside one
+ * {@code Minecraft.execute} task, so they keep the order of the tasks. {@code Minecraft.execute}
+ * runs a task inline when it is called on the render thread outside any running task, and queues it
+ * otherwise (from another thread, or from inside a task such as packet handling).</p>
  */
 public final class LocalChatDispatch {
 
@@ -46,9 +37,7 @@ public final class LocalChatDispatch {
 
     private LocalChatDispatch() {}
 
-    /**
-     * Returns whether the current thread is dispatching a mod-generated chat message.
-     */
+    /** Whether this thread is displaying a mod-built chat line. */
     public static boolean isInternalDispatch() {
         return Boolean.TRUE.equals(INTERNAL_CHAT_DISPATCH.get());
     }
@@ -100,9 +89,6 @@ public final class LocalChatDispatch {
         return wrapped;
     }
 
-    /**
-     * Converts a {@link FormattedText} back to a {@link MutableComponent}.
-     */
     private static MutableComponent toComponent(FormattedText text) {
         MutableComponent result = Component.empty();
         text.visitUnbounded(
@@ -129,14 +115,10 @@ public final class LocalChatDispatch {
     }
 
     /**
-     * Counts a server chat line's rendered lines toward {@link Prepend}'s badge deduplication, so
-     * the full badge returns after enough server lines have scrolled the last one away. Called by
-     * {@code ChatLogMixin} once per line that reaches the end of its primary pass, that is, a line
-     * the chain left on screen. Skipped while this thread is dispatching a mod-built line: that
-     * line was already counted by its dispatch. The count is made on the render thread, at the
-     * moment the line is displayed; a call from another thread is queued there.
-     *
-     * @param message the server line, as the chat HUD is about to display it
+     * Counts a server line toward {@link Prepend}'s badge deduplication, so the full badge returns
+     * after enough of them have scrolled the last one away. {@code ChatLogMixin} calls it for each
+     * line its rewriters left on screen. A mod-built line is skipped, since its dispatch counted
+     * it. A call from another thread is queued on the render thread.
      */
     public static void countServerLine(Component message) {
         if (isInternalDispatch()) {
@@ -153,18 +135,10 @@ public final class LocalChatDispatch {
     // ── Dispatch ───────────────────────────────────────────────────────
 
     /**
-     * Dispatches a component with the animated gradient context set. That context is not what
-     * animates it: {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin}
-     * wraps every newly inserted chat line without reading the context, and the wrapper recolours
-     * only characters carrying a marker colour. The gradient comes from
-     * {@link AnimatedGradientSequence#effectiveDefaultStart()} and
-     * {@link AnimatedGradientSequence#effectiveDefaultEnd()}
-     * ({@link org.wynnvets.rendering.colors.ShaderColorPalette#DARK_AQUA
-     * ShaderColorPalette.DARK_AQUA}, {@code 0x55FFFF}, to {@code 0xAADDFF}, or the
-     * colour-blind pair) on a 3 s cycle, the same values this method passes.
-     *
-     * @param message      the full message component
-     * @param prependStyle the badge style used for continuation-line block markers
+     * As {@link #dispatchToChat}, with the animated gradient context set. The context is not what
+     * animates the line: {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin}
+     * wraps every new chat line without reading it, and the wrapper recolours only characters in a
+     * marker colour.
      */
     public static void dispatchAnimatedChat(Component message, Style prependStyle) {
         Minecraft minecraft = McUtils.mc();
@@ -183,14 +157,10 @@ public final class LocalChatDispatch {
     }
 
     /**
-     * Thread-safely dispatches a component to the player's chat HUD.
-     * If the player is not yet available the message is silently dropped.
+     * Displays a line that already carries its badge, or has none. Safe from any thread.
      *
-     * <p>Used by chat rewriters to dispatch rebuilt messages directly
-     * without going through the high-level message-building API.</p>
-     *
-     * @param message      the full message component
-     * @param prependStyle the badge style used for continuation-line block markers
+     * @param message      the full line
+     * @param prependStyle the style of the markers on its continuation lines, usually the badge's
      */
     public static void dispatchToChat(Component message, Style prependStyle) {
         Minecraft minecraft = McUtils.mc();
@@ -209,17 +179,13 @@ public final class LocalChatDispatch {
     }
 
     /**
-     * Dispatches a line that opens with {@code prepend}'s badge, choosing the badge on the render
-     * thread. The single {@code minecraft.execute} task resets the dedup first when
-     * {@code newBlock} is set, then takes {@link Prepend#get()}, builds {@code badge + body},
-     * wraps it, counts its rendered lines and displays it, so the dedup decision, the count and
-     * the display are one step in task order and {@link Prepend}'s static state is only touched on
-     * the render thread. If there is no player the line is dropped without touching the dedup
-     * state.
+     * Displays a line that opens with {@code prepend}'s badge. Safe from any thread: the badge is
+     * chosen on the render thread, in the same task that counts and displays the line. With no
+     * player the dedup state is left alone.
      *
      * @param prepend  the badge to open the line with
      * @param body     the line after the badge
-     * @param animated whether to display it with the animated gradient context set
+     * @param animated whether to set the animated gradient context
      *                 (see {@link #dispatchAnimatedChat})
      * @param newBlock whether to {@link Prepend#resetDedup()} first, so this line gets the full
      *                 badge

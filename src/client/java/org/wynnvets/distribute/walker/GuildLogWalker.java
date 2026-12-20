@@ -23,63 +23,28 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.ContainerScreens;
 
 /**
- * Walks the in-game {@code "<guild>'s Log: <category>"} GUI and
- * collects every {@link GuildLogItem} that lands in the container,
- * piggybacking on Wynntils' own auto-pagination of the log screen
- * &mdash; which exists only when Wynntils has wrapped that screen (see
- * "The piggyback is conditional" below).
+ * Collects every {@link GuildLogItem} of the {@code "<guild>'s Log: <category>"} GUI while Wynntils
+ * turns its pages.
  *
- * <h2>Why piggyback rather than paginate ourselves</h2>
- * <p>Wynntils ships a {@code GuildLogHolder} that wraps the vanilla log
- * GUI with a custom widget-based viewer and auto-clicks {@code Next
- * Page} (slot 45) as each full batch of 32 entries lands (when it does
- * both is covered below). The
- * holder's collected items aren't exposed via the model API, so we
- * can't read them directly &mdash; but the {@code ContainerSetSlot.Post}
- * events that feed it are public, and Wynntils' {@code GuildLogAnnotator}
- * (registered by {@code Models.Item}) turns each paper log-entry item into a
- * {@link GuildLogItem} containing its parsed timestamp and lore. Two
- * subscribers on the same events don't conflict on reading; only the
- * pagination is side-effectful, and we leave that to Wynntils.</p>
+ * <p>Wynntils' {@code GuildLogHolder} wraps the log screen and clicks Next Page as each full batch
+ * of 32 entries lands. No Wynntils API exposes the holder, so this class listens to the same
+ * {@code ContainerSetSlotEvent.Post} events and calls the walk finished after
+ * {@link #SETTLE_TICKS} without a new entry. It never clicks a page itself.</p>
  *
- * <h2>The piggyback is conditional</h2>
- * <p>{@code GuildLogHolder} is on Wynntils' event bus only while Wynntils
- * has wrapped the log screen, and {@code WrappedScreenHandler} wraps it
- * only when a listener accepts {@code WrappedScreenOpenEvent} &mdash; for
- * the log, Wynntils' {@code CustomGuildLogScreenFeature}. That feature is
- * on by default only in some Wynntils config profiles ({@code DEFAULT}
- * and {@code LITE} at v4.1.17), and it is gated by its shift-behaviour
- * setting, which it compares against a shift flag that only a click made
- * through the game's own container-click path updates &mdash; the tile
- * click {@code GuildManageOpener} sends is a raw packet and does not.
- * When the log is not wrapped nothing auto-paginates, and the walk would
- * end on whatever had arrived. So {@code @graids} refuses up front when
- * the feature is off ({@link #wynntilsLogScreenEnabled()}), and the walk
- * checks {@link #WRAP_CHECK_TICKS} after binding (or at the overall cap, if
- * that comes first) that Wynntils did wrap the log; if the unwrapped log is
- * on top, the walk closes it and refuses in red rather than count only the
- * first page, and if no log is on top any more it stops the run as closed.</p>
+ * <h2>Only a wrapped log is paged</h2>
+ * <p>Wynntils wraps the log only when its {@code CustomGuildLogScreenFeature} accepts the screen.
+ * The feature is on by default only in some Wynntils profiles, and its shift setting can refuse:
+ * that compares against a shift flag which only a click through the game's own container path
+ * updates, and {@code GuildManageOpener}'s raw click packet does not. So {@code @graids} refuses up
+ * front when the feature is off ({@link #wynntilsLogScreenEnabled()}), and the walk refuses soon
+ * after binding when the log was not wrapped ({@link #checkWrapped()}), rather than count only the
+ * first page.</p>
  *
- * <h2>Completion detection</h2>
- * <p>Wynncraft caps the log at roughly 100 most-recent entries (about
- * 3-4 pages). While the log is wrapped, the holder turns the page only
- * while the Next Page slot is filled and 32 entries have arrived since
- * its last turn. We can't see that decision directly &mdash; the
- * holder field is private &mdash; so we use a settle-timer instead:
- * if no new {@link GuildLogItem} has been observed for
- * {@link #SETTLE_TICKS} ticks, the walk is considered complete.</p>
- *
- * <p>When the settle timer, or once bound the overall timeout, ends the
- * walk, the walker closes the log if it is still the screen on top
- * &mdash; Wynntils' wrap of it through {@code clientSideCloseContainer()},
- * whose wrapped-screen teardown sends the close packet, and the unwrapped
- * log through {@code closeContainer()} &mdash; and invokes the
- * {@link Completion} callback with a copy of the collected items. If the
- * log is no longer on top by then (the player's Esc, a respawn), it closes
- * nothing and stops the run instead, through
- * {@link org.wynnvets.distribute.DistributeRuns#stop(String) DistributeRuns.stop}, as does a
- * log that never opens once the overall timeout fires. A server close of the log stops the run
- * at once ({@link #onMenuClose}), so nothing is sent from a log the server closed mid-walk.</p>
+ * <h2>How a walk ends</h2>
+ * <p>When the settle timer, or once bound the overall timeout, runs out, the walk closes the log
+ * and calls {@link Completion}. If the log is gone by then, if the server closed it, or if it never
+ * opened, the walk stops the run instead ({@link DistributeRuns#stop(String)}), so nothing is sent
+ * from a log that was cut short.</p>
  */
 public final class GuildLogWalker {
 
@@ -106,11 +71,8 @@ public final class GuildLogWalker {
             "Graid-based distribution requires a Wynntils feature that did not open the guild"
                     + " log (Custom Guild Log Screen).";
 
-    /** Completion callback, fired once when the walk ends on settle or on the overall timeout
-     *  with the bound log still on top, with whatever was collected. Not fired when the log
-     *  never opened, the server closed it, or it is gone by the time the walk settles or times
-     *  out (those stop the run), nor when Wynntils did not wrap it (that refuses the run). A
-     *  later {@link #armWalk} replaces it without firing it. */
+    /** Called once with the entries collected, when the walk ends with its log still on top.
+     *  Never called when the walk stops or refuses the run. */
     @FunctionalInterface
     public interface Completion {
         void onComplete(List<GuildLogItem> entries);
@@ -123,15 +85,12 @@ public final class GuildLogWalker {
     private static volatile Completion completion = null;
     private static final List<GuildLogItem> collected = new ArrayList<>();
 
-    /** Ticks since the walk was armed, counted by {@link #onTick} itself. The player entity's
-     *  {@code tickCount} would restart on a respawn or world change mid-walk, which reset both
-     *  timers below. */
+    /** Ticks since the walk was armed. Counted here because the player entity's {@code tickCount}
+     *  restarts on a respawn or world change. */
     private static volatile int ticks = 0;
 
-    /** {@link #ticks} at the last new GuildLogItem, or at the bind if none has
-     *  landed yet (-1 until the walk binds); the settle timer measures
-     *  from this. The overall timeout measures from the arm, where
-     *  {@link #ticks} starts. */
+    /** {@link #ticks} at the last new entry, or at the bind before one has landed; -1 until the
+     *  walk binds. The settle timer measures from this. */
     private static volatile int lastItemTick = -1;
 
     /** {@link #ticks} at the bind, for the wrap check; -1 once the check has run. */
@@ -152,13 +111,9 @@ public final class GuildLogWalker {
     }
 
     /**
-     * Arms the walker for the next guild log open. The caller is expected to follow up with
-     * something that opens the log GUI. The only caller today,
-     * {@link org.wynnvets.distribute.distributor.GraidsDistributor GraidsDistributor}, uses
+     * Arms the walk for the next guild log to open. The caller then opens it, through
      * {@link org.wynnvets.distribute.opener.GuildManageOpener#openGuildLog()
-     * GuildManageOpener#openGuildLog()}, which sends {@code /guild manage} and clicks the Guild Log
-     * tile &mdash; Wynncraft has been observed to drop a direct {@code /guild log} sent shortly
-     * after a menu close, which is the whole reason that route exists.
+     * GuildManageOpener.openGuildLog()}.
      */
     public static void armWalk(Completion onComplete) {
         active = true;
@@ -204,14 +159,9 @@ public final class GuildLogWalker {
     public void onMenuClose(MenuEvent.MenuClosedEvent event) {
         if (!active) return;
         if (event.getContainerId() != containerId) return;
-        // A clientbound close for the bound log — Wynntils posts
-        // MenuClosedEvent only from its handleContainerClose hook, so this
-        // is the server taking away the menu the run drives. Wynntils pages
-        // the log in place, so this is never the walk's natural end, and the
-        // walk may have missed pages: stop the run, without touching the
-        // screen. A client-side close (the player's Esc) posts nothing here:
-        // that walk ends on onTick's settle timer (or its overall timeout),
-        // which finds the log gone and stops the run the same way.
+        // Wynntils posts this only for a close sent by the server, so pages may
+        // be missing. The player's Esc posts nothing here: the settle timer then
+        // finds the log gone.
         VetsLogger.debug("GuildLogWalker: menu closed mid-walk after {} entries", collected.size());
         stop();
         DistributeRuns.stop("the guild log closed");
@@ -245,13 +195,9 @@ public final class GuildLogWalker {
             bindTick = -1;
             if (!checkWrapped()) return;
         }
-        // The overall-timeout check is outside the containerId guard
-        // so a walk that's armed but never sees a menu open
-        // (e.g. the open command was silently dropped server-side)
-        // still ends after the deadline. That one stops the run, since an
-        // empty list would read as a log with no graids in it, and it
-        // disarms, so a later unrelated guild-log open can't bind the
-        // stale arm.
+        // Outside the bound check below, so a walk whose log never opened ends
+        // too. That stops the run: an empty list would read as a log without
+        // graids.
         if (now > OVERALL_TIMEOUT_TICKS) {
             VetsLogger.debug(
                     "GuildLogWalker: overall timeout reached (boundId={}, {} entries)",
@@ -287,9 +233,8 @@ public final class GuildLogWalker {
         int boundId = containerId;
         stop();
         if (!closeLogIfOnTop(boundId)) {
-            // The log is no longer the screen on top — the player closed
-            // it, or a respawn did — so whatever is there now is not ours to
-            // close, and the walk may have missed pages: stop the run.
+            // The player closed the log, or a respawn did: what is on top now is
+            // not ours to close, and pages may be missing.
             VetsLogger.debug(
                     "GuildLogWalker: log id={} gone at the end of the walk ({} entries)",
                     boundId,
@@ -316,10 +261,9 @@ public final class GuildLogWalker {
     }
 
     /**
-     * The wrap backstop; {@code true} to carry on. A log Wynntils wrapped passes. An unwrapped
-     * log still on top would never be paged, so it is closed and the run refused rather than
-     * counting only the entries that arrived without a page turn. A log no longer on top at all
-     * (the player's Esc) is a lost menu, not a Wynntils problem, so the run stops.
+     * The wrap check; {@code true} to carry on. An unwrapped log still on top would never be paged,
+     * so it is closed and the run refused. A log no longer on top (the player's Esc) is a lost
+     * menu, not a Wynntils problem, so the run stops.
      */
     private static boolean checkWrapped() {
         int boundId = containerId;

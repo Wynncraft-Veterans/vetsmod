@@ -8,44 +8,25 @@ import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 
 /**
- * A {@link FormattedCharSequence} wrapper that applies an animated, moving,
- * two-colour gradient to every character whose style carries the
- * {@link #MARKER_COLOR} or {@link #GREY_MARKER_COLOR} sentinel — the first from
- * the pair this instance was built with, the second always from
- * {@link #effectiveGreyStart()} / {@link #effectiveGreyEnd()}.  Characters
- * carrying neither (e.g. a chat badge prefix) pass through unmodified.
+ * Draws its {@link #MARKER_COLOR} and {@link #GREY_MARKER_COLOR} characters in a moving two-colour
+ * gradient, and passes every other character through. The font renderer calls {@link #accept} every
+ * frame, so the gradient moves without a tick of its own.
  *
- * <p>Because {@code accept()} is invoked by the font renderer on every frame,
- * the gradient shifts smoothly over time without any external tick loop.</p>
- *
- * <h3>Usage</h3>
- * <pre>{@code
- * AnimatedGradientSequence.beginAnimation(0x55FFFF, 0x88FFE9, 3000);
- * try {
- *     ChatUtils.sendLocalMessage(
- *         Component.literal("hello")
- *             .withColor(AnimatedGradientSequence.MARKER_COLOR)
- *             .withStyle(ChatFormatting.BOLD));
- * } finally {
- *     AnimatedGradientSequence.endAnimation();
- * }
- * }</pre>
- *
- * The companion {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin} wraps
- * every newly inserted chat line with this class, built from {@link #effectiveDefaultStart()},
- * {@link #effectiveDefaultEnd()} and {@link #DEFAULT_CYCLE_TIME_MS}. It does not read the config
- * {@link #beginAnimation} sets (see {@code CURRENT_CONFIG}), so the colours passed in the example
- * above never reach the wrapper.
+ * <p>{@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin} wraps every line
+ * added to chat in one, built from {@link #effectiveDefaultStart()} and
+ * {@link #effectiveDefaultEnd()}, so a builder animates text just by giving it a marker colour.
+ * That pair is fixed when the line is wrapped, while the grey pair is read every frame, so of the
+ * text already in chat, switching {@code colorBlindMode} recolours only the grey until the chat is
+ * laid out again.</p>
  */
 public class AnimatedGradientSequence implements FormattedCharSequence {
 
-    /**
-     * Sentinel colour value used to mark characters that should be animated.
-     * Characters with any other colour are passed through unchanged.
-     */
+    /** Marks a character to animate in the pair this was built with. */
     public static final int MARKER_COLOR = 0x00DEAD;
 
+    /** As {@link #MARKER_COLOR}, for the grey pair {@code /wv list} uses in its grey list. */
     public static final int GREY_MARKER_COLOR = 0x00DEAF;
+
     public static final int DEFAULT_START_COLOR = ShaderColorPalette.DARK_AQUA;
     public static final int DEFAULT_END_COLOR = 0xAADDFF;
     public static final int DEFAULT_GREY_START_COLOR = 0x888888;
@@ -93,16 +74,13 @@ public class AnimatedGradientSequence implements FormattedCharSequence {
 
     // ── Thread-local animation context ──────────────────────────────────
 
-    /** Write-only by decision: set by {@link #beginAnimation} and cleared by
-     *  {@link #endAnimation}, never read. The accessor that read it had no callers and was removed;
-     *  the pair itself stays because
-     *  {@link org.wynnvets.chat.LocalChatDispatch#dispatchAnimatedChat
-     *  LocalChatDispatch#dispatchAnimatedChat} calls endAnimation() from the same finally block
-     *  that restores INTERNAL_CHAT_DISPATCH, so collapsing them would strand that ThreadLocal
-     *  true and make every later chat line look mod-generated. */
+    /** Set and cleared but never read: every wrapper is built from the effective defaults. If the
+     *  pair goes, keep the {@code finally} that clears it in
+     *  {@link org.wynnvets.chat.LocalChatDispatch LocalChatDispatch}: it also restores the flag
+     *  that marks a line as the mod's own. */
     private static final ThreadLocal<AnimConfig> CURRENT_CONFIG = new ThreadLocal<>();
 
-    /** Sets the animation parameters for the current thread. */
+    /** Records animation colours for this thread. Nothing reads them. */
     public static void beginAnimation(int startColor, int endColor, int cycleTimeMs) {
         CURRENT_CONFIG.set(new AnimConfig(startColor, endColor, cycleTimeMs));
     }
@@ -129,7 +107,6 @@ public class AnimatedGradientSequence implements FormattedCharSequence {
         this.endColor = endColor;
         this.cycleTimeMs = cycleTimeMs;
 
-        // Count animated characters once at construction time.
         int[] count = {0};
         delegate.accept(
                 (index, style, cp) -> {

@@ -19,9 +19,8 @@ public enum Atlas {
     }
 
     /**
-     * The texture folder the atlas takes, which also names a stub's parent.
-     *
-     * @return {@code block} or {@code item}
+     * The texture folder the atlas takes, {@code block} or {@code item}, which also names a stub's
+     * parent.
      */
     public String folder() {
         return folder;

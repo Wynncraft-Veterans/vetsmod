@@ -10,9 +10,6 @@ import org.wynnvets.config.VetsConfig;
  * intentionally kept out of the main
  * {@link org.wynnvets.config.VetsConfigKeys VetsConfigKeys} constants so that
  * debug tooling does not clutter production code.</p>
- *
- * <p>Call {@link #init()} <em>before</em> {@link VetsConfig#load()} so that
- * persisted values are picked up on startup.</p>
  */
 public final class DebugConfigManager {
 
@@ -35,9 +32,8 @@ public final class DebugConfigManager {
     private DebugConfigManager() {}
 
     /**
-     * Registers default values for every debug config key with the
-     * central {@link VetsConfig} store.  Must be called before
-     * {@link VetsConfig#load()}.
+     * Registers every debug key's default with {@link VetsConfig}. Call it before
+     * {@link VetsConfig#load()}, so that persisted values are picked up.
      */
     public static void init() {
         DEFAULTS.forEach(VetsConfig::registerDefault);

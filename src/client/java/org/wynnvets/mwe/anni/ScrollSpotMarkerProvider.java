@@ -21,59 +21,26 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * S5 — Wynntils {@link MarkerProvider} for the party's pinned scroll spot.
+ * Wynntils {@link MarkerProvider} for the party's scroll spot: a world marker and a map icon.
  *
- * <p>A parallel marker provider ({@code vetsmod_mwe_anni.md}, "Aggressive mode", this
- * class's Architecture row): we register our own provider rather than
- * overriding {@code USER_WAYPOINTS_PROVIDER}, so the user's existing
- * {@code /compass} waypoint coexists with ours. Both render
- * simultaneously; the user keeps full control of their compass.</p>
+ * <p>A provider of our own rather than Wynntils' user-waypoint one, so the player's
+ * {@code /compass} waypoint stays theirs and both show at once.</p>
  *
- * <p>The spot is sourced from the latest {@link AnniSnapshot}'s
- * {@code board.party.scroll_spot}. When the user <b>is</b> in a party
- * and the spot is unset, we fall back to the hardcoded default
- * {@code 345 45 -1315} per the parent plan §S5 — for users in a party
- * with no host-pinned spot yet.</p>
+ * <p>The spot is the snapshot's {@code board.party.scroll_spot}, or {@code 345 45 -1315} while the
+ * party's host hasn't pinned one. Outside a party there is no marker.</p>
  *
- * <p><b>Outside a party there is no marker at all.</b>
- * {@code computeEntry} returns {@code null} on a null {@code board} or a
- * null {@code board.party()}, before it ever looks at the spot, so the
- * fallback is unreachable on that path. The previous wording offered the
- * default "when the spot is unset (or the user isn't in a party)", which
- * contradicted both the code and the second half of its own sentence.</p>
- *
- * <p><b>Visual:</b> {@link Texture#MAP} (the 14×14 generic map icon —
- * <i>not</i> {@code MAP_ICON}, which is the 21×38 content-book tab — the
- * enum names are a known footgun: {@code vetsmod_mwe_anni.md}, "Aggressive mode", locked
- * decision #5).</p>
- *
- * <p>Originally specced as "no beacon beam, icon only" but Wynntils'
- * {@code BeaconBeamFeature.onRenderLevelLast} unconditionally calls
- * {@code marker.beaconColor().withAlpha(float)} for every marker — passing
- * {@code null} crashes the render thread, and even
- * {@code CustomColor.NONE} falls back to the user's
- * {@code waypointBeamColor} config rather than suppressing the beam.
- * A 0-alpha custom colour also doesn't work: Wynntils overrides the
- * alpha to {@code 1f} (or distance-faded) before rendering. The only
- * way to truly skip the beam would be a mixin into Wynntils itself,
- * which we don't take lightly. Compromise: a dark red beacon
- * ({@link ChatFormatting#DARK_RED}, {@code §4} — {@code CommonColors} has
- * no such constant). The inline comment above the assignment in
- * {@code Entry.at} carries the full rationale; read it there before
- * changing the colour.</p>
- *
- * <p><b>Gate:</b> {@link AnniAggressiveTicker#isAggressiveActive()} AND
- * {@link VetsConfigKeys#VETS_ANNI_SCROLL_WAYPOINT}. Registration happens once,
- * from {@link org.wynnvets.VetsmodClient#onClientStarted() VetsmodClient.onClientStarted()}, via
- * {@link Models#Marker} — {@link #isEnabled()} is what gates per-tick visibility.</p>
+ * <p>Shown while {@link AnniAggressiveTicker#isAggressiveActive()} holds and
+ * {@link VetsConfigKeys#VETS_ANNI_SCROLL_WAYPOINT} is on ({@link #isEnabled()}).
+ * {@link #register()} touches {@link Models}, so it must wait for {@code CLIENT_STARTED}; see
+ * {@code .claude/project_wynntils.md}, "Init order between vetsmod and Wynntils".</p>
  */
 public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi> {
 
     private static final String MARKER_NAME = "Scroll Spot";
 
-    /** Default fallback when the snapshot has no scroll spot pinned and
-     *  the user is in a party. Source: parent plan §S5 ("default;
-     *  lead-overridable per party for this anni"). */
+    /** The default spot, for a party whose host hasn't pinned one.
+     *  {@link org.wynnvets.mwe.anni.aggressive.AggressiveAlertDispatcher
+     *  AggressiveAlertDispatcher}'s T-5m alert prints the same coordinates. */
     private static final int DEFAULT_X = 345;
 
     private static final int DEFAULT_Y = 45;
@@ -82,10 +49,8 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
     private static final ScrollSpotMarkerProvider INSTANCE = new ScrollSpotMarkerProvider();
     private static volatile boolean wynntilsRegistered = false;
 
-    /** Current marker, or {@code null} when we have nothing to show. Set
-     *  by the snapshot listener / debug command; read by {@link #getMarkerInfos()},
-     *  {@link #getPois()} and {@link #isEnabled()}. Atomic reference so we can swap without
-     *  partial state being read mid-frame. */
+    /** The current marker, or {@code null} for none. Set on the thread that delivers a snapshot
+     *  and read while rendering. */
     private final AtomicReference<Entry> current = new AtomicReference<>(null);
 
     private ScrollSpotMarkerProvider() {}
@@ -94,31 +59,25 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
         return INSTANCE;
     }
 
-    /** One-time wiring to Wynntils' {@link Models#Marker} + snapshot
-     *  listener. Idempotent. */
+    /** Registers with {@link Models#Marker} and the snapshot cache. Idempotent. */
     public static void register() {
         if (wynntilsRegistered) return;
         wynntilsRegistered = true;
         Models.Marker.registerMarkerProvider(INSTANCE);
         AnniSnapshotCache.addListener(INSTANCE::onSnapshot);
-        // Apply the current cache, if any, so a marker shows up
-        // immediately on registration instead of waiting for the next
-        // snapshot push. A push reaches only an authenticated outbound socket, so the
-        // wait can be for the next cache update: a pull that returns a snapshot, or a
-        // debug command.
+        // Show a marker now if a snapshot is already cached.
         INSTANCE.onSnapshot(AnniSnapshotCache.latest());
         VetsLogger.debug("ScrollSpotMarkerProvider registered with Wynntils");
     }
 
-    /** Debug entry — inject a local-only scroll spot regardless of
-     *  snapshot. Used by {@code /wv debug tree anni scrollspot localinject <x> <y> <z>};
-     *  {@code scrollspot set} is a server write and never reaches this method. */
+    /** Debug: shows a local-only marker until the next snapshot, for
+     *  {@code /wv debug tree anni scrollspot localinject <x> <y> <z>}. */
     public void debugSet(int x, int y, int z) {
         current.set(Entry.at(x, y, z));
         VetsLogger.debug("ScrollSpotMarkerProvider.debugSet {} {} {}", x, y, z);
     }
 
-    /** Debug entry — clear the local marker. */
+    /** Debug: removes the marker until the next snapshot. */
     public void debugClear() {
         current.set(null);
         VetsLogger.debug("ScrollSpotMarkerProvider.debugClear");
@@ -137,8 +96,7 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
         if (spot != null) {
             return Entry.at(spot.x(), spot.y(), spot.z());
         }
-        // Fall back to the default for users who ARE in a party but
-        // whose host hasn't pinned a spot yet. Outside a party, no spot.
+        // In a party, but the host hasn't pinned a spot.
         return Entry.at(DEFAULT_X, DEFAULT_Y, DEFAULT_Z);
     }
 
@@ -161,22 +119,16 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
                 && VetsConfig.get(VetsConfigKeys.VETS_ANNI_SCROLL_WAYPOINT);
     }
 
-    /** Cached {@link MarkerInfo} + {@link MarkerPoi} pair so we build them
-     *  once per spot change, not once per frame. */
+    /** The {@link MarkerInfo} and {@link MarkerPoi} pair, built once per spot change rather than
+     *  once per frame. */
     private record Entry(MarkerInfo markerInfo, MarkerPoi poi) {
         static Entry at(int x, int y, int z) {
             Location loc = new Location(x, y, z);
-            // Beacon colour MUST be non-null and MUST NOT be CustomColor.NONE
-            // — Wynntils' BeaconBeamFeature.onRenderLevelLast calls
-            // `marker.beaconColor().withAlpha(float)` unconditionally and
-            // NPE-crashes the render thread on null; NONE triggers a
-            // fallback to the user's waypointBeamColor config. There's no
-            // per-marker "skip beacon" path. Dark red (vanilla §4 ≈ 0xAA0000)
-            // matches the anni blood-biome aesthetic without competing with
-            // PINK (= party colour) or PURPLE (= boss-bar party state).
-            // CommonColors has no DARK_RED constant, so build from §4.
-            // Texture + text colour = WHITE so the generic MAP icon doesn't
-            // get tinted.
+            // Wynntils draws a beam for every marker, and a null beam colour crashes the render
+            // thread (.claude/vetsmod_rendering.md, "Render-pipeline lessons"). Dark red clashes
+            // with none of the other anni colours. White leaves the icon untinted.
+            //
+            // Texture.MAP is the 14x14 map icon. MAP_ICON is the 21x38 content-book tab.
             CustomColor beacon = CustomColor.fromChatFormatting(ChatFormatting.DARK_RED);
             MarkerInfo info =
                     new MarkerInfo(

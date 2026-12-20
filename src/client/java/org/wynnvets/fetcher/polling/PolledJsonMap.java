@@ -13,35 +13,15 @@ import org.wynnvets.util.Json;
 
 /**
  * A flat {@code string -> string} JSON map, fetched from the VetsMod server on a schedule and
- * published as an immutable snapshot.
+ * published as an immutable snapshot. {@link PolledJson} owns the fetch, error policy and snapshot;
+ * this class adds the flat-map parse and the key normaliser.
  *
- * <p>{@code GuildRosterCache} and {@code WynnAliasCache} were this class twice over: the only
- * logic that differed between them was whether keys were case-folded, at ingest and at lookup
- * alike. The two meanings survive as the two constants below, which is what keeps this a
- * parameterisation rather than a flattening. The fetch, status gate, error policy and volatile
- * snapshot are {@link PolledJson}'s, shared with {@link SupportersPoller} and
- * {@link LaurelPoller}; this class keeps the flat-map parse and the key normalizer.</p>
+ * <p><b>The key normaliser is applied at ingest and at lookup, from one field.</b> Applying it on
+ * one side only would break name resolution with no failing fetch and no log line.</p>
  *
- * <p><b>The key normalizer is applied at ingest and at lookup, from one field.</b>
- * {@link #WYNN_ALIASES} folds to {@link Locale#ROOT} on both sides, as the alias cache did;
- * {@link #GUILD_ROSTER} folds nowhere, as the roster cache did. Applying it on one side only
- * would break name resolution silently, with no failing fetch and no log line, which is the
- * single most likely way to get this class wrong. {@code PolledJsonMapTest} pins both
- * directions for both instances.</p>
- *
- * <p><b>Cold-cache contract.</b> Before the first successful parse, {@link #snapshot()} returns an
- * empty map and {@link #get(String)} returns {@code null}. The one consumer,
- * {@code OnlineMemberService.merge()}, has no cold-start branch and depends on exactly that. A
- * failed fetch, or a body that does not parse to a JSON object, never changes the published
- * snapshot, empty or not.</p>
- *
- * <p><b>{@link #snapshot()} hands back one stable reference.</b> {@code merge()} iterates it and
- * relies on intra-loop consistency; recomputing the read per access would let one merge see two
- * generations of the roster.</p>
- *
- * <p>The {@code ConcurrentHashMap} in {@link #parseEntries(String)} is a build buffer, not a
- * concurrency mechanism — it is filled single-threaded on the poller thread and handed
- * straight to {@code Map.copyOf}.</p>
+ * <p><b>Before the first successful parse</b> {@link #snapshot()} is an empty map and
+ * {@link #get(String)} returns {@code null}. {@code OnlineMemberService.merge()} has no cold-start
+ * branch and depends on exactly that.</p>
  */
 public final class PolledJsonMap {
 
@@ -53,10 +33,8 @@ public final class PolledJsonMap {
      *
      * <p>Wynncraft's {@code /v3/guild/{name}} endpoint can return stale usernames for guild
      * members. The VetsMod server resolves each member's UUID against the Minecraft Services
-     * API and exposes the corrected mapping here. Keys are UUIDs and are stored exactly as the
-     * server spells them — no normalization, as the roster cache did.
-     * {@code OnlineMemberService.merge()} canonicalises the keys itself when it overlays the
-     * roster, so the server's spelling does not matter to it.</p>
+     * API and exposes the corrected mapping here. Keys are stored as the server spells them;
+     * {@code OnlineMemberService.merge()} canonicalises them itself.</p>
      */
     public static final PolledJsonMap GUILD_ROSTER =
             new PolledJsonMap(
@@ -92,17 +70,12 @@ public final class PolledJsonMap {
     private final PolledJson<Map<String, String>> poll;
 
     /**
-     * Builds one polled map. Only the two constants above are meant to exist.
-     *
-     * <p>Package-private rather than private so a test can build a cold instance and observe
-     * the pre-first-parse contract, which a JVM-static cannot be returned to once any case has
-     * run. A cold-cache case that does not run first ends up testing the {@code @AfterEach} reset,
-     * not the initialiser. See {@code PolledJsonMapTest}.</p>
+     * Builds one polled map. Only the two constants above are meant to exist; a test builds its
+     * own to see the state before the first parse, which a static cannot be returned to.
      *
      * @param uri the endpoint to poll
      * @param keyNormalizer applied to every key, at ingest and at lookup alike
-     * @param threadName the poller thread's name, used verbatim — these two inherited the
-     *     names of the classes they replace, so they now name instances rather than classes
+     * @param threadName the poller thread's name, used verbatim
      * @param label what this map is called in log lines, lowercase and mid-sentence
      * @param itemNoun what one entry is called in the "loaded: N x" line
      * @param periodMinutes how often to re-fetch
@@ -137,10 +110,9 @@ public final class PolledJsonMap {
     }
 
     /**
-     * Returns the whole published snapshot.
-     *
-     * @return an unmodifiable map, empty until the first successful parse. One volatile read,
-     *     so the returned reference does not change under an iterating caller.
+     * The whole published snapshot: unmodifiable, and empty until the first successful parse. It
+     * is one volatile read, so a caller that iterates the result sees one generation; reading
+     * it again mid-loop could give another.
      */
     public Map<String, String> snapshot() {
         return poll.snapshot();

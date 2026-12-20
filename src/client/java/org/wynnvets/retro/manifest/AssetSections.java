@@ -102,19 +102,14 @@ public record AssetSections(
             return new SourceCopy(Recipe.multiply(art), null);
         }
 
-        /**
-         * The art copied.
-         *
-         * @return the texture id, read from its sources
-         */
+        /** The texture id of the art copied, read from its sources. */
         public String source() {
             return recipe.art();
         }
 
         /**
-         * The recolour this row asks for.
-         *
-         * @return the operator on one pixel, or {@code null} for a copy of the file as it is
+         * The recolour this row asks for, an operator on one pixel; {@code null} for a copy of the
+         * file as it is.
          */
         public IntUnaryOperator recolour() {
             return colour == null ? null : recipe.recolour(colour);

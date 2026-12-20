@@ -10,26 +10,16 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.TickDelays;
 
 /**
- * Determines the player's guild membership by issuing {@code /gu stats}
- * to the Wynncraft server and parsing the multi-line response.
+ * Finds out the player's guild by sending {@code /gu stats} and reading its chat output, which is
+ * kept out of the player's chat.
  *
- * <p>Unlike Wynntils' {@code Models.Guild} (which learns the guild from its character-menu
- * scan and from guild chat lines, and whose guild name can stay empty for extended
- * periods), this checker queries the server directly and caches the result for
- * {@value #GUILD_CHECK_EXPIRY_DAYS} days, with the username of the account that made it
- * ({@link #clearResultIfOwnedByOtherAccount}). While that result is valid it takes precedence
- * over Wynntils in {@link GuildStateManager#isReturners()} and
+ * <p>Wynntils' own guild name can stay empty for minutes after a world join. This asks the server
+ * directly and stores the result for {@value #GUILD_CHECK_EXPIRY_DAYS} days, with the account that
+ * made it. While it is valid it beats Wynntils in {@link GuildStateManager#isReturners()} and
  * {@link GuildStateManager#isGuildless()}.</p>
  *
- * <p>The command is dispatched through Wynntils' command queue ({@code Handlers.Command}),
- * which spaces it from other mod-initiated commands (staff rank checks, /msg fanout,
- * etc.). A concurrent {@code /gu rank} reply can still arrive mid-check, which
- * {@link StaffRankChecker#isStaffRankReply(String)} guards against.</p>
- *
- * <p>The class, its result enum and the members the forced guild check uses are public, for
- * {@link org.wynnvets.debug.diagnostics.GuildDiagnostics GuildDiagnostics} in another package;
- * everything else is package-private or private. Within the package,
- * {@link GuildStateManager}'s facade methods and {@link GuildLifecycle} call it directly.</p>
+ * <p>The command goes through Wynntils' command queue, which spaces it from other commands. A
+ * {@code /gu rank} reply can still arrive in the middle of the output.</p>
  */
 public final class GuildChecker {
 
@@ -55,13 +45,7 @@ public final class GuildChecker {
             return UNKNOWN;
         }
 
-        /**
-         * Whether this stored result disagrees with Wynntils' live guild data: {@code RETURNERS}
-         * when Wynntils reports no guild or another one, {@code OTHER_GUILD} when it reports none
-         * or Returners, {@code GUILDLESS} when it reports a guild. {@code UNKNOWN} disagrees with
-         * nothing. {@link GuildLifecycle}'s recheck poll clears the result only on disagreement
-         * ({@link #clearResultIfContradicted}).
-         */
+        /** Whether this result disagrees with Wynntils' guild data. */
         boolean contradicts(boolean inGuild, String guildName) {
             return switch (this) {
                 case UNKNOWN -> false;
@@ -71,14 +55,8 @@ public final class GuildChecker {
             };
         }
 
-        /**
-         * Whether this result says the player is not in Returners: {@code OTHER_GUILD} or
-         * {@code GUILDLESS}. {@code RETURNERS} is not, and {@code UNKNOWN} (what a parse miss
-         * stores; a timeout stores nothing, so the previous result stays) says nothing.
-         * {@link GuildLifecycle#onGuildCheckCompleted()} passes it as the {@code definitive}
-         * flag of {@link GuildStateManager#reconcileRegistration}, so only a check that found
-         * the player outside Returners can retract a {@code guild} registration.
-         */
+        /** Whether this result puts the player outside Returners for certain. {@code UNKNOWN},
+         *  which an unreadable answer stores, does not. */
         boolean isDefinitive() {
             return this == OTHER_GUILD || this == GUILDLESS;
         }
@@ -88,19 +66,15 @@ public final class GuildChecker {
 
     private static final String RETURNERS_GUILD_NAME = "Returners";
 
-    /** Maximum time to wait for the full /gu stats response. */
+    /** How long to wait for the whole reply. A check that runs out stores nothing. */
     private static final long GUILD_CHECK_TIMEOUT_MS = 10_000L;
 
-    /** How long a check result stays valid before re-checking. */
     private static final int GUILD_CHECK_EXPIRY_DAYS = 3;
 
     private static final long GUILD_CHECK_EXPIRY_MS =
             GUILD_CHECK_EXPIRY_DAYS * 24L * 60L * 60L * 1_000L;
 
-    /**
-     * Grace period after a check completes during which trailing
-     * {@code /gu stats} output lines are still suppressed.
-     */
+    /** How long after the result the rest of the {@code /gu stats} output is still hidden. */
     private static final long SUPPRESSION_GRACE_MS = 2_000L;
 
     // ── State ──────────────────────────────────────────────────────────
@@ -123,9 +97,6 @@ public final class GuildChecker {
 
     // ── Queries ────────────────────────────────────────────────────────
 
-    /**
-     * @return {@code true} when a non-expired check result is available
-     */
     // Public for GuildDiagnostics, which reports whether the result has expired.
     public static boolean hasValidResult() {
         if (cachedResult == GuildCheckResult.UNKNOWN) return false;
@@ -143,10 +114,6 @@ public final class GuildChecker {
         return lastGuildCheckTime;
     }
 
-    /**
-     * @return {@code true} during a mod-initiated guild check <em>or</em>
-     *         the brief suppression grace period after one completes
-     */
     static boolean isProcessingModGuildCheck() {
         if (isModInitiatedGuildCheck) return true;
         return guildCheckSuppressUntil > 0 && System.currentTimeMillis() < guildCheckSuppressUntil;
@@ -162,7 +129,6 @@ public final class GuildChecker {
         long now = System.currentTimeMillis();
         lastGuildCheckTime = (persistedTime >= 0 && persistedTime <= now) ? persistedTime : 0;
 
-        // Expire stale results on load
         if (cachedResult != GuildCheckResult.UNKNOWN) {
             long elapsed = now - lastGuildCheckTime;
             if (elapsed < 0 || elapsed >= GUILD_CHECK_EXPIRY_MS) {
@@ -176,9 +142,7 @@ public final class GuildChecker {
                 cachedResult,
                 lastGuildCheckTime > 0 ? (now - lastGuildCheckTime) / 1000 : "n/a");
 
-        // The logged-in account is known before any world join, and the hub and class selection
-        // already read isReturners() (the guild-chat and rank-change relays, /wv list): a result
-        // another account made must not count there either. onEnteredWorld checks again.
+        // isReturners() is already read in the hub and at class selection, before any world join.
         clearResultIfOwnedByOtherAccount(McUtils.mc().getUser().getName());
     }
 
@@ -189,30 +153,20 @@ public final class GuildChecker {
         guildCheckSuppressUntil = 0;
         lastNonEmptyCandidate = null;
 
-        // Reload persisted state (result survives disconnect)
         loadPersistedState();
     }
 
-    /**
-     * Clears the in-memory and persisted result. Reached through
-     * {@link GuildLifecycle#onGuildInfoUpdated()} on Wynntils' guild join event and
-     * {@link GuildLifecycle#onGuildLeft()} on its leave event: a guild change makes the cached
-     * check stale, and the real-time data is treated as authoritative.
-     */
+    /** Forgets the result after a guild join or leave, which makes it stale. */
     static void clearResult() {
         forgetResult();
         VetsLogger.debug("GuildChecker result cleared (Wynntils guild event)");
     }
 
     /**
-     * Clears the result only if it {@linkplain GuildCheckResult#contradicts contradicts}
-     * Wynntils' guild data, for the post-world-join recheck poll (where no guild event fired) and
-     * for {@link GuildLifecycle#onEnteredWorld()}'s narrower check
-     * ({@link #worldJoinShouldClear}). A result that agrees, such as a {@code /gu stats} answer
-     * that landed before Wynntils' own scan, is kept; one left from a guild change while
-     * disconnected is not.
+     * Forgets the result if Wynntils' guild data contradicts it, as after a guild change while
+     * offline.
      *
-     * @return whether the result was cleared, so the caller can withdraw a registration it caused
+     * @return whether it did, so the caller can withdraw a registration the result caused
      */
     static boolean clearResultIfContradicted(boolean inGuild, String guildName) {
         GuildCheckResult result = cachedResult;
@@ -229,12 +183,10 @@ public final class GuildChecker {
     }
 
     /**
-     * Whether {@link GuildLifecycle#onEnteredWorld()} should clear the stored result on Wynntils'
-     * word: only a {@code RETURNERS} result, and only when Wynntils names another guild. At world
-     * join Wynntils' guild name can be left over from an earlier scan (it is not reset on a
-     * disconnect, and a guildless player's scan never overwrites it), so a {@code GUILDLESS} or
-     * {@code OTHER_GUILD} result is left to the {@code /gu stats} check rather than undone by
-     * stale data.
+     * Whether a world join may clear the result on Wynntils' word: only a {@code RETURNERS} one,
+     * and only when Wynntils names another guild. Wynntils' guild name may be left over from an
+     * earlier scan then (a disconnect does not reset it, and a guildless player's scan never
+     * overwrites it), so any other result waits for the {@code /gu stats} check.
      */
     // Package-private for unit tests. See GuildCheckerOwnerTest.
     static boolean worldJoinShouldClear(
@@ -244,26 +196,19 @@ public final class GuildChecker {
                 && !RETURNERS_GUILD_NAME.equals(wynntilsGuildName);
     }
 
-    /**
-     * Whether a stored result's owner is a different account from the current one: the owner is
-     * known (not empty) and is not {@code current}, ignoring case. An empty owner is a result
-     * stored before the owner was recorded, which is adopted rather than doubted, so a Returners
-     * member upgrading sees no change.
-     */
+    /** Whether another account than {@code current} made a stored result. An empty owner, from a
+     *  config written before the owner was recorded, is taken to be {@code current}. */
     // Package-private for unit tests. See GuildCheckerOwnerTest.
     static boolean ownedByOtherAccount(String owner, String current) {
         return !owner.isEmpty() && !owner.equalsIgnoreCase(current);
     }
 
     /**
-     * For {@link GuildLifecycle#onEnteredWorld()}: forgets a stored result that another account
-     * made. The result and its owner are kept per install, not per account, so after a switch to
-     * an alt the main's {@code RETURNERS} would otherwise make the alt a Returners member (for
-     * {@link GuildStateManager#isReturners()} and its registration) until the next
-     * {@code /gu stats} check, or for the full {@value #GUILD_CHECK_EXPIRY_DAYS} days if that
-     * check times out. A result with no recorded owner is adopted by {@code currentName}.
+     * Forgets a result that another account made. The result is stored per install, so after a
+     * switch to an alt the main's {@code RETURNERS} would make the alt a Returners member until the
+     * next successful check.
      *
-     * @param currentName the username of the account that just joined a world; blank is ignored
+     * @param currentName the account now playing; empty or {@code null} does nothing
      */
     static void clearResultIfOwnedByOtherAccount(String currentName) {
         if (currentName == null
@@ -296,10 +241,9 @@ public final class GuildChecker {
     // ── Refresh logic ──────────────────────────────────────────────────
 
     /**
-     * Starts a guild check by queuing {@code /gu stats} through the
-     * Wynntils command queue.  Must be called on the render thread.
+     * Starts a guild check. Render thread only.
      *
-     * @return {@code true} if a check was started
+     * @return {@code false} if one is already running
      */
     // Public for GuildDiagnostics, which starts a check on demand.
     public static synchronized boolean refreshGuildStatus() {
@@ -323,18 +267,15 @@ public final class GuildChecker {
     // ── Response processing ────────────────────────────────────────────
 
     /**
-     * Inspects an incoming chat message for {@code /gu stats} responses.
-     * Updates guild state and returns {@code true} when the message should
-     * be suppressed from display (mod-initiated check output).
+     * Reads one chat line for the running check, if any. The guild's name is on a line of its own,
+     * recognised only once the {@code Guild Since:} line follows it.
      *
      * @param message the text of a line the server wrote
-     * @return {@code true} if the message should be suppressed
+     * @return whether the line is the check's own output and must not be shown
      */
     static boolean processAndShouldSuppress(String message) {
         String safeMessage = message == null ? "" : message;
 
-        // During suppression grace, suppress known stat output lines and
-        // empty separator lines from the /gu stats response.
         if (!waitingForGuildCheck && isInSuppressionGrace()) {
             return isGuildStatsOutputLine(safeMessage) || safeMessage.trim().isEmpty();
         }
@@ -343,7 +284,6 @@ public final class GuildChecker {
             return false;
         }
 
-        // Timeout guard
         if (System.currentTimeMillis() - guildCheckRequestTime > GUILD_CHECK_TIMEOUT_MS) {
             VetsLogger.debug("Guild check timed out");
             completeCheck();
@@ -353,7 +293,6 @@ public final class GuildChecker {
         String trimmed = safeMessage.trim();
         String lower = trimmed.toLowerCase(Locale.ROOT);
 
-        // ── Guildless response ──────────────────────────────────────
         if (StaffRankChecker.isNotInGuildResponse(trimmed)) {
             setResult(GuildCheckResult.GUILDLESS);
             completeCheck();
@@ -361,7 +300,6 @@ public final class GuildChecker {
             return isModInitiatedGuildCheck;
         }
 
-        // ── "Guild Since:" confirms the candidate guild name ────────
         if (lower.startsWith("guild since:")) {
             if (lastNonEmptyCandidate != null) {
                 if (lastNonEmptyCandidate.equalsIgnoreCase(RETURNERS_GUILD_NAME)) {
@@ -379,19 +317,15 @@ public final class GuildChecker {
             return isModInitiatedGuildCheck;
         }
 
-        // ── Known stat output lines ─────────────────────────────────
         if (isGuildStatsOutputLine(trimmed)) {
             return isModInitiatedGuildCheck;
         }
 
-        // ── Empty line (part of /gu stats formatting) ───────────────
         if (trimmed.isEmpty()) {
-            // Only suppress empty lines that arrive within the check window
             return isModInitiatedGuildCheck;
         }
 
-        // ── Potential guild name (unrecognised short line) ──────────
-        // Guard against staff rank check responses landing here
+        // Any other short line may be the guild's name.
         if (!StaffRankChecker.isStaffRankReply(trimmed)
                 && trimmed.length() < 60
                 && !trimmed.contains(":")) {
@@ -425,7 +359,6 @@ public final class GuildChecker {
         // Keep isModInitiatedGuildCheck true during grace period for suppression
         guildCheckSuppressUntil = System.currentTimeMillis() + SUPPRESSION_GRACE_MS;
 
-        // Schedule clearing the mod-initiated flag after grace period
         long graceEnd = guildCheckSuppressUntil;
         TickDelays.runAfter(
                 SUPPRESSION_GRACE_MS,
@@ -436,7 +369,6 @@ public final class GuildChecker {
                     }
                 });
 
-        // Notify GuildLifecycle that the check completed
         GuildLifecycle.onGuildCheckCompleted();
     }
 

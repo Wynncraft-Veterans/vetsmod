@@ -21,12 +21,13 @@ import org.wynnvets.util.ConfigValueText.Form;
 import org.wynnvets.util.ConfigValueText.Verb;
 
 /**
- * Handlers and suggestion providers for the {@code /wv config} subcommand tree.
+ * Handlers and suggestions for {@code /wv config [<key> [<value>]]}: bare it lists every key, with
+ * a key it shows one, with a value it sets it.
  *
- * <p>The command handlers and suggestion providers that {@link CommandRegistry}
- * wires into the tree are package-private, so it can reference them without
- * their being part of the public API; everything else here, the
- * {@code handle*ConfigSet} helpers included, is private.</p>
+ * <p>Only {@link VetsConfigSchema#USER_CONFIG_KEYS} can be read or set here, and any other key is
+ * refused. {@code default} puts back the value vetsmod ships, or clears a tri-state key, whose
+ * null means "default"; string and integer keys also take {@code reset}, the older word for it. A
+ * refused command prints a red line and returns 0.</p>
  */
 final class ConfigCommands {
 
@@ -51,7 +52,6 @@ final class ConfigCommands {
                 try {
                     String key = StringArgumentType.getString(ctx, "key");
                     if (VetsConfigSchema.isIntKey(key)) {
-                        // default, and reset as its older alias
                         if ("default".startsWith(partial)) builder.suggest("default");
                         if ("reset".startsWith(partial)) builder.suggest("reset");
                         for (String v : new String[] {"0", "25", "50", "69", "75", "100"}) {
@@ -60,7 +60,6 @@ final class ConfigCommands {
                         return builder.buildFuture();
                     }
                     if (VetsConfigSchema.isStringKey(key)) {
-                        // default, and reset as its older alias
                         if ("default".startsWith(partial)) builder.suggest("default");
                         if ("reset".startsWith(partial)) builder.suggest("reset");
                         String[] fixed = VetsConfigSchema.fixedValuesOf(key);
@@ -96,14 +95,8 @@ final class ConfigCommands {
     // ── Command handlers ────────────────────────────────────────────────
 
     /**
-     * Which of {@link VetsConfig}'s four typed accessors a key is read and
-     * written through.
-     *
-     * <p>The ladder below was written three times — once to list every key, once
-     * to read one back, once to dispatch a write. Its <em>order</em> is the
-     * behaviour: the predicates are asked in sequence and the first match wins,
-     * so a key answering to more than one would resolve differently under a
-     * different order. Writing it once is what stops the three drifting apart.</p>
+     * Which of {@link VetsConfig}'s four typed accessors a key is read and written through. The
+     * first predicate that matches wins, and a key that matches none is a boolean.
      */
     private enum Kind {
         INT,
@@ -119,13 +112,7 @@ final class ConfigCommands {
         }
     }
 
-    /**
-     * The {@code key = value} line for a key's current value, read through
-     * whichever accessor its {@link Kind} calls for.
-     *
-     * <p>{@code form} is the only difference between the listing and the
-     * read-back: {@link Form#LIST} indents, {@link Form#SINGLE} does not.</p>
-     */
+    /** The {@code key = value} line for a key's current value. */
     private static Component currentValueLine(Form form, String key) {
         return switch (Kind.of(key)) {
             case INT -> ConfigValueText.intLine(form, key, Verb.EQUALS, VetsConfig.getLong(key));
@@ -148,8 +135,7 @@ final class ConfigCommands {
                 Component.literal("Configuration:").withStyle(ChatFormatting.GOLD);
         ChatUtils.sendLocalMessageNewBlock(header);
 
-        // USER_CONFIG_KEYS' order is the order these print in, which
-        // .claude/vetsmod_config.md states as fact. Do not sort here.
+        // Not sorted: .claude/vetsmod_config.md §4 documents this order.
         for (String key : VetsConfigSchema.USER_CONFIG_KEYS) {
             ChatUtils.sendLocalMessage(currentValueLine(Form.LIST, key));
         }
@@ -260,7 +246,6 @@ final class ConfigCommands {
     }
 
     private static int handleStringConfigSet(String key, String rawValue) {
-        // default restores the shipped value for every string key; reset is its older alias.
         if ("default".equalsIgnoreCase(rawValue) || "reset".equalsIgnoreCase(rawValue)) {
             String defaultVal = ShippedConfig.string(key);
             if (defaultVal == null) return noShippedDefault(key);
@@ -327,7 +312,6 @@ final class ConfigCommands {
     // ── Int-config helpers ──────────────────────────────────────────────
 
     private static int handleIntConfigSet(String key, String rawValue) {
-        // default restores the shipped value; reset is its older alias.
         if ("default".equalsIgnoreCase(rawValue) || "reset".equalsIgnoreCase(rawValue)) {
             Long defaultVal = ShippedConfig.number(key);
             if (defaultVal == null) return noShippedDefault(key);

@@ -45,10 +45,7 @@ public final class EmoteResolver {
     private EmoteResolver() {}
 
     /**
-     * Resolves a line's pending segments.
-     *
-     * @param message the line
-     * @return the resolved line, or {@code message} itself when it holds no pending segment
+     * The line with its pending segments resolved, or {@code message} itself when it holds none.
      */
     public static Component resolve(Component message) {
         List<Leaf> leaves = new ArrayList<>();

@@ -17,13 +17,9 @@ import net.minecraft.client.player.LocalPlayer;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Handles the actual {@code /msg} fanout dispatch and server-feedback suppression
- * for the staff chat system ({@code /v}).
- *
- * <p>All dispatch is serialized on the shared single-threaded executor owned
- * by {@link DispatchCoordinator}.  The suppression ACK system keeps at most one
- * {@code /msg} awaiting a reply at a time; one whose wait times out is abandoned,
- * not cancelled, so its reply can still arrive later.</p>
+ * Sends a {@code /v} line as one {@code /msg} to each online staff member, on
+ * {@link DispatchCoordinator}'s dispatch thread, and recognises the server's feedback on each, so
+ * it can be hidden and the next one sent.
  */
 public final class MessageFanoutDispatcher {
 
@@ -49,10 +45,9 @@ public final class MessageFanoutDispatcher {
     // ──────────────────────────── Batch processing ────────────────────────────
 
     /**
-     * Drains all queued /msg broadcasts, sending each to every other online staff member
-     * in the feed, in order. Staff list is fetched once per batch; offline users are
-     * tracked and skipped. With no local player it drops the queued broadcasts without
-     * fetching the feed, so the executor does not loop on them.
+     * Sends each queued message to every other online staff member, in order. The staff list is
+     * fetched once per batch, and a member found offline is skipped for the rest of it. With no
+     * local player the queue is dropped, so the executor does not loop on it.
      */
     static void processMessageBatch() {
         try {
@@ -150,10 +145,7 @@ public final class MessageFanoutDispatcher {
         FAILED
     }
 
-    /**
-     * Attempts to send a single /msg to one recipient with retries.
-     * Returns the outcome so the caller can track offline users and delivery status.
-     */
+    /** Sends one {@code /msg} to one recipient, again when it gets no feedback. */
     private static FeedbackResult dispatchWithRetries(
             Minecraft minecraft, String recipient, String payload) {
         for (int attempt = 1; attempt <= MAX_DISPATCH_ATTEMPTS; attempt++) {
@@ -174,10 +166,7 @@ public final class MessageFanoutDispatcher {
         return FeedbackResult.FAILED;
     }
 
-    /**
-     * Sends a single /msg command and waits for the server's feedback to determine the result.
-     * Because dispatch is single-threaded, only one awaiting suppression exists at a time.
-     */
+    /** Sends one {@code /msg} on the render thread and waits for the server's feedback on it. */
     private static FeedbackResult tryDispatchOnce(
             Minecraft minecraft, String recipient, String payload) {
         AtomicBoolean commandSent = new AtomicBoolean(false);
@@ -233,9 +222,8 @@ public final class MessageFanoutDispatcher {
     }
 
     /**
-     * Blocks until the suppression system signals that server feedback was received
-     * (delivered or offline), or until {@link #SUPPRESSION_WAIT_MS} passes or the wait is
-     * interrupted (FAILED).
+     * Blocks until the chat hook signals the echo or an offline error, else {@code FAILED} after
+     * {@link #SUPPRESSION_WAIT_MS}.
      */
     private static FeedbackResult waitForFeedback(String usernameLower, String lockPayload) {
         long deadlineMs = System.currentTimeMillis() + SUPPRESSION_WAIT_MS;
@@ -276,37 +264,27 @@ public final class MessageFanoutDispatcher {
         }
     }
 
-    // ──────────────────────────── Suppression (direct caller: DispatchCoordinator)
-    // ────────────────────────────
+    // ──────────────────────────── Suppression ────────────────────────────
 
     /**
-     * Reached from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin} on the render
-     * thread for incoming chat messages that reach its system-message hooks
-     * ({@code ChatComponent#addServerSystemMessage} and {@code #addClientSystemMessage}) without
-     * being cancelled by an earlier suppression step in them. Matches outbound /msg echo lines and
-     * offline-player errors, suppresses them from display, and signals the dispatch thread so it
-     * can proceed strategically.
+     * Whether an incoming line is the server's feedback on a {@code /msg} this class sent, which
+     * the chat hook then hides. Runs on the render thread and signals the dispatch thread.
      *
-     * <p>Checks, in the order the code tries them:</p>
+     * <p>Checks, in order:</p>
      * <ol>
-     *   <li>Offline guidance — within a short window after an offline-recipient error,
-     *       the server's follow-up guidance lines ("be sure to use exact names..." and
-     *       similar) are suppressed outright. Nothing is signalled.</li>
-     *   <li>Payload echo — the normalised payload is looked for as a plain substring,
-     *       then as a censored variant (Wynncraft's profanity filter can replace
-     *       characters with {@code *}), then as a token subsequence. Any of the three
-     *       counts only if the line also names the recipient or carries the 🔐 lock
-     *       prefix.</li>
-     *   <li>Lock prefix + recipient with no payload match — e.g. when Wynntils
-     *       rewrites coordinates in the echo Component.</li>
-     *   <li>An offline-recipient error naming the recipient. A line that matches here
-     *       is signalled as offline, whatever else it matched, and opens the
-     *       offline-guidance window.</li>
+     *   <li>Offline guidance: for a short time after an offline error, the server's follow-up
+     *       lines ("be sure to use exact names..."). Nothing is signalled.</li>
+     *   <li>Payload echo: the payload as a plain substring, then as a censored variant (Wynncraft's
+     *       profanity filter replaces characters with {@code *}), then as a token subsequence. The
+     *       line must also name the recipient or carry the 🔐 lock prefix.</li>
+     *   <li>Lock prefix and recipient without the payload, as when Wynntils has rewritten the
+     *       echo's coordinates.</li>
+     *   <li>An offline error that opens with the recipient's name. It counts as offline whatever
+     *       else matched, and opens the guidance window.</li>
      * </ol>
      *
-     * <p>Items 2 to 4 are tried against each pending suppression in turn, oldest
-     * first; the first entry that any of them matches is consumed, with its duplicates,
-     * and signalled.</p>
+     * <p>Items 2 to 4 are tried against each pending send, oldest first. The first match is
+     * consumed with its duplicates and signalled.</p>
      *
      * @param message    the whole line
      * @param serverText its text if the server wrote it, else {@code null}
@@ -342,12 +320,8 @@ public final class MessageFanoutDispatcher {
             boolean lockPrefixPresent = lower.contains(lockPrefixLower);
             boolean isDirectMessageEcho = payloadEchoMatch && (recipientMatch || lockPrefixPresent);
 
-            // Fallback: if payload comparison fails (e.g. Wynntils rewrites coordinates
-            // in the Component before we see it), still accept when both the lock prefix
-            // and the expected recipient are present. The 🔐 prefix marks all VetsMod
-            // /v traffic, incoming included, so it does not by itself identify our own
-            // echo; the recipient check (the name after the private-message separator)
-            // is what is meant to.
+            // Wynntils may have rewritten the payload (coordinates) before the hook sees it. The
+            // lock prefix marks every /v line, incoming ones too, so it needs the recipient.
             if (!isDirectMessageEcho && lockPrefixPresent && recipientMatch) {
                 isDirectMessageEcho = true;
             }
@@ -394,10 +368,7 @@ public final class MessageFanoutDispatcher {
         }
     }
 
-    /**
-     * Signals the dispatch thread that feedback was received for a pending message.
-     * Distinguishes between delivery confirmation and offline-user detection.
-     */
+    /** Wakes the dispatch thread if it is waiting on this recipient and payload. */
     private static void signalFeedbackReceived(
             String usernameLower, String lockPayload, boolean isOffline) {
         synchronized (SUPPRESSION_ACK_LOCK) {
@@ -542,20 +513,11 @@ public final class MessageFanoutDispatcher {
     }
 
     /**
-     * Reduces a chat line to the lowercase run of visible characters, so an
-     * outbound {@code /msg} can be compared against the server's echo of it.
+     * Reduces a chat line to its visible characters, lowercased, so a {@code /msg} can be compared
+     * with the server's echo of it, which comes back re-wrapped, re-spaced and re-badged.
      *
-     * <p><b>Deliberately wider than
-     * {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int)
-     * PillCodec.isCustomGlyph}.</b> On top of {@code PRIVATE_USE} it drops
-     * {@code CONTROL}, {@code FORMAT}, {@code SURROGATE}, unassigned codepoints
-     * with no plane bound, and all whitespace. That also drops what the canonical
-     * predicate keeps outside the BMP: unassigned codepoints in the planes
-     * Unicode allocates in, such as an emoji newer than the JDK. The echo comes back
-     * re-wrapped, re-spaced and re-badged, so anything invisible has to go before
-     * the two sides can be compared at all. Pinned by
-     * {@code MessageFanoutDispatcherTest.normalize_stripsUnassignedCodepointsInsideTheBmpToo},
-     * which is the one case that discriminates the bound.</p>
+     * <p>Wider than {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int) PillCodec.isCustomGlyph}
+     * on purpose: everything invisible goes, including every unassigned codepoint.</p>
      */
     // Package-private for unit tests. See MessageFanoutDispatcherTest.
     static String normalizeForEchoComparison(String input) {

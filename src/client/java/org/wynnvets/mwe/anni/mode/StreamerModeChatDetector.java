@@ -6,53 +6,23 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Belt-and-braces detector for the vanilla {@code /stream} mode, used
- * alongside Wynntils' {@code Models.StreamerMode.isInStream()}.
+ * Second detector for {@code /stream}, next to Wynntils' {@code Models.StreamerMode.isInStream()}.
  *
- * <p>Wynntils reads the streamer-mode boss-bar packet to track state.
- * In the rare window where that signal lags the chat acknowledgement
- * (or Wynntils' bar matcher misses due to API drift), this detector
- * keeps us honest by watching the chat lines Wynncraft prints when
- * the user toggles {@code /stream}. The two detectors are OR'd inside
- * {@link AnniModeManager#transitionTo(AnniMode, AnniModeManager.Source)},
- * so a positive on either refuses passive/aggressive activation.</p>
+ * <p>Wynntils recognises streamer mode by its boss bar. That can lag the chat line, or miss if the
+ * bar changes, so this class watches the lines Wynncraft prints when the player toggles
+ * {@code /stream}. {@link AnniModeManager#transitionTo} treats a positive from either as
+ * streaming.</p>
  *
- * <p>Chat-line patterns (matched at the start of
- * {@link org.wynnvets.chat.ChatChannels#serverText ChatChannels.serverText}, so only the server
- * can produce one):</p>
- * <ul>
- *   <li>Stream-on: {@code "Streamer mode was enabled"} —
- *       full template starts with {@code &a&{fr:cp}…&{fr:d}}.</li>
- *   <li>Stream-off: {@code "Streamer mode disabled"} (note: no
- *       "was", per the actual chat output).</li>
- * </ul>
+ * <p>The lines are matched at the start of
+ * {@link org.wynnvets.chat.ChatChannels#serverText ChatChannels.serverText}, so a player can't
+ * fake one. "Streamer mode was enabled" turns it on and "Streamer mode disabled", without the
+ * "was", turns it off.</p>
  *
- * <p>On stream-on we additionally call
- * {@link AnniModeManager#transitionTo} to flip out of any active
- * passive/aggressive mode — without this, an existing synthetic boss
- * bar would collide with Wynntils' {@code StreamerModeBar}.</p>
- *
- * <p>On stream-off we auto-restore the user's preferred mode via
- * {@link AnniModeManager#preferredMode()} (their remembered pick, or the
- * eligibility-based default if they never picked). <b>Four paths through
- * {@code handleStreamOff} restore nothing at all</b>, and the first three never
- * reach {@link AnniModeManager#transitionTo} — so those are decisions not to
- * transition, not decisions to transition quietly:</p>
- * <ul>
- *   <li>no stream-on was ever tracked ({@code lastSeenInStream} is false), which
- *       is the dedupe guard rather than a failed restore — a stream-off line
- *       arriving cold does nothing;</li>
- *   <li>the preferred target is already SILENT, so there is nothing to restore
- *       (stream-on forced SILENT, and that is where the mode still is);</li>
- *   <li>the config already equals the preferred target;</li>
- *   <li>{@code transitionTo} refuses, because Wynntils' own
- *       {@code isInStream()} has not cleared yet even though our chat line
- *       has. The restore is simply lost in that case — nothing retries it, and
- *       {@code lastSeenInStream} has already been cleared.</li>
- * </ul>
- *
- * <p>Hooked into the chat pipeline via a one-line call from
- * {@link org.wynnvets.mixin.client.chat.ChatLogMixin}.</p>
+ * <p>Stream-on switches an active mode to silent; otherwise our boss bar would collide with
+ * Wynntils' {@code StreamerModeBar}. Stream-off restores {@link AnniModeManager#preferredMode()},
+ * but only after a stream-on seen by this class. If Wynntils' signal hasn't cleared yet the
+ * restore is refused and not retried here: the mode stays silent until the next automatic
+ * transition or {@code /wv anni <mode>}.</p>
  */
 public final class StreamerModeChatDetector {
 
@@ -63,20 +33,15 @@ public final class StreamerModeChatDetector {
 
     private StreamerModeChatDetector() {}
 
-    /** Current best-guess of {@code /stream} state from the chat
-     *  pipeline. {@code false} on cold start (no chat lines seen yet);
-     *  flips on the first detected toggle. */
+    /** Whether the last toggle seen in chat turned streaming on. {@code false} until one is
+     *  seen. */
     public static boolean lastSeenInStream() {
         return lastSeenInStream;
     }
 
     /**
-     * Observe an incoming chat line. Safe to call on any thread (chat
-     * pipeline runs on the render thread, but we only touch a volatile
-     * flag and call back into singletons that tolerate it).
-     *
-     * <p>Called from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin}'s HEAD
-     * inject on the system-message methods — the same hook used for guild detection.</p>
+     * Observes an incoming chat line, from
+     * {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin}.
      *
      * @param serverText the line's text if the server wrote it, else {@code null}
      */
@@ -94,8 +59,7 @@ public final class StreamerModeChatDetector {
         boolean was = lastSeenInStream;
         lastSeenInStream = true;
         if (was) return;
-        // Only auto-flip when there's actually something to flip out
-        // of — silent users get no spurious chat noise on /stream.
+        // A silent player has nothing to switch off, so they get no message.
         AnniMode current = AnniMode.fromConfig();
         if (current == AnniMode.SILENT) {
             VetsLogger.debug("StreamerModeChatDetector: stream-on detected (already silent)");

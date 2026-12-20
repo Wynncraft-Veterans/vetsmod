@@ -10,69 +10,31 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * S6 single-flight client for the {@code anni_rsvp} in-game RSVP frame.
- *
- * <p>Clone of {@link AnniScrollspotClient}: FIFO callback queue, the next
- * incoming {@code anni_rsvp_response} frame resolves the head future. The
- * frame carries no {@code req} request id, and temporary-server answers in
- * send order, so the FIFO mis-pairs only on a lost or late reply or when two concurrent
- * calls send in the opposite order to their enqueues. Nothing waits for the previous
- * call: {@code /wv anni rsvp} sends at once, so two RSVPs sent close together carry
- * that risk.</p>
- *
- * <p>The future resolves to an immutable {@link Ack} record with
- * {@code (ok, detail, result)}, or to {@code null} at the deadline; callers render
- * the detail on failure and use {@code result} to tell a revoke that withdrew an RSVP from
- * one that found none. The deadline is 8 s, the same as
- * {@link AnniQueryClient}'s. temp-server forwards {@code set_rsvp} and
- * {@code set_scroll_spot} to vets-anni on the anni snapshot poller's httpx
- * client, whose {@code ANNI_SNAPSHOT_REQUEST_TIMEOUT_SECONDS = 5.0} bounds
- * each phase of the request (connect, read, write, pool), not the forward as
- * a whole. 8 s leaves about 3 s for the round trip and jitter over a
- * forward that finishes within one such budget: it covers the usual case,
- * but it is not a hard bound on what the server can take.</p>
+ * Client for the {@code anni_rsvp} frame behind {@code /wv anni rsvp}. Works as
+ * {@link AnniQueryClient} does, with the same reply-pairing risk for two RSVPs sent close together,
+ * and resolves to an {@link Ack}, or to {@code null} at the deadline.
  */
 public final class AnniRsvpClient {
 
-    /** Hard deadline for the round-trip. */
+    /** Deadline for the round trip. temporary-server forwards the write to vets-anni with a 5 s
+     *  timeout per phase of the HTTP request ({@code ANNI_SNAPSHOT_REQUEST_TIMEOUT_SECONDS}), so
+     *  8 s covers the usual case but not the slowest one the server can take. */
     private static final long ACK_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(8);
 
     private static final ConcurrentLinkedDeque<CompletableFuture<Ack>> pending =
             new ConcurrentLinkedDeque<>();
 
-    /**
-     * Last attempted notice — for {@code rsvpDump}.
-     *
-     * <p>⚠️ This is the <b>outbound command</b> vocabulary — {@code "hard"} /
-     * {@code "soft"} / {@code "revoke"} — and it is not the inbound notice
-     * vocabulary a snapshot carries. Three sets are in play, which is why this
-     * keeps being got wrong:</p>
-     * <ul>
-     *   <li>what this client <em>sends</em>: {@code hard}, {@code soft},
-     *       {@code revoke};</li>
-     *   <li>vets-anni's {@code AttendanceNotice} enum, four values —
-     *       {@code attend_early}, {@code rsvp_hard}, {@code rsvp_soft},
-     *       {@code attend_late} — which a snapshot's
-     *       {@code attendance.notice_effective} carries raw;</li>
-     *   <li>a snapshot's {@code rsvp.notice}, which the server normalises to a
-     *       bare {@code hard} / {@code soft}.</li>
-     * </ul>
-     *
-     * <p>So the outbound set overlaps the <em>normalised</em> spelling on two
-     * words and the raw enum on none, and {@code revoke} is a verb this client
-     * sends, never a state any snapshot reports. ⚠️ The enum is owned by
-     * {@code ../vets-anni/app/constants.py} and cannot be checked from this
-     * repo; do not re-derive it from a client switch's arm count, which is how
-     * four earlier audits got a key space that does not exist.</p>
-     */
+    /** The last {@code hard} / {@code soft} / {@code revoke} sent, for {@code rsvpDump}. */
     private static volatile String lastAttemptedNotice;
 
-    /** Last completed ack — for {@code rsvpDump}. May be null on first run. */
+    /** Last completed ack, for {@code rsvpDump}. Null until the first. */
     private static volatile Ack lastAck;
 
     private AnniRsvpClient() {}
 
-    /** Send an {@code anni_rsvp} frame with the given notice. */
+    /** Sends an {@code anni_rsvp} frame.
+     *
+     *  @param notice {@code hard}, {@code soft} or {@code revoke} */
     public static CompletableFuture<Ack> send(String notice) {
         lastAttemptedNotice = notice;
         CompletableFuture<Ack> future = new CompletableFuture<>();
@@ -85,9 +47,7 @@ public final class AnniRsvpClient {
             future.complete(ack);
             return future;
         }
-        // Hand back the exceptionally stage: orTimeout returns this future
-        // unchanged, and the stage is what resolves the caller's future with
-        // null at the deadline.
+        // The exceptionally stage resolves to null at the deadline; see AnniQueryClient.query.
         return future.orTimeout(ACK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .exceptionally(
                         ex -> {
@@ -146,10 +106,8 @@ public final class AnniRsvpClient {
         }
     }
 
-    /** Debug entry — dump current auth state, in-flight queue depth, last
-     *  attempt + last ack, and the snapshot's current rsvp block. Mirrors
-     *  the {@code bossBarsDump} / {@code nametagsDump} / {@code zoneLinesDump}
-     *  / {@code ghostsPromptDump} family. */
+    /** {@code /wv debug trigger rsvpDump}: logs the auth state, the number of RSVPs in flight, the
+     *  last attempt and ack, and the snapshot's {@code rsvp} block. */
     public static void debugDump() {
         VetsLogger.info("--- rsvpDump ---");
         VetsLogger.info(

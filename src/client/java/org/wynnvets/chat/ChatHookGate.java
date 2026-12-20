@@ -10,17 +10,15 @@ import org.wynnvets.logging.VetsLogger;
 /**
  * Lets {@code ChatLogMixin} run once per chat line instead of once per {@link ChatComponent}.
  *
- * <p>The mixin targets the {@link ChatComponent} class, so every instance carries the hook.
- * With Wynntils' Chat Tabs on, {@code minecraft.gui.hud.chat} is Wynntils' {@code
- * WrappingChatComponent}: it forwards each message to the hidden vanilla component, then calls
- * {@code addClientSystemMessage(Component)} on every matching tab's own {@link ChatComponent}. The hook therefore ran once on the HUD component and once per
- * matching tab. {@link #shouldRun} lets only the HUD component's pass through; the tab re-adds
- * are skipped. Messages a rewriter cancels and re-displays re-enter through the HUD component
- * with the internal-dispatch flag set, so the primary pass still sees every line.</p>
+ * <p>The mixin targets the class, so every instance carries the hook. With Wynntils' Chat Tabs on
+ * (its default), the HUD's component is Wynntils' {@code WrappingChatComponent}, which forwards
+ * each message to the hidden vanilla one and then calls {@code addClientSystemMessage} on every
+ * matching tab's own {@link ChatComponent}. Only the HUD component's pass is let through. A line a
+ * rewriter cancels and re-displays comes back through that component too, with the
+ * internal-dispatch flag set.</p>
  *
- * <p>When {@code McUtils.mc().gui} is not up the gate fails open (every pass
- * runs). Under {@link VetsLogger#isDebugEnabled()} each call logs one {@code chat hook:} line
- * with running counters and the line's identity hash, which is what the in-game check reads.</p>
+ * <p>With debug logging on, each call logs one {@code chat hook:} line with running counters and
+ * the line's identity hash, for checking in game that a line gets one primary pass.</p>
  */
 public final class ChatHookGate {
     private static final int PREVIEW_CHARS = 40;
@@ -37,13 +35,7 @@ public final class ChatHookGate {
         return primary == null || self == primary;
     }
 
-    /**
-     * Whether the hook running on {@code self} should process {@code message}.
-     *
-     * @param self the {@code ChatComponent} the hook is running on
-     * @param message the line passed to {@code addServerSystemMessage} or
-     *     {@code addClientSystemMessage}
-     */
+    /** Whether the hook running on the {@code ChatComponent} {@code self} should process a line. */
     public static boolean shouldRun(Object self, Component message) {
         boolean primary = isPrimary(self, hudChat());
         int primaryCount = primary ? primaryPasses.incrementAndGet() : primaryPasses.get();

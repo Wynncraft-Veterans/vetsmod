@@ -22,13 +22,10 @@ import org.wynnvets.retro.manifest.RetroSource;
 import org.wynnvets.retro.pack.PackFiles;
 
 /**
- * Builds the retro pack's files for one reload, from the rule file and the packs that reload
- * loads: each {@link #STEPS step} turns its rules into plain files that Minecraft reads as it would
- * any pack's.
- *
- * <p>The language files are not generated: {@link #staticFiles} answers them from the rule file
- * alone, so {@link org.wynnvets.retro.pack.RetroPackResources RetroPackResources} can serve them on
- * any thread.
+ * Builds the retro pack's files for one reload, from the rule file and the packs that reload loads:
+ * each {@link #STEPS step} turns its rules into plain files that Minecraft reads as it would any
+ * pack's. The language files are not generated: {@link #staticFiles} answers them from the rule
+ * file alone, on any thread.
  *
  * <p>Only Wynncraft's item models under {@code item/wynn/}, Avomod's that a {@code potions} row
  * names, and the block models {@code block_models} names are ever replaced, so
@@ -38,14 +35,12 @@ import org.wynnvets.retro.pack.PackFiles;
  * texture, so a stub is emitted only when every texture and model it names resolves, in this pack
  * or the reload's others.
  *
- * <p>A generator reads the packs of the reload it was made for and never closes them; they belong
- * to the reload's resource manager. It reads the Wynncraft pack and those below it through a
- * {@link net.minecraft.server.packs.resources.MultiPackResourceManager MultiPackResourceManager} of
- * its own, which it never closes either, since that would close those packs. It decodes an image
- * only to edit, tint or compose one: the question whether Wynncraft ships a texture fully
- * transparent changes no file (such a texture stays either way), so the generator answers it
- * {@code false} and its report counts Wynncraft's deliberate blanks among the textures no rule
- * replaced.
+ * <p>The packs it reads belong to the reload's resource manager, so it never closes them, nor the
+ * {@link net.minecraft.server.packs.resources.MultiPackResourceManager MultiPackResourceManager} it
+ * reads Wynncraft's and those below through, since that would close them. It decodes an image only
+ * to edit, tint or compose one. Whether Wynncraft ships a texture fully transparent changes no file
+ * (such a texture stays either way), so it answers that {@code false} unread, and its report counts
+ * Wynncraft's deliberate blanks among the textures no rule replaced.
  */
 public final class RetroPackGenerator {
 

@@ -44,17 +44,12 @@ public final class TooltipCapture {
     private TooltipCapture() {}
 
     /**
-     * Records a tooltip processing event. Lists are shallow-copied (the
-     * Component instances themselves are immutable from the consumer's
-     * point of view; Component trees are walked at serialization time).
+     * Records one tooltip pass. The lists are copied, the components in them are not.
      *
-     * <p>The {@code outer} flag distinguishes the top-level vetsmod
-     * tooltip pass from the recursive re-invocation that
-     * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin} makes
-     * after rewriting the list. Reentry calls (outer=false) are dropped
-     * here because the outer record already contains the full input/output
-     * pair for the same hover — keeping the inner overwrite would discard
-     * the most useful information for diff tooling.</p>
+     * <p>{@code outer} is false for the call
+     * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin} makes
+     * again after rewriting the list. That one is dropped once anything is recorded, because the
+     * outer pass already holds the input and output of the same hover.</p>
      */
     public static void record(
             boolean outer,
@@ -66,8 +61,6 @@ public final class TooltipCapture {
             Identifier borderIdentifier,
             boolean lastProcessedWasLegacyAfter) {
         if (!outer && hasCapture) {
-            // Don't let the recursive setTooltipForNextFrame call clobber the
-            // outer record; the outer record is the meaningful one.
             return;
         }
         TooltipCapture.capturedStack = stack;

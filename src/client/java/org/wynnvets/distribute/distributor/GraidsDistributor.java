@@ -27,51 +27,24 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.PlayerNames;
 
 /**
- * Implements {@code /wv distribute @graids <resource> <count>}: opens
- * the guild log, scans every entry that records a guild-raid completion,
- * counts how many graids each member participated in across the log's
- * window (Wynncraft caps at roughly 100 most-recent entries), and
- * spreads {@code <count>} rewards proportionally to that frequency.
+ * {@code /wv distribute @graids <resource> <count>}: reads the guild log, counts the guild raids
+ * each member took part in across its window (Wynncraft keeps roughly the 100 newest entries), and
+ * spreads {@code <count>} rewards in proportion.
  *
- * <h2>How the log is walked</h2>
- * <p>The log GUI is opened by
- * {@link GuildManageOpener#openGuildLog()} &mdash; {@code /guild manage}
- * followed by a click on the Guild Log tile, <em>not</em> a direct
- * {@code /guild log}, which Wynncraft has been observed to drop when
- * sent shortly after a menu close. {@link GuildLogWalker} then lets
- * Wynntils' own auto-pagination drive the pages &mdash; which happens
- * only when Wynntils has wrapped the log screen (see that class) &mdash;
- * and we just collect each {@link GuildLogItem} as it streams in via
- * {@code ContainerSetSlot} and stop on a quiescence timer. Without the
- * wrap nothing would page the log, so the run refuses rather than count
- * only its first page: up front, before anything opens, when Wynntils'
- * Custom Guild Log Screen feature is off, and once the log opens if
- * Wynntils did not wrap it anyway.</p>
+ * <p>{@link GuildLogWalker} collects the log while Wynntils turns its pages. If Wynntils' Custom
+ * Guild Log Screen feature is off, or did not wrap the log once it opened, nothing would turn
+ * them, so the run is refused rather than counting the first page alone.</p>
  *
- * <h2>What counts as a graid</h2>
- * <p>Graid-completion entries follow the shape
- * {@code "<u1>, <u2>, <u3>, and <u4> <raid name> and claimed <rewards>"}
- * in the General log. Other entries ("X rewarded an Aspect to Y", rank
- * changes, etc.) don't contain the literal substring {@code "and claimed"},
- * which is enough to filter them out without a brittle full-line regex.</p>
+ * <p>A graid entry reads
+ * {@code "<u1>, <u2>, <u3>, and <u4> <raid name> and claimed <rewards>"}, and no other kind of
+ * entry contains {@code "and claimed"}. Every word in one that has the shape of a username
+ * ({@link PlayerNames#USERNAME}) is looked up in {@link NameResolver#fetchNameIndex()}, which
+ * holds both current and legacy names, so an entry written before a rename still counts. Words that
+ * name no member miss the index.</p>
  *
- * <h2>Username extraction</h2>
- * <p>For each graid entry, every word matching the Mojang username
- * shape ({@link PlayerNames#USERNAME}) is looked up in a name index
- * built from {@link NameResolver#fetchNameIndex()}. Index keys are both
- * current and legacy names from wapi, so a player who renamed since
- * the entry was written is still correctly attributed. Non-username
- * words (resource names like "Aspects", connectives like "claimed",
- * raid words) simply won't be in the index and are ignored.</p>
- *
- * <h2>Distribution</h2>
- * <p>Each participant's share is
- * {@code floor(frequency * count / totalGraidParticipations)}. The
- * remainder ({@code count - sum(shares)}) is distributed by shuffling
- * the participants and bumping the first {@code remainder} by +1,
- * matching {@link ObjectivesDistributor}'s "random modulo" convention.
- * Participants ending up at zero are dropped from the visit queue so
- * we don't search and re-paginate just to send nothing.</p>
+ * <p>A member's share is {@code floor(frequency * count / total participations)}, and what the
+ * flooring leaves over goes out as +1 to random participants. A member left at zero is not
+ * visited.</p>
  */
 public final class GraidsDistributor {
 
@@ -82,27 +55,15 @@ public final class GraidsDistributor {
 
     private GraidsDistributor() {}
 
-    /**
-     * Kicks off the full @graids flow: fetch the name index, open the
-     * log, walk it, compute per-user shares, then dispatch. The command's
-     * entry point: the run ends
-     * ({@link org.wynnvets.distribute.DistributeRuns#finished() DistributeRuns.finished()})
-     * when this head does.
-     */
+    /** The command's entry point: the run finishes when this head does. */
     public static void dispatch(int count, MemberSlotPresser.Resource resource) {
         dispatch(count, resource, DistributeRuns::finished);
     }
 
     /**
-     * Variant with a completion callback. Fires on each of this head's own
-     * exits &mdash; no roster, everyone opted out, no graids, nothing to send,
-     * and the send loop draining &mdash; so multi-phase chains like {@link SplitDistributor}
-     * advance even when this phase finds no graids or fails to read the
-     * roster. Its one exit without it is the refusal when Wynntils' Custom
-     * Guild Log Screen is off, which ends the run itself. The log walk and
-     * the shared send loop end a run without it too, by design, when they
-     * stop it (a lost or unopened log, a lost Members menu) or the walk
-     * refuses it (a log Wynntils did not wrap).
+     * As the two-argument form, but runs {@code onComplete} when this head is done, whether or not
+     * it found anybody to send to, so {@link SplitDistributor} can chain its phases. A refused or
+     * stopped run ends without it ({@code vetsmod_distribute.md} §7).
      */
     public static void dispatch(
             int count, MemberSlotPresser.Resource resource, Runnable onComplete) {
@@ -114,15 +75,9 @@ public final class GraidsDistributor {
                             + " disabled (Custom Guild Log Screen).");
             return;
         }
-        // Fetch the name index and, on an aspects run, the NoAspects opt-out
-        // list in parallel; beginWalk strips excluded legacy names from the index
-        // so they never match a graid-log username token, and keeps the unfiltered
-        // index to tell an all-opted-out pool from a failed read. Per-command refresh,
-        // fail-open via NoAspectsFilter on any HTTP error. The trailing
-        // scheduleLater(..., 0) is a hop back to the tick thread — the
-        // combined future usually completes on a background thread, or
-        // inline on the calling thread when both were already complete —
-        // not a delay.
+        // beginWalk gets the unfiltered index too, to tell a pool of only opted-out
+        // members from a failed read. The 0-tick delay is a hop to the tick thread:
+        // the futures usually complete on an HTTP one.
         int generation = DistributeRuns.generation();
         NameResolver.fetchNameIndex()
                 .thenAcceptBoth(
@@ -141,18 +96,13 @@ public final class GraidsDistributor {
                                         0));
     }
 
-    /** Drops index entries whose canonical legacy name is opted out. Returns
-     *  {@code index} itself when the exclude set is empty — the result is only
-     *  ever read, so the common case does not pay for a copy. */
+    /** The index without the opted-out members, under either of their names; {@code index} itself
+     *  when nobody opted out. */
     // Package-private for unit tests. See GraidsDistributorTest.
     static Map<String, String> filterIndex(Map<String, String> index, Set<String> excludeNames) {
         if (excludeNames.isEmpty()) return index;
         Map<String, String> out = new HashMap<>(index.size());
         for (Map.Entry<String, String> e : index.entrySet()) {
-            // Drop both lookup keys (current + legacy lowercase) whose
-            // canonical legacy name is opted-out. The frequency counter
-            // in countGraidFrequencies will then miss the username token
-            // and skip the member entirely.
             if (!excludeNames.contains(e.getValue())) {
                 out.put(e.getKey(), e.getValue());
             }
@@ -187,14 +137,6 @@ public final class GraidsDistributor {
 
         GuildLogWalker.armWalk(
                 entries -> onLogReady(entries, fullIndex, nameIndex, count, resource, onComplete));
-        // Open via /guild manage → click Log tile rather than direct
-        // /guild log. Empirically Wynncraft drops /guild log if it
-        // lands while there's any session state left over from a
-        // recent menu close — even when typed in chat by the user
-        // themselves. /guild manage doesn't have the same constraint,
-        // and the Manage GUI's "Guild Log" tile routes to the same
-        // Log container. See GuildManageOpener's class Javadoc ("Why not
-        // just /guild log?").
         GuildManageOpener.openGuildLog();
     }
 
@@ -228,10 +170,8 @@ public final class GraidsDistributor {
 
         Deque<DistributionQueue.Distribution> queue = buildDistribution(freq, count);
         if (queue.isEmpty()) {
-            // Defensive: only reachable when count <= 0, which brigadier's
-            // bounds and SplitDistributor's zero-pool collapse both exclude —
-            // with any participant and count >= 1, the floors plus the
-            // remainder bonus always leave someone a positive share.
+            // Defensive: with a participant and a count of at least 1, somebody
+            // always gets a share.
             if (onComplete != null) onComplete.run();
             return;
         }
@@ -255,11 +195,8 @@ public final class GraidsDistributor {
     }
 
     /**
-     * Counts, per member (keyed by legacy name), the graid entries in
-     * which either of their names appears &mdash; the index maps both the
-     * current and the legacy name to the legacy one. A member appearing
-     * twice in the same entry (shouldn't happen, but defensive) counts as
-     * one participation for that entry.
+     * How many graid entries mention each member, keyed by legacy name. An entry counts once for a
+     * member however often it names them.
      */
     private static Map<String, Integer> countGraidFrequencies(
             List<GuildLogItem> entries, Map<String, String> nameIndex) {
@@ -284,11 +221,8 @@ public final class GraidsDistributor {
     }
 
     /**
-     * Floored-proportional split with a random remainder. Each
-     * participant gets {@code floor(frequency * count /
-     * totalParticipations)}; the {@code count - sum(shares)} left over
-     * by that flooring is awarded {@code +1} at a time to a random
-     * subset of participants, each at most once.
+     * Splits {@code count} in proportion to {@code freq}: each participant gets the floored share,
+     * then as many random participants as the flooring left over get one more each.
      */
     // Package-private for unit tests. See GraidsDistributorTest.
     static Deque<DistributionQueue.Distribution> buildDistribution(
@@ -297,9 +231,8 @@ public final class GraidsDistributor {
         for (int f : freq.values()) totalParticipations += f;
         if (totalParticipations <= 0) return new ArrayDeque<>();
 
-        // Stable iteration order: highest-frequency first, alphabetical
-        // tiebreaker. Doesn't affect totals; just keeps the visit order
-        // (and so the chat output) predictable.
+        // Highest frequency first, then alphabetical. Doesn't affect the totals;
+        // it keeps the visit order, and so the chat output, predictable.
         List<Map.Entry<String, Integer>> participants = new ArrayList<>(freq.entrySet());
         participants.sort(
                 (a, b) -> {
@@ -317,7 +250,6 @@ public final class GraidsDistributor {
         int remainder = count - flooredTotal;
 
         if (remainder > 0) {
-            // Random bonus +1 to `remainder` participants (each at most one).
             List<String> bonusPool = new ArrayList<>(shares.keySet());
             Collections.shuffle(bonusPool, RNG);
             for (int i = 0; i < remainder && i < bonusPool.size(); i++) {
@@ -325,8 +257,6 @@ public final class GraidsDistributor {
             }
         }
 
-        // Queue in the same stable order as `participants` so the visit
-        // sequence is predictable.
         Deque<DistributionQueue.Distribution> queue = new ArrayDeque<>();
         for (Map.Entry<String, Integer> e : participants) {
             int s = shares.getOrDefault(e.getKey(), 0);

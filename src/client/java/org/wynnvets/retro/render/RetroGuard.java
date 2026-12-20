@@ -50,20 +50,12 @@ final class RetroGuard {
         return new RetroGuard(what, consequence, false);
     }
 
-    /**
-     * Whether a failure has stopped what this guards.
-     *
-     * @return {@code true} after a stopping guard's first failure; a retrying guard never stops
-     */
+    /** Whether a failure has stopped what this guards. A retrying guard never stops. */
     boolean stopped() {
         return stopsOnFailure && failed;
     }
 
-    /**
-     * Runs {@code body}, unless stopped.
-     *
-     * @param body what to run
-     */
+    /** Runs {@code body}, unless stopped. */
     void run(Runnable body) {
         call(
                 () -> {
@@ -73,26 +65,14 @@ final class RetroGuard {
                 null);
     }
 
-    /**
-     * Calls {@code body}, unless stopped.
-     *
-     * @param <T> what it gives
-     * @param body what to call
-     * @param fallback the answer when stopped, or when {@code body} fails
-     * @return what {@code body} gave, or {@code fallback}
-     */
+    /** What {@code body} gives, or {@code fallback} when stopped or when {@code body} fails. */
     <T> T call(Supplier<T> body, T fallback) {
         return stopped() ? fallback : callEvenIfStopped(body, fallback);
     }
 
     /**
-     * Calls {@code body} whether or not this has stopped, for what decides how to draw once it has.
-     * A failure counts as any other does.
-     *
-     * @param <T> what it gives
-     * @param body what to call
-     * @param fallback the answer when {@code body} fails
-     * @return what {@code body} gave, or {@code fallback}
+     * {@link #call} whether or not this has stopped, for what decides how to draw once it has. A
+     * failure counts as any other does.
      */
     <T> T callEvenIfStopped(Supplier<T> body, T fallback) {
         try {

@@ -20,42 +20,33 @@ import org.wynnvets.retro.rules.PartFilter;
  * The Wynntils settings retro changes while it is on and not stopped ({@code wynntils_config} in
  * {@code retro.yml}), and puts back when it goes off or stops.
  *
- * <p>A setting is found the way {@code /wynntils config set <feature> <setting> <value>} finds it,
- * through Wynntils' own API: {@code Managers.Feature.getFeatureFromString}, then the feature's
- * {@code getConfigOptionFromString}, and the value is read with the setting's
- * {@code tryParseStringValue}. A setting this Wynntils does not have, or a value it cannot read,
- * is skipped with a warning: {@code setValue(null)} would reset the player's setting to Wynntils'
- * default instead.</p>
+ * <p>A setting this Wynntils does not have, or a value it cannot read, is skipped with a warning:
+ * {@code setValue(null)} would reset the player's setting to Wynntils' default instead.</p>
  *
  * <p>Before retro first changes a setting it saves the player's value, and whether the player had
- * set it themselves ({@code userEdited}), in {@link VetsConfigKeys#RETRO_WYNNTILS_SNAPSHOT}. A
- * setting is saved only while the snapshot has no entry for it, so a snapshot that survived a
- * crash, which holds the player's values, is never overwritten with retro's. Putting a setting
- * back happens only while it still has the value retro set: a setting the player changed since is
- * theirs, and its entry is dropped. It goes back to the saved value, or is reset when the player
- * had never set it, so Wynntils again leaves it out of its file. A setting that cannot be found,
- * read or set keeps its entry, so a later start-up or {@code /wv retro off} tries again, just as
- * {@link #apply()} keeps the entry of a setting this Wynntils does not have. Each change is saved
- * with {@code Managers.Config.saveConfig()}.</p>
+ * set it themselves ({@code userEdited}), in {@link VetsConfigKeys#RETRO_WYNNTILS_SNAPSHOT}. An
+ * entry already there is never overwritten: after a crash it holds the player's value, and the
+ * setting holds retro's. A setting is put back only while it still has the value retro set; one the
+ * player changed since is theirs, and its entry is dropped. It goes back to the saved value, or is
+ * reset when the player had never set it, so Wynntils again leaves it out of its file. A setting
+ * that cannot be found, read or set keeps its entry, so a later start-up or {@code /wv retro off}
+ * tries again.</p>
  *
  * <ul>
- *   <li>{@link #apply()}: on {@code /wv retro on}, at start-up while retro is on, unless it has
- *       stopped for the session, and when {@link RetroModeManager#setPartsOff} changes the parts.
- *       A part that is off keeps its feature's settings the player's.</li>
+ *   <li>{@link #apply()}: on {@code /wv retro on}, at start-up while retro is on and not stopped,
+ *       and when {@link RetroModeManager#setPartsOff} changes the parts. A part that is off keeps
+ *       its feature's settings the player's.</li>
  *   <li>{@link #restore()}: on {@code /wv retro off}, when retro stops, when the game closes, and
- *       at start-up while retro is off or stopped and a snapshot is left over (the game stopped
- *       without closing). Putting the settings back at every close leaves the player's Wynntils
- *       file as their own after a normal close, so removing vetsmod then strands none of retro's
- *       values; after a crash or a kill they stay in the file until vetsmod next starts (the
- *       snapshot survives on disk).</li>
+ *       at start-up while retro is off or stopped and a snapshot is left over. Putting the settings
+ *       back at every close means that removing vetsmod strands none of retro's values; after a
+ *       crash they stay in Wynntils' file until vetsmod next starts.</li>
  * </ul>
  *
  * <p>Wynntils loads its features and its settings file at the end of the game's first resource
- * reload, so the start-up step waits for that: a client tick checks until Wynntils has
- * features. Everything here runs on the render thread. Every call into Wynntils is guarded, as
- * {@code GuildLogWalker} guards its feature lookup: a failure is logged and skips that setting,
- * and never reaches the caller. The calls themselves are in {@link LiveWynntilsSettings}; what
- * happens to a setting goes through {@link WynntilsSettings}, and is unit-tested.</p>
+ * reload, so the start-up step waits on the client tick until Wynntils has features. Render thread
+ * only. Every call into Wynntils is guarded: a failure is logged and skips that setting, and never
+ * reaches the caller. The calls themselves are in {@link LiveWynntilsSettings}, behind
+ * {@link WynntilsSettings}.</p>
  */
 public final class WynntilsConfigOverrides {
 
@@ -132,13 +123,7 @@ public final class WynntilsConfigOverrides {
                         new PartFilter(manifest.parts(), RetroModeManager.partsOn())));
     }
 
-    /**
-     * The rows {@link #apply()} changes.
-     *
-     * @param rows the {@code wynntils_config} rows
-     * @param parts the parts that are on
-     * @return the rows whose feature's part is on, in order
-     */
+    /** The rows whose feature's part is on, in order: the ones {@link #apply()} changes. */
     // Package-private for unit tests. See WynntilsConfigOverridesTest.
     static List<WynntilsSetting> rowsOn(List<WynntilsSetting> rows, PartFilter parts) {
         return rows.stream().filter(row -> parts.settingOn(row.feature())).toList();
@@ -212,11 +197,9 @@ public final class WynntilsConfigOverrides {
     }
 
     /**
-     * The settings retro has changed and not yet put back, as {@code /wv debug trigger retroDump} lists them,
-     * read from the snapshot alone.
-     *
-     * @return one {@code "<feature> <setting> <value>"} per setting, in file order; none while
-     *     retro has changed nothing
+     * The settings retro has changed and not yet put back, read from the snapshot alone, as
+     * {@code /wv debug trigger retroDump} lists them: one {@code "<feature> <setting> <value>"} per
+     * setting, in file order.
      */
     public static List<String> changed() {
         List<String> lines = new ArrayList<>();

@@ -1,73 +1,50 @@
 # Vetsmod
 
-> [!WARNING]
-> # This is a temporary implementation.
-> This Alpha build is VERY rough around the edges, unoptimised, and poorly coded!
-> This is a TEMPORARY build to tie everyone over until a real version is ready.
-> 
-> **There will be bugs. Lots of them.**
-> Except for alpha volunteers who have offered to help debug this temporary mess;
-> **WE DO NOT RECOMMEND** ***ANYONE*** **USE THIS BUILD VERSION!**
+Vetsmod is a client-side Fabric mod for [Wynncraft](https://wynncraft.com), made by and for the [Wynncraft Veterans' Community](https://wynnvets.org). Some of it is for anyone who plays Wynncraft, and the rest is for the community and its guild, Returners (VETS). On other servers and in singleplayer its features are off.
 
-Vetsmod is a client modification created by and for the [Wynncraft Veterans' Community](https://wynnvets.org).
+## What it does
 
-This mod runs on fabric, depends on [Wynntils](https://modrinth.com/mod/wynntils/), [Fabric API](https://modrinth.com/mod/fabric-api), and optionally [Figura](https://modrinth.com/mod/figura).
+### For everyone
 
-## For returning old players in general
+- **Legacy items**: items from older versions of Wynncraft are highlighted in your inventory, and their tooltips say what they are.
+- **Retro textures**: `/wv retro on` draws Wynncraft in 2013 Minecraft art, from blocks, items and mobs to the HUD. `/wv retro off` goes back.
+- **Annihilation timer**: `/wv anni` shows how long until the next annihilation, if one has been announced.
+- **Message of the day**: printed when you join a world, and again with `/motd`.
+- **Supporter names**: the names of the community's supporters shimmer.
 
-> [!IMPORTANT]
->
-> #### As of writing, this mod is useless to those outside of the in-game VETS guild!
-> **Numerous features of use to you *WILL* be implemented, but they aren't here yet!**
->
-> Unimplemented, planned, features include:
->
-> - Legacy item highlighting
+### For staff of any guild
 
-## For staff of community guilds in general
+- **Guild rewards**: `/wv distribute <name|@selector> <aspects|tomes|emeralds> <count>` works the guild menu for you. It sends to one member, or picks them: `@random`, `@objectives` (members with a completed guild objective), `@graids` (members in the log of guild raids) or `@split` (a third each way). You need to be a Chief or Owner to run it.
 
-> [!IMPORTANT]
->
-> #### As of writing, this mod is useless to those outside of the in-game VETS guild!
-> **Numerous features of use to you *WILL* be implemented, but they aren't here yet!**
->
-> Unimplemented, planned, features include:
->
-> - Command based guild reward distribution
-> - Reward buffer notifications
-> - A stratbank keybind
+### For the Veterans' Community
 
-## For staff of VETS (the in-game guild)
+Returners members, waitlisted players and honourary members. Get a key first ([Unlocking](#unlocking)).
 
-> [!NOTE]
->
-> #### Most of the features that make this mod useful to VETS staff aren't here yet!
-> **Numerous features of use to you *WILL* be implemented, but they aren't here yet!**
->
-> Unimplemented, planned, features include:
->
-> - Command based guild reward distribution
-> - Reward buffer notifications
-> - A stratbank keybind
-> - Overflow management
-> - A staff chat
-> - Recruitment management utils
+- **Chat bridge**: guild chat and the community's Discord in one place. Waitlisted players without a guild talk in it with `/g`, and honourary members with `/wg`.
+- **Who is on**: `/wv list` shows who in the community is online, `/wv list xp` and `/wv list graids` rank the guild, and `/wv staff` shows the stewards online.
+- **Annihilation planning**: `/wv anni` adds your role, party and RSVP, and `/wv anni <silent|passive|aggressive>` sets how much help you get during one.
+- **Laurels**: above the nametags of the top three in each guild ranking.
 
-## For members of VETS (the in-game guild)
+### For Returners members
 
-This is an early alpha version targetted at volunteers among the members of VETS.
-Currently, it includes the return board, a motd, and a bridge. That's it!
+- `/wv return` shows this week's event, and `/wv line` draws the guild XP boundary of a territory.
+- Guild chat keeps working while you wait in a world queue.
+- Stewards also get a staff chat (`/v`), announcements (`/a`), recruit lookups (`/wv check`) and moderation commands.
 
-> [!NOTE]
->
-> #### Most of the best features are not implemented yet!
->
-> Unimplemented, planned, features include:
->
-> - A *bunch* of fun guild-specific cosmetics
->   - A showcase of the community's art.
->   - Some fun models/cosmetics/highlights.
-> - Legacy item highlighting
+`/wv help` lists the commands you can use, and `/wv config` the settings.
+
+## Installing
+
+1. Install [Fabric](https://fabricmc.net/use/installer/) for the Minecraft version your vetsmod release is for.
+2. Put [vetsmod](https://modrinth.com/mod/vetsmod/versions), [Fabric API](https://modrinth.com/mod/fabric-api) and [Wynntils](https://modrinth.com/mod/wynntils/) in your `mods` folder. Vetsmod needs both of the others.
+
+## Unlocking
+
+Your key links the mod to your Discord account. Join the [Discord](https://wynnvets.org/discord) and run `/vetsmod` in #bot-commands. The bot sends you an `/unlock` command to paste into the game. The key in it is yours alone, so don't share it.
+
+## Building from source
+
+This branch is for Minecraft 26.4 and needs JDK 25. `./gradlew build` puts the jar in `build/libs/`. [.claude/MEMORY.md](.claude/MEMORY.md) is the index of the developer docs. The code is under the [MPL-2.0](LICENSE).
 
 ## Credits
 

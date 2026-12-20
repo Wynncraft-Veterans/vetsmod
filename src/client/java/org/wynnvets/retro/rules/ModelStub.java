@@ -40,20 +40,12 @@ public sealed interface ModelStub {
             return "item_models (tint-proof)";
         }
 
-        /**
-         * The vetsmod model the stub parents.
-         *
-         * @return {@link RetroAssetIds#tintProofParent} of its kind and atlas
-         */
+        /** The vetsmod model the stub parents. */
         public String parentModel() {
             return RetroAssetIds.tintProofParent(parent, atlas);
         }
 
-        /**
-         * The fully transparent texture {@link #parentModel()} puts on the tint layer.
-         *
-         * @return {@link RetroAssetIds#blank} of its atlas
-         */
+        /** The fully transparent texture {@link #parentModel()} puts on the tint layer. */
         public String blank() {
             return RetroAssetIds.blank(atlas);
         }
@@ -85,7 +77,7 @@ public sealed interface ModelStub {
      * {@code parent} as its parent.
      *
      * @param stem the ingredient's model stem
-     * @param parent the vanilla item model the stub parents
+     * @param parent the item model the stub parents, vanilla's or one the pack writes
      */
     record Ingredient(String stem, String parent) implements ModelStub {
         @Override

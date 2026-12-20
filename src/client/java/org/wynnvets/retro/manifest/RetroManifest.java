@@ -107,11 +107,7 @@ public record RetroManifest(
         }
     }
 
-    /**
-     * A manifest with no rows, which draws nothing.
-     *
-     * @return the manifest
-     */
+    /** A manifest with no rows, which draws nothing. */
     public static RetroManifest empty() {
         return parse(InputStream.nullInputStream());
     }

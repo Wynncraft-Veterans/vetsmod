@@ -46,14 +46,15 @@ final class TextureDivergence {
 
     /**
      * The block textures {@code same_name} replaced whose Wynncraft art no longer pictures
-     * vanilla's: their {@link #brightnessCorrelation} below {@link #DIVERGENT}. A texture vanilla
-     * lacks is measured against the copy the retro pack drew.
+     * vanilla's: their {@link #brightnessCorrelation} below {@link #DIVERGENT}. Vanilla's is the
+     * art Wynncraft repainted; the 2013 art of most blocks is another picture altogether, so
+     * measuring against that would list nearly every block. A texture vanilla lacks is measured
+     * against the copy the retro pack drew.
      *
      * @param seen the generation
      * @param wynncraft Wynncraft's pack
      * @param vanilla Minecraft's vanilla pack
      * @param retro the retro pack drawn now, or {@code null}
-     * @return what was found
      */
     static Found divergent(
             RetroReport.Seen seen,

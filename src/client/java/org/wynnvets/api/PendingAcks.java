@@ -9,20 +9,14 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
 /**
- * The callbacks awaiting the reply to a frame sent with a request id ({@code req}), in send
- * order. temporary-server echoes a frame's {@code req} as the last key of its reply (its
- * {@code v1_protocol.md} §1.3), so {@link InboundAckRouter} answers the callback registered under
- * the echoed id. Against a server that does not echo, the router falls back to answering the
- * eldest staff-action entry ({@link #pollEldestStaff()}), the strict-order queue the protocol had
- * before ids.
+ * The callbacks waiting for the reply to a frame sent with a request id ({@code req}), in send
+ * order. temporary-server echoes the id in its reply (its {@code v1_protocol.md} §1.3); against a
+ * server that does not, {@link InboundAckRouter} answers the eldest staff-action entry instead
+ * ({@link #pollEldestStaff()}).
  *
- * <p>Each entry also records the inbound socket it was sent on (the {@link WsClient#generation()}
- * read at send time), so a lost socket fails exactly its own entries ({@link #failGeneration}),
- * and its {@link Kind}, which sets how long {@link V1ApiManager} waits for the ack.</p>
- *
- * <p>Each callback is answered exactly once: every path that answers one first removes its entry
- * here, under this object's lock, and only the path whose removal returned the entry calls it,
- * outside the lock ({@link V1ApiManager#answer}).</p>
+ * <p>Thread-safe. Each callback is answered once, because every path that answers one first removes
+ * its entry here and only the path that got the entry calls it, outside the lock
+ * ({@link V1ApiManager#answer}).</p>
  */
 final class PendingAcks {
 
@@ -32,10 +26,10 @@ final class PendingAcks {
         READ(15_000L),
         /** {@code caution_add}, {@code warn_add}, {@code eject_add}: a preflight and a commit,
          *  each a dazebot call, behind any frame the server is still answering on the socket.
-         *  {@code laurels_set}: a store write, behind a name lookup. */
+         *  {@code laurels_set}: a store write, behind a name lookup. {@code sudoku_submit}: one
+         *  dazebot call. */
         COMMIT(45_000L),
-        /** A waitlist, queue or honourary chat relay ({@code GuildChatDispatcher}). Never answered
-         *  by the eldest-first pairing, which is for staff-action acks only. */
+        /** A waitlist, queue or honourary chat line. Never answered by the eldest-first pairing. */
         RELAY(15_000L);
 
         final long timeoutMs;
@@ -45,8 +39,9 @@ final class PendingAcks {
         }
     }
 
-    /** One callback awaiting its ack. {@code echoed}: registered while the server echoed request
-     *  ids, so its deadline holds even if the client later stops believing it does. */
+    /** One callback waiting for its ack. {@code generation} is the {@link WsClient#generation()}
+     *  its frame was sent on, so a lost socket fails its own entries. {@code echoed} means it was
+     *  registered while the server echoed ids, so its deadline holds even if that changes. */
     record Entry(
             String req,
             Consumer<JsonObject> callback,
@@ -54,7 +49,6 @@ final class PendingAcks {
             Kind kind,
             boolean echoed) {}
 
-    /** The characters of a request id: eight of them give 62^8 ids, so a clash is never seen. */
     private static final String REQ_CHARS =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -62,7 +56,7 @@ final class PendingAcks {
 
     private final LinkedHashMap<String, Entry> byReq = new LinkedHashMap<>();
 
-    /** A fresh random request id: {@value #REQ_LENGTH} characters from {@code [A-Za-z0-9]}. */
+    /** A fresh random request id. */
     static String newReq() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         StringBuilder req = new StringBuilder(REQ_LENGTH);
@@ -72,23 +66,19 @@ final class PendingAcks {
         return req.toString();
     }
 
-    /** The kind of a staff-action frame type: a read for {@code caution_check} and
-     *  {@code check_membership}, a commit for the rest. */
     static Kind kindFor(String frameType) {
         return "caution_check".equals(frameType) || "check_membership".equals(frameType)
                 ? Kind.READ
                 : Kind.COMMIT;
     }
 
-    /** Registers {@code callback} under a fresh request id, which it returns, for a frame sent on
-     *  the inbound socket of {@code generation} while the server did not echo ids. */
+    /** {@link #register(Consumer, long, Kind, boolean)} against a server that echoes no ids. */
     synchronized String register(Consumer<JsonObject> callback, long generation, Kind kind) {
         return register(callback, generation, kind, false);
     }
 
-    /** Registers {@code callback} under a fresh request id, which it returns, for a frame sent on
-     *  the inbound socket of {@code generation}; {@code echoed} says whether the server echoed
-     *  ids when it was sent. */
+    /** Registers {@code callback} under a fresh request id and returns the id. See {@link Entry}
+     *  for the other arguments. */
     synchronized String register(
             Consumer<JsonObject> callback, long generation, Kind kind, boolean echoed) {
         String req;
@@ -99,12 +89,10 @@ final class PendingAcks {
         return req;
     }
 
-    /**
-     * Removes and returns the entry under {@code req} when its deadline may be enforced: it was
-     * registered while the server echoed ids, or {@code echoNow} says it echoes them now. Else, or
-     * when another path took it, {@code null}, and the entry stays. Without ids a late ack would
-     * be paired with the next caller instead, so an entry sent then is left to its ack.
-     */
+    /** Removes and returns the entry under {@code req} if its deadline may be enforced: the server
+     *  echoed ids when it was registered, or does now ({@code echoNow}). Otherwise the entry stays,
+     *  since without ids its late ack would be paired with the next caller's, and the result is
+     *  {@code null}, as it is when another path has taken the entry. */
     synchronized Entry expire(String req, boolean echoNow) {
         Entry entry = byReq.get(req);
         if (entry == null || !(entry.echoed() || echoNow)) {
@@ -144,9 +132,8 @@ final class PendingAcks {
     }
 
     /** Removes and returns, eldest first, every entry sent on the socket of {@code lostGeneration}
-     *  or an earlier one: every socket up to the lost one is dead, so none of their acks can come.
-     *  An entry tagged with an older socket than it was really sent on is failed early, which
-     *  costs only a needless "outcome unknown", never a misattributed ack. */
+     *  or an earlier one. An entry can carry an older number than the socket it really went out on;
+     *  that fails it early, which costs a needless "outcome unknown", never a wrong ack. */
     synchronized List<Entry> failGeneration(long lostGeneration) {
         List<Entry> failed = new ArrayList<>();
         Iterator<Entry> it = byReq.values().iterator();

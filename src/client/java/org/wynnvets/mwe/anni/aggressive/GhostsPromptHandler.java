@@ -20,37 +20,17 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.zone.AnniZone;
 
 /**
- * S5 — clickable "Suggest /toggle ghosts none" prompt on a zone-entry rising
- * edge: on every such entry when its scan sees a ghost-flagged player, else at
- * most once per stamp_epoch.
+ * Suggests {@code /toggle ghosts none} when the player enters the anni zone with aggressive mode
+ * on. Ghosts, players phased in from other worlds, clutter the view during an anni.
  *
- * <p>Per the parent plan §S5: ghost players (other-world phased players)
- * are a major source of visual noise during anni. Wynncraft's
- * {@code /toggle ghosts off|none} hides them. We nag the user to set it
- * on every zone entry where the scan sees a ghost, and otherwise at most once
- * per anni, since a scan that sees none can't tell ghosts-off from an empty
- * area.</p>
+ * <p>The client can't read the ghosts setting, so the prompt goes by what it sees. If any player
+ * in the level is a ghost ({@code Models.Player.isPlayerGhost}), ghosts are on, and the prompt
+ * fires on every entry. If none is, ghosts may be off or the area may just be empty, so it fires
+ * at most once per anni, remembered across restarts in
+ * {@link VetsConfigKeys#VETS_ANNI_GHOSTS_PROMPT_SHOWN_FOR_STAMP}.</p>
  *
- * <p><b>Detection (decision-locked this session):</b> walk
- * {@code Minecraft.level.players()}; if ANY player returns {@code true} from
- * {@code Models.Player.isPlayerGhost}, ghosts must be ON (otherwise Wynncraft wouldn't have sent
- * the client those players in the first place). Show the prompt
- * unconditionally in that case — it's useful info. If zero visible
- * players are ghosts, it's ambiguous (could be off, could just be an
- * empty area); fall back to a per-stamp_epoch sentinel
- * ({@link VetsConfigKeys#VETS_ANNI_GHOSTS_PROMPT_SHOWN_FOR_STAMP}) so we
- * prompt at most once per anni in that branch.</p>
- *
- * <p><b>Trigger:</b> rising edge of {@link AnniZone#isInZone(double, double)}
- * while aggressive mode is active and the prompt toggle is on.</p>
- *
- * <p>Click action is a {@code suggestCommand} (not run-direct) so the
- * user has to actively confirm — avoids accidental toggle on stray
- * clicks.</p>
- *
- * <p>The prompt opens with "Anni starting soon - " before the stamp and "Anni underway - "
- * from it on, since the aggressive gate's hot window runs past the start
- * ({@link #promptLead}).</p>
+ * <p>Clicking the prompt only puts the command in the chat box, so a stray click toggles
+ * nothing.</p>
  */
 public final class GhostsPromptHandler {
 
@@ -78,9 +58,7 @@ public final class GhostsPromptHandler {
 
     private static void tickInner() {
         if (!AnniAggressiveTicker.isAggressiveActive()) {
-            // Reset the rising-edge tracker when aggressive is off so the
-            // next activation can re-trigger if the user is already in
-            // the zone at activation time.
+            // Forget the zone, so switching aggressive mode on inside it counts as an entry.
             lastInZone = false;
             return;
         }
@@ -104,13 +82,12 @@ public final class GhostsPromptHandler {
         String lead = promptLead(stamp, Instant.now().getEpochSecond());
         boolean anyGhost = anyVisibleGhost(level, player);
         if (anyGhost) {
-            // Ghosts confirmed on → prompt unconditionally.
+            // Ghosts are on.
             firePrompt(lead);
             return;
         }
 
-        // Ambiguous: could be ghosts off, could be empty area. Fall back
-        // to the per-stamp_epoch sentinel.
+        // Ghosts off or an empty area: once per stamp.
         if (stamp <= 0L) return;
         String shownFor =
                 VetsConfig.getString(VetsConfigKeys.VETS_ANNI_GHOSTS_PROMPT_SHOWN_FOR_STAMP);
@@ -127,10 +104,7 @@ public final class GhostsPromptHandler {
             try {
                 if (Models.Player.isPlayerGhost(other)) return true;
             } catch (Exception e) {
-                // Wynntils not initialised or transient model failure —
-                // treat this player as "no info" and check the rest. Keep
-                // the catch inside the loop: outside it, one throw would
-                // abandon the whole scan.
+                // A failure for one player must not end the scan.
                 continue;
             }
         }
@@ -175,8 +149,8 @@ public final class GhostsPromptHandler {
                 });
     }
 
-    /** Debug entry — report whether the prompt would fire right now.
-     *  Walks the player list and dumps the per-player ghost flag. */
+    /** {@code /wv debug trigger ghostsPromptDump}: logs the gate, the ghost flag of every visible
+     *  player, and whether a zone entry would prompt right now. */
     public static void debugDump() {
         Minecraft mc = McUtils.mc();
         if (mc == null) {

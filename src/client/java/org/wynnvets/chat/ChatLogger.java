@@ -13,11 +13,11 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Logs incoming chat messages to a local debug file.
+ * Writes guild chat to {@code vetsmod/debug.log} while debug logging is on, and holds the table of
+ * known rank pills ({@link #rankMap()}).
  *
- * <p>Guild chat relay to the API is now handled by the Wynntils event
- * listener via the v1 WebSocket inbound endpoint. This class only
- * performs local file logging for debugging purposes.</p>
+ * <p>Only a Returner's client writes, and only a line holding one of those pills: its rank,
+ * username and message, one JSON object a line. A message repeated within a second is skipped.</p>
  */
 public final class ChatLogger {
     private static final String LOG_FILE = "vetsmod/debug.log";
@@ -37,37 +37,10 @@ public final class ChatLogger {
                 }
             };
 
-    // PUA rank-pill → raw Wynn rank name. Wynncraft prefixes every guild
-    // chat message with an invisible PUA sequence encoding both the rank
-    // marker AND the letters of the rank name; the whole sequence is used
-    // as the key so message.contains(indicator) matches only the exact
-    // rank pill.
-    //
-    // The sequence decodes as:
-    //
-    //   U+E062                  pill opener
-    //   U+CFFxx                 negative-advance marker sizing the pill
-    //                           background; 0xD0000 - marker is the label's
-    //                           rendered width in px (owner=32, chief=30,
-    //                           strategist=60, captain=42, recruiter=54,
-    //                           recruit=42)
-    //   U+E000 + (c - 'a') ...  the rank name, one glyph per letter
-    //   U+D0002                 pill terminator
-    //
-    // Captain and Recruit share a marker because both labels happen to
-    // render 42px wide — but the letter glyphs differ, so the two keys are
-    // distinct strings and both bindings are live. (An earlier comment here
-    // claimed the second put overwrote the first; it does not. All six keys
-    // are distinct and none is a substring of another, so the iteration
-    // order below carries no meaning.)
-    //
-    // The first entry is labelled Owner, not Chief — its glyphs spell
-    // "owner". Both land on "Steward" today, so that is presently cosmetic,
-    // but the label matters if Chief and Owner ever get separate display
-    // labels (see RankDisplayMap).
-    //
-    // This map is NOT debug-only: the rewriter reads it via rankMap() to
-    // decode incoming pills and route them through RankDisplayMap.
+    // Wynncraft's rank pill, the whole sequence, to the rank it spells; the format is in
+    // .claude/vetsmod_pua_pills.md. Captain and Recruit share a width marker but not their
+    // letters, so no key holds another and the order means nothing. ServerGuildChatRewriter
+    // reads this map whether or not debug logging is on.
     private static final Map<String, String> RANK_MAP = new LinkedHashMap<>();
 
     static {
@@ -81,16 +54,7 @@ public final class ChatLogger {
 
     private ChatLogger() {}
 
-    /**
-     * Read-only view of the PUA-pill → raw-Wynn-rank map.
-     *
-     * <p>Exposed so the guild-chat rewriter can decode the pill of an
-     * incoming message and route it through
-     * {@link RankDisplayMap#displayFor(String)} for the client-facing
-     * rewrite (Strategist/Chief/Owner → "Steward", Recruiter/Captain
-     * → "Returner"). Kept as a method rather than a public field so
-     * callers can't mutate the LinkedHashMap.</p>
-     */
+    /** The known server rank pills: each whole sequence to its raw Wynncraft rank. Read-only. */
     public static Map<String, String> rankMap() {
         return java.util.Collections.unmodifiableMap(RANK_MAP);
     }
@@ -136,20 +100,8 @@ public final class ChatLogger {
     }
 
     /**
-     * Normalizes a raw chat buffer dump for logging by removing guild prefix
-     * glyphs and joining continuation lines.
-     *
-     * <p>Wynncraft's chat buffer often contains multiple concatenated guild
-     * messages.  Each continuation line is prefixed with invisible PUA rank
-     * glyphs ({@code GUILD_PREPEND_FULL} / {@code GUILD_PREPEND_COMPACT}).
-     * This method:
-     * <ol>
-     *   <li>Replaces continuation-line prefixes ({@code \n + glyph}) with
-     *       the visible separator glyph so the rank boundary is preserved.</li>
-     *   <li>Strips standalone guild prepend glyphs (not preceded by newline)
-     *       that appear at the start of the first message or after joins.</li>
-     *   <li>Joins all remaining lines into a single string for dedup/parse.</li>
-     * </ol></p>
+     * Undoes the chat wrapping: the badge that opens a continuation line becomes the separator
+     * glyph, every other guild badge is dropped, and the lines are joined.
      */
     private static String processTruncatedMessage(String message) {
         String processed =
@@ -181,15 +133,8 @@ public final class ChatLogger {
     }
 
     /**
-     * Parses a processed chat message into its structured parts (rank, username,
-     * message body) by scanning for PUA rank indicator sequences.
-     *
-     * <p>Guild chat messages contain invisible PUA rank indicators (defined in
-     * {@link #RANK_MAP}) that identify the sender's guild rank.  This method
-     * scans for the first matching indicator, then extracts the username
-     * (text between the indicator and {@code ':'}) and the message body
-     * (text after {@code ':'}, truncated at the next concatenated message
-     * boundary via {@link #stripConcatenatedContent}).</p>
+     * Splits a processed line at a known pill into rank, username (up to the colon) and message,
+     * which ends where another message was joined on. Null without a known pill or a name.
      */
     private static ParsedMessage parseMessage(String message) {
         for (Map.Entry<String, String> entry : RANK_MAP.entrySet()) {
@@ -212,13 +157,9 @@ public final class ChatLogger {
     }
 
     /**
-     * Truncate message content at the first codepoint in U+C0000–U+10FFFD
-     * (Planes 12-16, Plane 14 included). The game's guild prefix marks and
-     * rank-pill markers use Planes 12-13 (see {@link #RANK_MAP}); one marks the
-     * start of the next guild message's rank indicator when multiple chat
-     * messages have been concatenated into a single buffer dump. Planes 15-16
-     * hold Wynntils' chat-item encoding, not a rank indicator. BMP PUA glyphs do
-     * not truncate.
+     * Cuts a message at its first codepoint in U+C0000 to U+10FFFD. The game's badge and pill
+     * markers are in planes 12 and 13, so one of them is where the next guild message starts when
+     * the chat buffer hands over several joined. Private use in the BMP does not cut.
      */
     private static String stripConcatenatedContent(String message) {
         for (int i = 0; i < message.length(); ) {

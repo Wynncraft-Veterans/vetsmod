@@ -71,11 +71,7 @@ public final class ExtrasPanorama {
 
     private ExtrasPanorama() {}
 
-    /**
-     * Whether the egg is on, whatever retro is.
-     *
-     * @return the stored setting
-     */
+    /** Whether the egg is on, whatever retro is. */
     public static boolean isOn() {
         return VetsConfig.get(VetsConfigKeys.EXTRAS_PANORAMA);
     }
@@ -83,28 +79,18 @@ public final class ExtrasPanorama {
     /**
      * Turns the egg on or off, from the next draw on; turning it on starts Vetlas's download if
      * it is missing.
-     *
-     * @param on whether Vetlas shows while retro is off
      */
     public static void setOn(boolean on) {
         VetsConfig.set(VetsConfigKeys.EXTRAS_PANORAMA, on);
         if (on) PanoramaDownloads.start(HostedPanorama.VETLAS);
     }
 
-    /**
-     * Where Vetlas's download stands.
-     *
-     * @return its state
-     */
+    /** Where Vetlas's download stands. */
     public static PanoramaDownloads.State downloadState() {
         return PanoramaDownloads.state(HostedPanorama.VETLAS);
     }
 
-    /**
-     * Whether Vetlas failed this session, which leaves the stock panorama until restart.
-     *
-     * @return {@code true} once loading or drawing Vetlas has failed
-     */
+    /** Whether loading or drawing Vetlas failed, which leaves the stock panorama until restart. */
     public static boolean hasFailed() {
         return failed;
     }
@@ -190,10 +176,8 @@ public final class ExtrasPanorama {
     }
 
     /**
-     * Whether a resource reload is running. Nothing is let go meanwhile. On 1.21.11 the reload
-     * uploaded Vetlas's texture again at its end even once released, into a texture nothing held,
-     * which kept its memory until the game exited; 26.4's {@code TextureManager.release} drops the
-     * entry's pending reload, so the wait is now only cautious.
+     * Whether a resource reload is running, while which nothing is let go. The wait is only
+     * cautious: {@code TextureManager.release} drops the texture's pending reload with it.
      */
     private static boolean reloadRunning(Minecraft minecraft) {
         return minecraft.gui.overlay() instanceof LoadingOverlay;

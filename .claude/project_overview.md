@@ -1,51 +1,45 @@
 ---
 name: Project Overview
-description: High-level summary of the 6-repo Wynncraft Veterans ecosystem (vetsmod, temporary-server, dazebot, auth-stack, vets-deploy, vets-anni)
+description: The six-repo Wynncraft Veterans ecosystem (vetsmod, temporary-server, dazebot, auth-stack, vets-anni, vets-deploy) — what each does, where it runs, and the two account flows that cross them
 type: project
 ---
 
-This workspace is a Wynncraft (Minecraft MMO) guild ecosystem for the "Returners" veterans community. Six repos work together; do not treat any of them in isolation when making auth/identity changes.
+This workspace is a Wynncraft (Minecraft MMO) guild ecosystem for the "Returners" veterans community. Six repos work together, so don't change auth or identity in one without checking the others.
 
 | Repo | Role | Stack |
 |------|------|-------|
-| **vetsmod** | Fabric client mod players install. Owns chat UI, item highlighting, supporter glints, and the `/unlock <key>` command. | Java 25, MC 26.4.x on the `26.4` branch (1.21.11 on `1.21.11`), Wynntils for the same Minecraft |
-| **temporary-server** | FastAPI backend at `wss://api.wynnvets.org/`. Owns the v1 inbound/outbound WebSockets, Discord bridge, dedup engine, and tier/auth gating. Validates `/unlock` keys via HTTP introspection against dazebot. | Python 3.12, FastAPI, discord.py, httpx |
-| **dazebot** | In-house Discord bot. Owns the `VerifyKey` table, the `/vetsmod` slash command (issues 43-char base64url keys via DM), and the `POST /api/auth/introspect` endpoint temporary-server calls. Also handles guild waitlists, vanity roles, supporter detection, and the picolimbo link-code consumption flow. | Python 3.13, discord.py, tortoise-orm, FastAPI |
-| **auth-stack** | Fork of [PicoLimbo](https://github.com/Quozul/PicoLimbo) running at `verify.wynnvets.org:25565`. Forwards every chat line a player types to dazebot's `/api/auth/{uuid}/{msg}` so dazebot can scan for link codes (Discord ↔ Minecraft account *linking*, separate from vetsmod *unlock*). | Rust, Pterodactyl egg + Docker |
-| **vets-anni** | Annihilation-event app at `anni.wynnvets.org` — FastAPI web board plus **fishbot** (Discord, `\` prefix). Owns RSVP, party/role assignment and the MWE snapshots temporary-server polls and pushes to vetsmod (vetsmod pulls them, and gets the `anni_state` push on an authenticated outbound socket). | Python, FastAPI, discord.py, tortoise-orm |
-| **vets-deploy** | Source-of-truth Docker stacks + ops docs for the `timasca.wynnvets.org` VPS. Where every other repo runs in production. | Bash + docker compose + Traefik |
-| **Wynntils** | Read-only sibling clone of Wynntils, on `main`. The `1.21.11` branch compiles against its tag `v4.1.17`, the `26.4` branch against `v5.0.0-beta.4`. Do not edit. | — |
+| **vetsmod** | Fabric client mod players install | Java, Fabric, Wynntils |
+| **temporary-server** | Backend at `api.wynnvets.org`: the chat WebSockets, the Discord bridge bot (nazbot), dedup, and what each client may send and receive. The only one of the six vetsmod talks to ([project_server.md](project_server.md)) | Python 3.12, FastAPI, discord.py, httpx |
+| **dazebot** | Discord bot that owns identity: account links, roles, guild waitlist, staff actions, and vetsmod's keys (the `/vetsmod` command, and the introspection temporary-server calls) | Python 3.13, discord.py, tortoise-orm, FastAPI |
+| **auth-stack** | Fork of [PicoLimbo](https://github.com/Quozul/PicoLimbo), the small Minecraft server a player joins to *link* their Discord and Minecraft accounts. Unrelated to vetsmod's keys | Rust, Pterodactyl egg + Docker |
+| **vets-anni** | Annihilation-event app: web board plus **fishbot** (Discord). Owns RSVPs, parties and roles, which reach vetsmod through temporary-server ([vetsmod_mwe_anni.md](vetsmod_mwe_anni.md)) | Python, FastAPI, discord.py, tortoise-orm |
+| **vets-deploy** | The Docker stacks and ops docs for the VPS the others run on | Bash + docker compose + Traefik |
 
-All six (plus the `Wynntils` reference clone) are sibling directories under whatever workspace root they're checked out into.
+They are sibling directories under one workspace root, beside **Wynntils**, a read-only clone for reference.
 
 ## Production layout
 
 - **`https://api.wynnvets.org/`** — temporary-server. Public.
-- **`verify.wynnvets.org:25565`** — auth-stack (PicoLimbo fork). Public TCP.
-- **`http://dazebot:8001/`** on the internal `verify` Docker network — dazebot's FastAPI. Reachable by temporary-server (introspection) and auth-stack (link-code consumption). Not public.
+- **`https://anni.wynnvets.org/`** — vets-anni's web board. Public.
+- **`verify.wynnvets.org:25565`** — auth-stack. Public TCP.
+- **`http://dazebot:${DAZEBOT_PORT}/`** on the internal `verify` Docker network — dazebot's FastAPI. Reachable by temporary-server and auth-stack, not by players.
 - **`https://wynnvets.org/discord`** — Discord invite, used by mod warning copy.
 
 ## Key flows
 
-**Account link (one-time, via `/first_install` button):**
-1. User clicks the "Link my Minecraft account" button in Discord.
-2. Dazebot DMs them a 6-char code + the verify server IP.
-3. User joins `verify.wynnvets.org` (auth-stack/PicoLimbo) and types the code.
-4. PicoLimbo POSTs the chat line to dazebot's `/api/auth/{uuid}/{msg}`.
-5. Dazebot couples the Discord account to the MC UUID and assigns roles.
+**Linking accounts (once per player):**
+1. The player clicks "Link my Minecraft account" in Discord.
+2. dazebot DMs them a 6-character code and the verify server's address.
+3. They join `verify.wynnvets.org` and type the code in chat.
+4. auth-stack passes the line to dazebot's `/api/auth/{uuid}/{msg}`.
+5. dazebot links the Discord account to the Minecraft UUID and assigns roles.
 
-**Vetsmod authentication (per-user, replaces SHA-256 password unlock):**
-1. User runs `/vetsmod` in Discord (`#bot-commands`).
-2. Dazebot DMs them the modrinth link + a `/unlock <43-char-key>` command.
-3. User pastes `/unlock <key>` in Minecraft. The mod intercepts it, persists the key, and sends an `auth` frame on the inbound WS, or, while that socket is down, on its next connect.
-4. Temporary-server validates the key via dazebot's `POST /api/auth/introspect` (60s LRU cache), stores `(disc_uuid, mc_uuid, mc_username, tier, ws_tier, is_staff, staff_rank)` on the connection, and replies with the resolved tier.
-5. Subsequent chat is gated: `member`-tier may send `guild`+`queue`, `waitlist` only `waitlist`, etc.; on the receive side every authenticated member tier receives every chat type and tier `other` none. The receive side applies to vetsmod through its outbound socket's own `auth`, sent only for a confirmed member tier against a server advertising `chat_tiers: "all"` (which gives every member tier every chat type); a player with no key, or tier `other`, stays unauthenticated there.
-6. Connections without a valid auth are accepted *only* while the server's `unauth` admin toggle is enabled (default during alpha).
-
-## Mod version + dependency
-
-**Mod version:** see `vetsmod/gradle.properties` (`mod_version`) — bumps regularly. **Wynntils dependency:** on the `26.4` branch, any Wynntils for 26.4 (`*` in fabric.mod.json), compiled against `v5.0.0-beta.4-fabric`; see vetsmod's CLAUDE.md, "Versions on 26.4".
+**Unlocking vetsmod (once per player, or after a key is rotated):**
+1. The player runs `/vetsmod` in Discord (`#bot-commands`).
+2. dazebot DMs them the Modrinth link and a `/unlock <key>` line.
+3. They paste it in Minecraft. The mod stores the key and sends it in an `auth` frame, now and on every later connection.
+4. temporary-server checks it with dazebot's `POST /api/auth/introspect` and answers with the player's tier and staff status, which decide what the session may send and receive ([server_api_reference.md](server_api_reference.md), [vetsmod_guild_system.md](vetsmod_guild_system.md) §4).
 
 ## How to apply
 
-When making changes, consider impact on **all six tiers**: client mod (Java), backend server (Python), Discord bot (Python ORM + slash commands), link-code limbo (Rust), annihilation app + fishbot (Python), deployment compose (YAML). Auth/identity changes routinely touch four of the six. The introspection path is the one that most often breaks: check both ends of it (dazebot's `POST /api/auth/introspect` and temporary-server's caller) before changing anything there.
+An auth or identity change usually touches four of the six. The introspection call breaks most often: check both ends of it, dazebot's `POST /api/auth/introspect` and temporary-server's caller, before changing either.

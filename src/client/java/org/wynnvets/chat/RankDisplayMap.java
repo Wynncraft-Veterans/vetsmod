@@ -4,20 +4,12 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Central mapping from raw Wynn guild rank names to the client-facing
- * display labels introduced in the 2026-07 permission restructure.
+ * What the mod shows for a raw Wynncraft guild rank: Strategist, Chief and Owner are all
+ * {@code "Steward"}, Captain and Recruiter are {@code "Returner"}. The guild has no captains any
+ * more, so a stray one is not staff.
  *
- * <p>The wire keeps raw Wynn names ({@code strategist}/{@code chief}/
- * {@code owner}/etc.) for backwards compatibility with vetsmod 0.14.x
- * clients that whitelist those values. This class does the display-side
- * remap: {@code Strategist} / {@code Chief} / {@code Owner} all collapse
- * to {@code "Steward"} for pill display; {@code Captain} / {@code Recruiter}
- * collapse to {@code "Returner"} (Captain was retired in the restructure;
- * stray captains render as non-staff Returners).</p>
- *
- * <p>Kept as a single lookup so if we later decide to distinguish
- * Chief/Owner as {@code "Chief Steward"} rather than {@code "Steward"},
- * it's a one-line edit here.</p>
+ * <p>Only the display changes. Frames carry the raw rank, the only values vetsmod 0.14.x clients
+ * accept.</p>
  */
 public final class RankDisplayMap {
 
@@ -32,11 +24,7 @@ public final class RankDisplayMap {
 
     private RankDisplayMap() {}
 
-    /**
-     * Return the display label for {@code rawRank}. Case-insensitive.
-     * If the rank isn't in the table the raw value is returned unchanged
-     * (nulls pass through as null).
-     */
+    /** The display label for {@code rawRank}, in any case, or the rank itself if it is unknown. */
     public static String displayFor(String rawRank) {
         if (rawRank == null) {
             return null;
@@ -46,9 +34,8 @@ public final class RankDisplayMap {
     }
 
     /**
-     * The label rendered in the pill of a {@code /v} staff-channel line (see
-     * {@link ChatUtils#buildStaffPillComponent(String)}). Strategists get {@code "staff"}; chiefs
-     * and owners get {@code "owner"}; anything else returns {@code null}.
+     * The label of a {@code /v} line's pill: {@code "staff"} for a Strategist, {@code "owner"} for
+     * a Chief or Owner, {@code null} for anything else.
      */
     public static String vTagFor(String rawRank) {
         if (rawRank == null) {

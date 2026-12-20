@@ -42,11 +42,10 @@ import org.wynnvets.logging.VetsLogger;
 final class LegacyScreenshotHandler {
 
     /**
-     * Draws the tooltip 10 units in, where Wynntils' own capture draws it. Wynntils 4.2.13 and
-     * later forces that position onto every tooltip drawn until its capture's readback
-     * completes, a frame or more after the press, and this capture always runs in that window, so
-     * any other position here would be overridden anyway; the capture size computed in
-     * {@code takeScreenshot} assumes this position.
+     * Draws the tooltip 10 units in, where Wynntils' own capture draws it. Wynntils forces that
+     * position onto every tooltip drawn until its capture's readback completes, a frame or more
+     * after the press, and this capture always runs in that window, so any other position here
+     * would be overridden; the capture size computed in {@code takeScreenshot} assumes it.
      */
     private static final ClientTooltipPositioner SCREENSHOT_POSITIONER =
             (screenWidth, screenHeight, mouseX, mouseY, tooltipWidth, tooltipHeight) ->
@@ -160,7 +159,7 @@ final class LegacyScreenshotHandler {
             Identifier border,
             int width,
             int height) {
-        // 26.4: colour-only target, as Wynntils' capture now uses; GUI draws need no depth.
+        // Colour only, as in Wynntils' capture: GUI draws need no depth.
         TextureTarget framebuffer =
                 new TextureTarget(
                         "VetsMod Legacy Screenshot",
@@ -186,7 +185,7 @@ final class LegacyScreenshotHandler {
 
             guiGraphics.pose().pushMatrix();
             guiGraphics.pose().scale(scalew, scaleh);
-            // 26.4: 1 keeps the 2-unit gap under the name that live item tooltips draw and the
+            // 1 keeps the 2-unit gap under the name that live item tooltips draw and the
             // capture height above assumes (Wynntils passes 0 and drops it).
             guiGraphics.tooltip(mc.font, tooltip, 0, 0, SCREENSHOT_POSITIONER, border, 1);
             guiGraphics.pose().popMatrix();

@@ -9,29 +9,20 @@ import org.wynnvets.util.TickDelays;
  * Re-sends the auth frame when the player joins Returners mid-session, so the server's session
  * picks up the member tier.
  *
- * <p>temporary-server fixes a session's tier when it handles the auth frame, and vetsmod sends
- * that frame only when the inbound socket (re)connects. A waitlister who joins Returners
- * mid-session therefore keeps the waitlist tier server-side until the next connection, and the
- * server refuses their world-queue {@code /g}, which goes out as a {@code queue} frame (the relay
- * then follows its echo with a red "Not delivered" line). dazebot re-resolves the tier from Discord
- * roles on every auth and grants the member role within its 2 to 5 minute role-sync loops, so
- * {@link #onJoinedReturners()} makes one attempt at the join and one {@link #RETRY_DELAY_MS}
- * later. Each sends only while {@link #shouldReauth} holds, which it stops doing once the tier
- * is {@code member}; temporary-server overwrites the session on a good frame.</p>
+ * <p>temporary-server fixes a session's tier when it handles the auth frame, and vetsmod otherwise
+ * sends that frame only when the inbound socket connects. A waitlister who joins Returners
+ * mid-session would keep the waitlist tier until the next connection, and the server would refuse
+ * their world-queue {@code /g}. dazebot resolves the tier from Discord roles on every auth and
+ * grants the member role within its 2 to 5 minute role-sync loops, so there is one attempt at the
+ * join and one {@link #RETRY_DELAY_MS} later, each only while the tier is not yet
+ * {@code member}.</p>
  *
- * <p>A failed frame ends the server's session. The immediate attempt is quiet about a
- * {@linkplain #isTransient transient} failure, which is no verdict on the key; the retry
- * reports any failure through {@link UnlockManager#onAuthFailure}'s usual line, so a session
- * the re-auth lost does not go unnoticed.</p>
+ * <p>A failed frame ends the server's session. The first attempt keeps a
+ * {@linkplain #isTransient transient} failure out of chat, since the retry is still to come; the
+ * retry reports any failure, so a session it lost does not go unnoticed.</p>
  *
- * <p>A join also opens an in-progress window ({@link #isInProgress()}), which the invite gate
- * reads: it lasts until {@link #ACK_GRACE_MS} after the retry, re-armed when the retry actually
- * runs, since a client that drops ticks runs it late.</p>
- *
- * <p>Everything here runs on the client thread. {@link #reset()}, from
- * {@link GuildLifecycle#reset()}, bumps a generation that drops a retry scheduled before a
- * disconnect, as {@code DistributeRuns.fenced} does, and closes the window. The predicates, the
- * window and the fence touch no Minecraft or Wynntils class, for {@code ReturnersReauthTest}.</p>
+ * <p>Everything here runs on the client thread. The predicates, the window and the fence touch no
+ * Minecraft or Wynntils class, so that they can be unit-tested.</p>
  */
 final class ReturnersReauth {
 
@@ -45,34 +36,25 @@ final class ReturnersReauth {
 
     private static final AtomicInteger generation = new AtomicInteger();
 
-    /** When the latest Returners join's re-auth stops counting as in progress
-     *  ({@link #isInProgress()}): {@link #RETRY_DELAY_MS} plus {@link #ACK_GRACE_MS} after the
-     *  join. 0 when no join has opened one since the last {@link #reset()}. */
+    /** When {@link #isInProgress()} ends, or 0 when no join has happened on this connection. */
     private static volatile long inProgressUntilMs = 0L;
 
     private ReturnersReauth() {}
 
-    /**
-     * Whether an attempt should send the auth frame: there is a stored key the server has not
-     * rejected, the inbound socket is up to carry it, and the session's tier is not already
-     * {@code member}. An empty tier (no ok ack, or a failed one) counts as not member.
-     */
+    /** Whether an attempt should send the auth frame. An empty tier (not authenticated) counts as
+     *  not member. */
     static boolean shouldReauth(
             boolean hasKey, boolean socketUp, String tier, boolean keyRejected) {
         return hasKey && socketUp && !keyRejected && !UnlockManager.TIER_MEMBER.equals(tier);
     }
 
-    /**
-     * Whether an auth failure's detail is temporary-server failing to reach or read dazebot's
-     * introspection endpoint ({@code auth rejected: introspection unavailable: …},
-     * {@code … HTTP <n>}, {@code … bad payload}, {@code … misconfigured (401)},
-     * {@code … disabled at dazebot}) rather than dazebot's verdict on the key.
-     */
+    /** Whether an auth failure means temporary-server could not get dazebot's answer, rather than
+     *  that the key is bad. Such a detail starts {@code auth rejected: introspection}. */
     static boolean isTransient(String detail) {
         return detail != null && detail.startsWith("auth rejected: introspection");
     }
 
-    /** The disconnect count, for {@link #fenced}. */
+    /** The count of {@link #reset()}s, for {@link #fenced}. */
     static int generation() {
         return generation.get();
     }
@@ -89,25 +71,18 @@ final class ReturnersReauth {
         };
     }
 
-    /** Drops any scheduled retry and closes the in-progress window. Called from
-     *  {@link GuildLifecycle#reset()} on disconnect. */
+    /** Drops any scheduled retry and closes the in-progress window, on disconnect. */
     static void reset() {
         generation.incrementAndGet();
         inProgressUntilMs = 0L;
     }
 
-    /**
-     * Whether a Returners join's re-auth is still in progress: the join came less than
-     * {@link #RETRY_DELAY_MS} plus {@link #ACK_GRACE_MS} ago, so its retry, or the retry's ack, may
-     * still raise the tier to {@code member}. A player who was in Returners at login, or whose
-     * retry has come and gone, is not waiting for anything.
-     */
+    /** Whether the player joined Returners on this connection and the retry, or its ack, may still
+     *  raise their tier to {@code member}. */
     static boolean isInProgress() {
         return inProgressAt(System.currentTimeMillis(), inProgressUntilMs);
     }
 
-    /** {@link #isInProgress()}'s test, pure: whether {@code nowMs} falls before the end of the
-     *  window, {@code untilMs} (0 for none). */
     static boolean inProgressAt(long nowMs, long untilMs) {
         return nowMs < untilMs;
     }
@@ -117,14 +92,12 @@ final class ReturnersReauth {
         return joinedAtMs + RETRY_DELAY_MS + ACK_GRACE_MS;
     }
 
-    /** Opens, or moves, the in-progress window so it ends at {@code untilMs}. */
     // Package-private for unit tests. See ReturnersReauthTest.
     static void openWindowUntil(long untilMs) {
         inProgressUntilMs = untilMs;
     }
 
-    /** Called on the client thread by {@link GuildLifecycle#onGuildJoined()} when the guild
-     *  joined is Returners: an attempt now, and the retry {@link #RETRY_DELAY_MS} later. */
+    /** Makes the first attempt and schedules the retry. */
     static void onJoinedReturners() {
         openWindowUntil(windowEnd(System.currentTimeMillis()));
         attempt(false);

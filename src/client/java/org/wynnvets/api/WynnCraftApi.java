@@ -6,10 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * WynnCraft API (v3) endpoint builder for player and guild lookups.
- *
- * <p>Constructs URIs for the public WynnCraft REST API used to retrieve
- * player statistics, guild rosters, and related data.</p>
+ * URIs of the public Wynncraft API (v3).
  *
  * @see <a href="https://docs.wynncraft.com/docs/modules/player.html">WynnCraft API Docs</a>
  */
@@ -17,37 +14,19 @@ public final class WynnCraftApi {
 
     private WynnCraftApi() {}
 
-    /**
-     * Builds a URI to fetch player statistics and guild membership.
-     *
-     * @param uuid the player's UUID
-     * @return a URI targeting the WynnCraft player endpoint
-     */
+    /** GET a player's statistics and guild membership. */
     public static URI playerInfo(UUID uuid) {
         return URI.create(String.format("https://api.wynncraft.com/v3/player/%s", uuid));
     }
 
-    /**
-     * Builds a URI to fetch player statistics by name or dashed UUID string. The v3 endpoint
-     * accepts both; this overload is used by the {@link org.wynnvets.fetcher.lookup.PlayerLookup
-     * PlayerLookup} cascade's Wynncraft provider, which queries by name so Wynncraft can act as a
-     * primary UUID source and replace the separate Mojang round-trip.
-     *
-     * @param nameOrUuid the player's Minecraft username or dashed UUID
-     * @return a URI targeting the WynnCraft player endpoint
-     */
+    /** GET the same by username or dashed UUID string; the endpoint accepts both. */
     public static URI playerInfo(String nameOrUuid) {
         return URI.create(
                 "https://api.wynncraft.com/v3/player/"
                         + URLEncoder.encode(nameOrUuid, StandardCharsets.UTF_8));
     }
 
-    /**
-     * Builds a URI to fetch information about a guild by name.
-     *
-     * @param guildName the guild name to look up (will be URL-encoded)
-     * @return a URI targeting the WynnCraft guild endpoint
-     */
+    /** GET a guild's details and member roster by guild name. */
     public static URI guildInfo(String guildName) {
         return URI.create(
                 String.format(

@@ -17,10 +17,12 @@ import org.wynnvets.fetcher.polling.SupportersPoller;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 
 /**
- * On-demand fetcher for the {@code /wv list} command.
+ * Fetcher for {@code /wv list}: the online members {@link OnlineMemberService} finds, as clickable
+ * names in five groups. Guild members split into those with vetsmod, those with it who sit in a
+ * world queue, and those without; honourary and waitlist players follow.
  *
- * <p>Delegates data collection to {@link OnlineMemberService}, then partitions
- * results by tier and VetsMod status for display.</p>
+ * <p>A supporter's name takes the animated gradient while {@code showSupporterGlints} is on, and a
+ * confirmed staff member's is underlined.</p>
  */
 public final class ListFetcher {
 
@@ -28,9 +30,7 @@ public final class ListFetcher {
 
     // ── Public entry point ────────────────────────────────────────────
 
-    /**
-     * Fetch online member data and return a formatted chat component.
-     */
+    /** Gathers and formats the list. A source that is down leaves its members out. */
     public static CompletableFuture<MutableComponent> fetchList() {
         return OnlineMemberService.gatherOnlinePlayers().thenApply(ListFetcher::formatList);
     }
@@ -94,7 +94,7 @@ public final class ListFetcher {
                         .sorted(String.CASE_INSENSITIVE_ORDER)
                         .collect(Collectors.toList());
 
-        // Count only UUID-backed guild members for the header (matches original behavior).
+        // Names known only from the tab list or the grace cache have no UUID and are not counted.
         long totalGuild =
                 players.stream()
                         .filter(
@@ -173,9 +173,7 @@ public final class ListFetcher {
         return msg;
     }
 
-    /**
-     * Appends a comma-separated list of clickable player names.
-     */
+    /** Appends the names comma-separated, each putting {@code /msg <name>} in the chat box. */
     private static void appendPlayerList(
             MutableComponent parent, List<String> names, ChatFormatting color, boolean italic) {
         boolean glintEnabled = VetsConfig.get(VetsConfigKeys.SHOW_SUPPORTER_GLINTS);

@@ -24,40 +24,15 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.util.HttpClients;
 
 /**
- * On-demand fetcher for the annihilation event countdown timer.
+ * Fetches what {@code /wv anni} and the world-join message say about the next annihilation: the
+ * cached anni snapshot as {@link AnniCommandRenderer} or {@link AnniMotdRenderer} renders it, else
+ * a countdown to the stamp from {@code GET /v1/outbound/stamp}. {@code vetsmod_mwe_anni.md}
+ * §"{@code /wv anni} render dispatch" owns the terminal states.
  *
- * <p>Two callers:</p>
- * <ul>
- *   <li>{@link #fetchStampAndCreateMessage()} — invoked by the world-join
- *       auto-display path ({@link org.wynnvets.guild.WorldJoinAnnouncer#fetchAndDisplayStampMessage
- *       WorldJoinAnnouncer#fetchAndDisplayStampMessage}). Prefers {@link AnniMotdRenderer}
- *       (snapshot-driven, condensed) when a cached snapshot is present; otherwise falls back to
- *       {@link #fetchSimple()} — the legacy stamp-only text. The renderer declines for an
- *       external user, so their world-join line is the legacy one.</li>
- *   <li>{@link #fetchStampAndCreateAnniCommandMessage()} — invoked by
- *       {@code /wv anni} (no args). It prefers {@link AnniCommandRenderer},
- *       pulling a snapshot first when the cache is cold and the player is a
- *       vet; otherwise, or when that yields nothing
- *       to render, it falls back to the legacy stamp message, with the
- *       past-stamp branch expanded to the legacy "not announced" string.
- *       Per spec the manual invocation never comes back {@code null}: it
- *       always has something to say. When the legacy fetch yields no
- *       countdown, the fallback shows {@link AnniStampPoller}'s cached
- *       stamp if it is still in the future.
- *       A cold-cache pull that hits its deadline resolves {@code null} and
- *       drops to the legacy fetch like any other failed pull.
- *       {@code vetsmod_mwe_anni.md} §"{@code /wv anni} render dispatch"
- *       owns the terminal states.</li>
- * </ul>
- *
- * <p>Both callers always try the snapshot first. Each fires its cold-cache
- * {@link AnniQueryClient#query()} pull only for a vet
- * ({@link GuildStateManager#isEligibleForEnrichment()}), since a snapshot gives an external
- * user little: {@link AnniMotdRenderer} declines it, and {@link AnniCommandRenderer} declines an
- * announced one and gives a not-announced one only its short external form. The pull names no
- * UUID, so per temporary-server (at ffd8c17) it
- * resolves to no snapshot until an {@code /unlock} key has authenticated the inbound socket, and
- * the caller takes the legacy path.</p>
+ * <p>With a cold cache both send an {@link AnniQueryClient#query()} pull, but only for a vet
+ * ({@link GuildStateManager#isEligibleForEnrichment()}): both renderers decline an external user's
+ * announced snapshot. A pull names no UUID, so temporary-server answers it without a snapshot until
+ * an {@code /unlock} key has authenticated the inbound socket.</p>
  */
 public final class StampFetcher {
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
@@ -65,12 +40,8 @@ public final class StampFetcher {
     private StampFetcher() {}
 
     /**
-     * Auto-display path (world-join). Returns the snapshot-driven motd
-     * line when available, else the legacy stamp-only message.
-     *
-     * @return CompletableFuture containing the message Component, or null
-     *         if nothing should be displayed (e.g. stamp in past + no
-     *         snapshot)
+     * The world-join message. Resolves to {@code null} when there is nothing to show: no anni is
+     * announced, its stamp has passed, or the stamp fetch failed.
      */
     public static CompletableFuture<MutableComponent> fetchStampAndCreateMessage() {
         AnniSnapshot snapshot = AnniSnapshotCache.latest();
@@ -79,58 +50,20 @@ public final class StampFetcher {
             if (line != null) {
                 return CompletableFuture.completedFuture(line);
             }
-            // The renderer suppresses itself when no confirmed future stamp
-            // exists (spec §"For external users"). Fall through to the
-            // legacy stamp path, which also suppresses past stamps —
-            // matches the spec exactly.
+            // The renderer declined: no announced stamp ahead, or an external user.
         } else if (GuildStateManager.isEligibleForEnrichment()) {
-            // Cache cold — kick a fire-and-forget snapshot pull so the boss
-            // bar (S3) and the aggressive components (S5) light up without
-            // waiting for the next push-poller tick. Outside the T-2h hot
-            // window the push interval is 5 min, and a player whose outbound
-            // socket is unauthenticated (no key, tier other) gets no anni_state push.
-            // That made the in-game experience: "I logged in inside the anni
-            // zone, the legacy motd showed, but the bar didn't appear until
-            // I ran /wv anni."
-            // That manual command incidentally triggered the same query
-            // and unblocked the bar — symptoms identical to a missing
-            // listener, but the actual cause was that nothing on world-
-            // join asked the server for the snapshot. The pull populates
-            // the cache via AnniQueryClient.onResponse → AnniSnapshotCache
-            // .update, which the per-tick boss-bar gate picks up next
-            // frame. We do NOT await it — the motd auto-print can't wait
-            // for the round-trip, so on the very first cold-start world
-            // join the user sees the legacy text and the rich bar appears
-            // a moment later. Subsequent world joins find the cache warm
-            // and render the rich motd directly, once a pull has returned a
-            // snapshot. A vet whose inbound socket no /unlock key has
-            // authenticated gets none: the frame names no UUID,
-            // temporary-server (at ffd8c17) answers "mc_uuid required", and
-            // the pull resolves null, so each of their world joins takes the
-            // legacy text. A non-vet sends no pull: the renderer would
-            // decline their snapshot.
+            // For the boss bar and the aggressive alerts, which would otherwise wait for the next
+            // anni_state push: minutes away outside the hot window, and never for a player whose
+            // outbound socket is unauthenticated. Not awaited, so this join shows the stamp text.
             AnniQueryClient.query();
         }
         return fetchSimple();
     }
 
     /**
-     * /wv anni (manual). Returns one or more snapshot-driven blocks, or
-     * the legacy stamp message + "not announced" fallback as a single
-     * block. Each list element is rendered as its own {@code [VETSMOD]}
-     * chat block by the caller — the imminent (within-2h) render uses
-     * this to break the mode-switch UI out into its own prefixed block.
-     *
-     * <p>Never resolves {@code null}. When the legacy stamp fetch yields
-     * no countdown (parse failures, request errors, a past or missing
-     * stamp), a future stamp cached by {@link AnniStampPoller} is shown as
-     * the countdown; with a zero or past cached stamp it gives the "not
-     * announced" line, even when the fetch failed, since
-     * {@link #fetchSimple()} does not say which happened. A cold-cache
-     * pull that hits its deadline resolves {@code null} and falls back to
-     * legacy, as any other failed pull does. Empty
-     * lists are never returned — the renderer either produces ≥1 element
-     * or returns {@code null} to signal "fall back to legacy."</p>
+     * The {@code /wv anni} answer. Each list element is its own {@code [VETSMOD]} chat block, so
+     * that the render of the last two hours can set its mode switch apart. Never resolves to
+     * {@code null} or an empty list.
      */
     public static CompletableFuture<List<MutableComponent>>
             fetchStampAndCreateAnniCommandMessage() {
@@ -140,29 +73,16 @@ public final class StampFetcher {
             if (rendered != null) {
                 return CompletableFuture.completedFuture(rendered);
             }
-            // The renderer returns null for external + announced (the
-            // anni.wynnvets.org dashboard is reserved for vets-anni users);
-            // fall through to the legacy stamp text, which matches the
-            // spec's "keep wv anni as is" for external users.
+            // The renderer declined: an announced anni and an external user, who has no use for
+            // the anni.wynnvets.org dashboard.
             return legacyFallback();
         }
         if (!GuildStateManager.isEligibleForEnrichment()) {
-            // A non-vet sends no pull: the renderer would decline an announced snapshot,
-            // and give a not-announced one only its short external form.
+            // Only a vet pulls; see the class Javadoc.
             return legacyFallback();
         }
-        // Cache cold — try a fresh on-demand pull before giving up.
-        // This is the standard cold-start path: vetsmod just logged in,
-        // the push poller hasn't ticked yet, but the user invoked the
-        // command. Without an anni_state push (an unauthenticated outbound
-        // socket gets none), the cache stays cold until something fills it,
-        // such as the post-connect re-pull returning a snapshot.
-        // AnniQueryClient.query() resolves null when the inbound WS is down, when no
-        // /unlock key has authenticated that
-        // socket (the frame names no UUID; temporary-server at ffd8c17 answers
-        // "mc_uuid required"), when the player isn't in vets-anni's DB, or
-        // when the pull hits its 8 s deadline, among other cases; each drops
-        // to legacy.
+        // Cold cache. The pull resolves null on every failure: a socket that is down or has no
+        // key, a player vets-anni does not know, its own deadline.
         return AnniQueryClient.query()
                 .thenCompose(
                         pulled -> {
@@ -177,13 +97,11 @@ public final class StampFetcher {
                         });
     }
 
-    /** Shared legacy fallback returning the stamp/"not announced" line
-     *  as a single-element list. When {@link #fetchSimple()} yields no
-     *  countdown, a future {@link AnniStampPoller} stamp (its last-good
-     *  cache) is shown as the countdown, and a zero or past one gives the
-     *  red "not yet been announced" line. A failed fetch with an empty or
-     *  past cache also reads as "not announced": the two differ only when
-     *  no fetch has succeeded since the anni was announced. */
+    /**
+     * The countdown as a single block: from a live fetch, else from {@link AnniStampPoller}'s
+     * last-good stamp, else the red "not yet been announced" line. That line therefore also covers
+     * a failed fetch with no stamp ahead in the cache.
+     */
     private static CompletableFuture<List<MutableComponent>> legacyFallback() {
         return fetchSimple()
                 .thenApply(
@@ -207,12 +125,9 @@ public final class StampFetcher {
     }
 
     /**
-     * Legacy stamp-only fetcher (the pre-S2 behaviour). Issues a GET to
-     * {@code /v1/outbound/stamp}, parses the epoch-seconds, and returns
-     * either a long-form or short-form countdown Component. Null when
-     * the stamp is past, missing, or the request errors. A missing stamp
-     * (a 200 with an empty body) also resets {@link AnniStampPoller}'s
-     * cache to {@code 0}, as its own sweep does.
+     * The countdown from a live stamp fetch, or {@code null} when the stamp is past or missing or
+     * the request fails. A stamp it reads is also stored in {@link AnniStampPoller}, as is
+     * {@code 0} for an empty body.
      */
     public static CompletableFuture<MutableComponent> fetchSimple() {
         HttpRequest request =
@@ -229,8 +144,7 @@ public final class StampFetcher {
                             if (response.statusCode() == HttpURLConnection.HTTP_OK) {
                                 String body = response.body().trim();
                                 if (body.isEmpty()) {
-                                    // Empty body = no announced anni, as AnniStampPoller's
-                                    // sweep reads it: reset the cache, show nothing.
+                                    // No anni is announced.
                                     AnniStampPoller.updateFromExternalFetch(0L);
                                     return null;
                                 }
@@ -259,27 +173,19 @@ public final class StampFetcher {
                         });
     }
 
-    /**
-     * Creates the appropriate message based on the stamp timestamp
-     *
-     * @param stamp Unix timestamp from the API
-     * @return MutableComponent message, or null if timestamp is in the past
-     */
+    /** The countdown to {@code stamp}, in epoch seconds, or {@code null} once it has passed. */
     private static MutableComponent createMessageForStamp(long stamp) {
         long currentTime = System.currentTimeMillis() / 1000; // Convert to seconds
         long timeDiff = stamp - currentTime;
 
-        // If in the past, don't display anything
         if (timeDiff <= 0) {
             return null;
         }
 
-        // Convert time difference to minutes and hours
         long totalMinutes = timeDiff / 60;
         long hours = totalMinutes / 60;
         long minutes = totalMinutes % 60;
 
-        // If less than 1 hour
         if (totalMinutes < 60) {
             return createShortMessage((int) totalMinutes);
         } else {
@@ -287,15 +193,8 @@ public final class StampFetcher {
         }
     }
 
-    /**
-     * Creates the message for when annihilation is more than 1 hour away
-     *
-     * @param hours   Number of hours until annihilation
-     * @param minutes Number of remaining minutes until annihilation
-     * @return MutableComponent with the formatted message
-     */
+    /** The countdown while at least an hour is left. */
     private static MutableComponent createLongMessage(int hours, int minutes) {
-        // Line 1: &c&lAnnhilation &4&lreturns in &c&l<int> hours <int> mins&4&l!
         MutableComponent line1 =
                 Component.literal("Annihilation ")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -309,12 +208,10 @@ public final class StampFetcher {
                                 Component.literal("!")
                                         .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
 
-        // Line 2: &7Please remember to show up one hour early or RSVP.
         MutableComponent line2 =
                 Component.literal("\nPlease remember to show up one hour early or RSVP.")
                         .withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false));
 
-        // Line 3: &4For more info, visit &c&o&nthis page&4!
         MutableComponent line3 =
                 Component.literal("\n")
                         .append(
@@ -346,21 +243,14 @@ public final class StampFetcher {
         return line1.append(line2).append(line3);
     }
 
-    /**
-     * Creates the message for when annihilation is less than 1 hour away
-     *
-     * @param minutes Number of minutes until annihilation
-     * @return MutableComponent with the formatted message
-     */
+    /** The countdown inside the last hour. */
     private static MutableComponent createShortMessage(int minutes) {
-        // Line 1: &cAnnhilation is in <int> mins&4!
         MutableComponent line1 =
                 Component.literal("Annihilation is in ")
                         .withStyle(ChatFormatting.RED)
                         .append(Component.literal(minutes + " mins").withStyle(ChatFormatting.RED))
                         .append(Component.literal("!").withStyle(ChatFormatting.DARK_RED));
 
-        // Line 2: &8Click [here](https://wynnvets.org/anni) for more info!
         MutableComponent line2 =
                 Component.literal("\nClick ")
                         .withStyle(Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withBold(false))

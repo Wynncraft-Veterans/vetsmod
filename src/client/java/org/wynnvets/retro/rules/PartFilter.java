@@ -23,12 +23,7 @@ public final class PartFilter {
     private final Set<RetroPart> on;
     private final boolean allOn;
 
-    /**
-     * Decides with these rows and these parts on.
-     *
-     * @param sections the parsed section
-     * @param on the parts that are on
-     */
+    /** Decides with these rows and these parts on. */
     public PartFilter(PartSections sections, Set<RetroPart> on) {
         this.sections = sections;
         EnumSet<RetroPart> parts = EnumSet.noneOf(RetroPart.class);
@@ -37,30 +32,19 @@ public final class PartFilter {
         this.allOn = parts.size() == RetroPart.all().size();
     }
 
-    /**
-     * Whether a part is on.
-     *
-     * @param part the part
-     * @return whether it is
-     */
+    /** Whether a part is on. */
     public boolean on(RetroPart part) {
         return on.contains(part);
     }
 
-    /**
-     * Whether every part is on, when nothing here changes what {@code retro.yml} decides.
-     *
-     * @return whether it is
-     */
+    /** Whether every part is on, when nothing here changes what {@code retro.yml} decides. */
     public boolean allOn() {
         return allOn;
     }
 
     /**
-     * Whether the stub of a model, or a block model's, may be written.
-     *
-     * @param modelId the model
-     * @return whether the part that owns it is on, or no part owns it
+     * Whether the stub of a model, or a block model's, may be written: the part that owns it is on,
+     * or no part owns it.
      */
     public boolean modelOn(String modelId) {
         if (allOn) return true;
@@ -69,10 +53,8 @@ public final class PartFilter {
     }
 
     /**
-     * Whether retro switches the {@code wynntils_config} settings of a feature.
-     *
-     * @param feature the feature's short name
-     * @return whether the part that owns it is on, or no part owns it
+     * Whether retro switches the {@code wynntils_config} settings of a feature, by its short name:
+     * the part that owns it is on, or no part owns it.
      */
     public boolean settingOn(String feature) {
         if (allOn) return true;
@@ -83,10 +65,8 @@ public final class PartFilter {
     }
 
     /**
-     * Whether a texture no model shares has its replacement written.
-     *
-     * @param textureId the texture
-     * @return whether the part that owns it is on, or no part owns it
+     * Whether a texture no model shares has its replacement written: the part that owns it is on,
+     * or no part owns it.
      */
     public boolean textureOn(String textureId) {
         return textureOn(textureId, Set.of(), Set.of());

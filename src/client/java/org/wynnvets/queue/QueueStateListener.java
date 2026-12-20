@@ -1,15 +1,14 @@
 package org.wynnvets.queue;
 
 /**
- * Listener for {@link QueueStateManager} state transitions.
- *
- * <p>Default methods mean implementers only override the callbacks they care
- * about.  New callbacks added later will not break existing listeners.</p>
+ * Told by {@link QueueStateManager} when the client enters or leaves a world queue. Callbacks run
+ * on the thread that saw the change, the render or the network thread, while the manager's lock
+ * is held, so they must be quick.
  */
 public interface QueueStateListener {
 
     /**
-     * Called when the client enters a Wynncraft world queue.
+     * The client entered a world queue.
      *
      * @param worldName the target world name as reported by the queue title
      *                  (e.g. {@code "NA30"}), or empty if it could not be parsed
@@ -17,12 +16,11 @@ public interface QueueStateListener {
     default void onQueueEntered(String worldName) {}
 
     /**
-     * Called when the client exits the world queue — whether because the
-     * queued world was reached, the client disconnected, the state timed
-     * out, or server-native guild chat arrived while still marked queued.
+     * The client left the world queue.
      *
-     * @param reason machine-readable reason tag (e.g. {@code "world"},
-     *               {@code "disconnect"}, {@code "timeout"}, {@code "guild_message"})
+     * @param reason {@code "world"} (a world was reached), {@code "disconnect"},
+     *               {@code "timeout"}, or {@code "guild_message"} (Wynncraft's own guild chat
+     *               arrived, so the client is in a world)
      */
     default void onQueueExited(String reason) {}
 }

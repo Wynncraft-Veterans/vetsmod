@@ -22,20 +22,16 @@ import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
 
 /**
- * On-demand fetcher that retrieves the list of currently online staff members.
- *
- * <p>Formats the result as a styled chat component for display via {@code /wv staff}. Each name
- * is followed by its rank's display label ({@code RankDisplayMap}) and world; entries sort by
- * rank, then name.</p>
+ * Fetcher for {@code /wv staff}: the staff temporary-server lists as online at
+ * {@code GET /v1/outbound/staff}, sorted by rank, then name. Each name is followed by its rank's
+ * display label ({@code RankDisplayMap}) and its world.
  */
 public final class StaffFetcher {
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
 
     private StaffFetcher() {}
 
-    /**
-     * Fetches online guild staff from the WV API.
-     */
+    /** Fetches and formats the list, or a red line when it cannot be read. Never fails. */
     public static CompletableFuture<MutableComponent> fetchOnlineStaff() {
         HttpRequest request =
                 HttpRequest.newBuilder()
@@ -126,9 +122,7 @@ public final class StaffFetcher {
             message.append(Component.literal(entry.username()).withStyle(ChatFormatting.AQUA));
 
             if (!entry.rank().isBlank()) {
-                // Show the client-facing display label ("Steward"/"Returner")
-                // rather than the raw Wynn rank. Sort order still uses the
-                // raw rank via rankOrder() so priority is preserved.
+                // The sort used the raw rank; the label is for display only.
                 String label = RankDisplayMap.displayFor(entry.rank()).toUpperCase(Locale.ROOT);
                 message.append(
                         Component.literal(" [" + label + "]").withStyle(ChatFormatting.GOLD));
@@ -182,10 +176,7 @@ public final class StaffFetcher {
         if (rank == null) {
             return "";
         }
-        // Pass-through toLowerCase; the display-label mapping happens at
-        // render time via RankDisplayMap so we keep the raw Wynn rank for
-        // sort priority. Captain retained here as a legacy alias for stray
-        // captains (they sort below strategists via rankOrder).
+        // Kept raw for rankOrder; RankDisplayMap supplies the label at render time.
         return rank.trim().toLowerCase(Locale.ROOT);
     }
 
@@ -197,9 +188,7 @@ public final class StaffFetcher {
                 return 1;
             case "strategist":
                 return 2;
-            // Captain was retired in the 2026-07 permission restructure; a
-            // stray captain sorts below strategists but above unknowns so the
-            // /wv staff listing still renders them in a sensible slot.
+            // A retired rank. A stray captain still gets a sensible slot.
             case "captain":
                 return 3;
             default:

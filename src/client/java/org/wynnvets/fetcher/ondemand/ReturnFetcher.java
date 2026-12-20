@@ -48,11 +48,7 @@ public final class ReturnFetcher {
 
     private ReturnFetcher() {}
 
-    /**
-     * Fetches the Return information from the API asynchronously
-     *
-     * @return CompletableFuture containing the Return Component
-     */
+    /** Fetches the return post, or {@link #UNAVAILABLE_LINE} when it cannot be read. */
     public static CompletableFuture<MutableComponent> fetchReturn() {
         HttpRequest request =
                 HttpRequest.newBuilder()

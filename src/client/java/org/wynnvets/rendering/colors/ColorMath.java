@@ -4,9 +4,8 @@ package org.wynnvets.rendering.colors;
  * Arithmetic on one colour: its channels, its luma, its strongest channel, and the mod's RGB
  * interpolation. Whole-image recolours, which clamp each channel, are {@link Recolours}.
  *
- * <p>{@code NametagAnimator}'s {@code mixToward}, {@code lighten} and {@code darken} stay out of
- * this class: they compute a weighted average and then clamp each channel into {@code 0..255},
- * which {@link #interpolateRgb(int, int, float)} deliberately does not.
+ * <p>{@link org.wynnvets.rendering.nametag.NametagAnimator NametagAnimator} keeps its own blends,
+ * which clamp each channel; {@link #interpolateRgb(int, int, float)} does not.
  *
  * <p>No static fields, no supertypes, so no {@code <clinit>} and no Minecraft class loads when this
  * one does.
@@ -83,11 +82,9 @@ public final class ColorMath {
     /**
      * Linearly interpolates each of the three 8-bit channels of two {@code 0xRRGGBB} colours.
      *
-     * <p><b>{@code t} is not clamped</b>, and every caller feeds a normalised one. Outside
-     * {@code [0, 1]} a channel rounds past {@code 0..255}, and the shift-and-or recombination lets
-     * it bleed into the neighbouring channel or, for a negative {@code t}, into the sign bit:
-     * {@code t = 1.5} on black&rarr;white gives {@code 0x017F7F7F}, {@code t = 2} gives
-     * {@code 0x01FFFFFE}, and {@code t = -0.5} gives {@code 0xFFFFFF81}.
+     * <p><b>{@code t} is not clamped</b>, so the caller must normalise it. Outside {@code [0, 1]} a
+     * channel leaves {@code 0..255} and bleeds into its neighbour: {@code t = 1.5} on
+     * black&rarr;white gives {@code 0x017F7F7F}.
      *
      * <p>An alpha byte on either input is discarded.
      *

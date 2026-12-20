@@ -23,7 +23,7 @@ import org.wynnvets.listeners.ServerConnectionListener;
  */
 public final class DebugKeyHandler {
 
-    /** Prevent accidental duplicate event registration. */
+    /** Set once registered, since Fabric would add the listener again at each call. */
     private static boolean registered = false;
 
     /** Tracks the previous client tick's key state so we fire once per press. */
@@ -37,12 +37,7 @@ public final class DebugKeyHandler {
 
     private DebugKeyHandler() {}
 
-    /**
-     * Registers the tick handler.  Safe to call multiple times: the
-     * {@code registered} guard makes repeat calls no-ops.  Without it each
-     * call would add another listener, since Fabric's event registration
-     * appends without de-duplicating.
-     */
+    /** Registers the tick handler; a repeat call does nothing. */
     public static void register() {
         if (registered) {
             return;

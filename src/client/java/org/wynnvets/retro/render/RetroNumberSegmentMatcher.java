@@ -34,21 +34,13 @@ public final class RetroNumberSegmentMatcher extends RetroSegmentMatcher {
         this.health = health;
     }
 
-    /**
-     * The matcher for the health number.
-     *
-     * @return it
-     */
+    /** The matcher for the health number. */
     public static RetroNumberSegmentMatcher health() {
         return new RetroNumberSegmentMatcher(
                 new HealthTextSegmentMatcher(), true, HealthSegment::new);
     }
 
-    /**
-     * The matcher for the mana number.
-     *
-     * @return it
-     */
+    /** The matcher for the mana number. */
     public static RetroNumberSegmentMatcher mana() {
         return new RetroNumberSegmentMatcher(new ManaTextSegmentMatcher(), false, ManaSegment::new);
     }

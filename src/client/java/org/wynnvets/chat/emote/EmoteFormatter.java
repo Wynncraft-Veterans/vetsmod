@@ -59,12 +59,7 @@ public final class EmoteFormatter {
         return new FontDescription.Resource(Identifier.parse(id));
     }
 
-    /**
-     * Whether a run of text holds anything this class would draw.
-     *
-     * @param text the text
-     * @return {@code true} when it has an emoji or a known {@code :name:} token
-     */
+    /** Whether {@code text} has an emoji or a known {@code :name:} token. */
     public static boolean containsEmote(String text) {
         return !EmoteScanner.scan(EmojiTable.get(), text, true).isEmpty();
     }
@@ -72,22 +67,14 @@ public final class EmoteFormatter {
     /**
      * Appends a run of message text: Unicode emoji as spans, {@code :name:} tokens as pending
      * segments, the rest as literals in {@code base}.
-     *
-     * @param parent the component to append to
-     * @param run the text
-     * @param base the run's style
      */
     public static void append(MutableComponent parent, String run, Style base) {
         append(parent, run, base, true);
     }
 
     /**
-     * Appends a sender's name: Unicode emoji as spans, the rest as literals in {@code base}. A
-     * name is not a message, so a {@code :name:} in it stays text.
-     *
-     * @param parent the component to append to
-     * @param name the name
-     * @param base the name's style
+     * Appends a sender's name: Unicode emoji as spans, the rest as literals in {@code base}. A name
+     * is not a message, so a {@code :name:} in it stays text.
      */
     public static void appendName(MutableComponent parent, String name, Style base) {
         append(parent, name, base, false);
@@ -157,21 +144,17 @@ public final class EmoteFormatter {
     }
 
     /**
-     * Whether a pending segment has been built since the game started. Until one has, no line
-     * can hold one, so {@link org.wynnvets.mixin.client.chat.EmoteResolveMixin EmoteResolveMixin}
-     * skips the walk: one read per line while the feature has never been on.
-     *
-     * @return {@code true} once a pending segment has been built
+     * Whether a pending segment has been built since the game started. Until one has, no line can
+     * hold one, so {@link org.wynnvets.mixin.client.chat.EmoteResolveMixin EmoteResolveMixin} skips
+     * the walk: one read per line while the feature has never been on.
      */
     public static boolean emittedAny() {
         return emitted;
     }
 
     /**
-     * A row's glyph, alone, as {@code /wv debug trigger emotesDump} lists it.
-     *
-     * @param row a drawable row
-     * @return its span, in the default style
+     * A drawable row's glyph alone, in the default style, as {@code /wv debug trigger emotesDump}
+     * lists it.
      */
     public static MutableComponent glyph(EmojiTable.Row row) {
         return span(row.render(), row, row.name(), Style.EMPTY);

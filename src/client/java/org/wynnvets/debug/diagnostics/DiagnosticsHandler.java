@@ -34,9 +34,6 @@ import org.wynnvets.logging.VetsLogger;
  * not logging-only: it is also what
  * {@link org.wynnvets.debug.anni.AnniDebugCommands AnniDebugCommands}'
  * {@code requireDebug} tests.</p>
- *
- * <p>This is a <b>debug-only</b> utility — invoked from the
- * {@link org.wynnvets.debug.DebugCommands} command tree.</p>
  */
 public final class DiagnosticsHandler {
 
@@ -83,25 +80,10 @@ public final class DiagnosticsHandler {
     // ── Diagnostics dump ─────────────────────────────────────────────
 
     /**
-     * Gathers a diagnostics snapshot and reports it twice: a concise block to
-     * chat via {@link ChatUtils#sendLocalMessageNewBlock}, and a fuller report
-     * to the log at info level via {@link VetsLogger}.
-     *
-     * <p>Sources: mod versions from Fabric Loader ({@code getModVersion});
-     * guild, staff, unlock and bearer-key auth state from
-     * {@link GuildStateManager}; the automessage setting and the persisted
-     * auth tier and verification time from {@link VetsConfig}; the
-     * debug-logging flag from {@link VetsLogger}; supporter status from
-     * {@link SupportersPoller}; server address and brand from the vanilla
-     * client; world state and name from Wynntils' {@code Models.WorldState},
-     * left as {@code "unknown"} if that throws.</p>
-     *
-     * <p>The log report also carries the player name, the can-execute
-     * flag, the persisted tier and the raw
-     * verification timestamp, none of which reach chat, plus the loaded-mod
-     * count and a line listing every loaded mod's id and version — chat
-     * carries only five of those versions (vetsmod, Minecraft, Fabric
-     * Loader, Fabric API and Wynntils).</p>
+     * Prints a short diagnostics block to chat and a fuller report to the log. Only the log has
+     * the player's name, the can-execute flag, the persisted tier, the raw verification time and
+     * every loaded mod's version. A server or world value that cannot be read is
+     * {@code "unknown"}.
      */
     private static void dumpDiagnostics() {
         String vetsmodVersion = getModVersion("vetsmod");
@@ -122,7 +104,7 @@ public final class DiagnosticsHandler {
         String playerName = GuildStateManager.playerName();
         boolean isSupporter = playerName != null && SupportersPoller.isSupporter(playerName);
 
-        // Bearer-key auth state (new /unlock <key> flow)
+        // Bearer-key auth state
         boolean hasAuthKey = GuildStateManager.hasStoredAuthKey();
         boolean authVerified = GuildStateManager.isAuthenticatedThisSession();
         String authTier = GuildStateManager.currentAuthTier();

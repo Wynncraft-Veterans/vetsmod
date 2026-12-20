@@ -112,28 +112,16 @@ final class NewFormatRenderer {
             "\uE00B\uE004\uE006\uE000\uE002\uE018\uDB00\uDC02";
 
     /**
-     * Shadow colour Wynncraft puts on its own boxed labels (white at zero alpha),
-     * mirrored so the boxes vetsmod draws match theirs.
-     *
-     * <p>For visible output this matches {@link Style#withoutShadow()}
-     * ({@code withShadowColor(0)}) in vanilla: a shadow colour of exactly 0
-     * skips the shadow pass, and vanilla's text shader discards this colour's
-     * zero-alpha pass.</p>
+     * Shadow colour Wynncraft puts on its own boxed labels, mirrored on the boxes vetsmod draws:
+     * white at zero alpha, so no shadow shows.
      */
     static final int BOX_SHADOW = 0xFFFFFF;
 
     private static final TextColor GOLD = TextColor.fromLegacyFormat(ChatFormatting.GOLD);
 
     /**
-     * Builds the gold LEGACY chip as two nodes, mirroring how Wynncraft emits its
-     * own: the box run, then the lettering as a nested child.
-     *
-     * <p>The foreground is a child rather than a {@code \u00A70} colour code inlined
-     * into the run, matching the two-node shape Wynncraft emits.  The shadow is
-     * not the reason: vanilla's {@code Style.applyLegacyFormat} carries the run's
-     * shadow colour across an inlined colour code (Wynntils' {@code StyledText}
-     * parser, by contrast, drops it, restarting the style from the colour and
-     * the inherited font).</p>
+     * Builds the gold LEGACY chip as Wynncraft builds its own: the box run, with the lettering
+     * as its child.
      */
     private static MutableComponent legacyBox() {
         return Component.literal(LEGACY_BOX_BACKGROUND)

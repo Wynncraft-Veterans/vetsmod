@@ -18,8 +18,8 @@ import org.wynnvets.mixin.client.accessors.CommandBoxAccessor;
  * arrives, leaving out each node whose {@code .requires} fails at that moment, while a typed
  * command is parsed against the client tree itself, with every gate tested live. A gate that opens
  * after the packet therefore leaves its node runnable but missing from completion, and the chat
- * box marks it red as an incorrect argument. {@code /wv distribute} and {@code /wv check} hit this
- * after joining Wynncraft: the join's packet arrives before the auth ack can confirm staff.</p>
+ * box marks it red as an incorrect argument. {@code /wv distribute} and {@code /wv check} would
+ * hit this at a join, whose packet arrives before the auth ack can confirm staff.</p>
  *
  * <p>Each client tick, while connected, this walks the {@code /wv} tree beside its copy. A node
  * whose gate passes but which has no copy, or whose gate fails but which has one, makes the copy
@@ -89,9 +89,8 @@ public final class CommandCompletionSync {
             FabricClientCommandSource source) {
         CommandNode<FabricClientCommandSource> wv =
                 dispatcher.getRoot().getChild(CommandRegistry.WV);
-        // 26.4: the vanilla copy lives in the packet listener's SuggestionBox
-        // (CommandBox#dispatcher,
-        // protected), which ClientPacketListener#getCommands no longer exposes.
+        // The vanilla copy is the protected CommandBox#dispatcher of the packet listener's
+        // SuggestionBox, hence the accessor.
         CommandNode<?> copy =
                 ((CommandBoxAccessor) connection.commandSuggestions())
                         .vetsmod$getDispatcher()

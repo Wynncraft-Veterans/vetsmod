@@ -14,63 +14,32 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniSnapshots;
 
 /**
- * Per-field change detection + bold/underline pulse state for the
- * vets-anni passive-mode boss bar.
+ * Change detection, flash state and pings for the vets-anni boss bar: when the player's role,
+ * party, RSVP or party world changes in the snapshot, the bar's chip pulses an underline and the
+ * Wynntils name-mention ding plays twice.
  *
- * <p>Spec §3.1.1: "If something changes (someone is assigned to a
- * party, their role changes, their party gets a world, whatever), play
- * sound (whatever wynntils does when someone's name gets mentioned,
- * just play it twice) and flash the thing that changed. To do this,
- * toggle it between {@code &l} and {@code &n&l}." World changes get
- * the additional "flash indefinitely until the user is on that world"
- * — that's modelled as a live mismatch predicate, not a one-shot
- * timed flash window. The ping is {@code SoundEvents.NOTE_BLOCK_PLING},
- * the sound Wynntils' ChatMentionFeature plays for a mention, but at full
- * volume ({@link #PING_VOLUME}) where Wynntils plays it at a quarter.</p>
- *
- * <p>Two ping/flash models:</p>
  * <ul>
- *   <li><b>Role / party / RSVP</b> — diff on snapshot push, latch a
- *       timed flash window sized by {@code vetsAnniFlashIntensity}, ping
- *       2× per change while the bar is up. The diff runs on each non-null snapshot an
- *       {@code anni_state} push (authenticated outbound socket only), a pull or a debug
- *       command stores. First
- *       observation is skipped (login-with-existing-state shouldn't bing
- *       on every reconnect). ⚠️ That
- *       config value is a <em>name</em>, not a millisecond count:
- *       {@code subtle} / {@code normal} / {@code strong}, mapped to
- *       5 000 / 10 000 / 20 000 ms by {@code flashDurationMs()}, which
- *       also supplies the {@code normal} default for a null or
- *       unrecognised setting.</li>
- *   <li><b>World</b> — flash is live state ({@code party.world != null
- *       AND user is not on it}); the user walking on/off the right
- *       world toggles it silently. The ping, which plays only while
- *       the bar is up, fires on a different trigger: the snapshot's
- *       {@code party.world} value changes (assignment /
- *       reassignment). Position movement never bings.
- *       First observation is skipped (no bing on login).</li>
+ *   <li><b>Role, party, RSVP</b>: a change opens a timed flash, sized by
+ *       {@code vetsAnniFlashIntensity} ({@link #flashDurationMs()}).</li>
+ *   <li><b>World</b>: flashes for as long as the party has a world and the player isn't on it, so
+ *       walking on or off that world toggles it. Only a change of the assigned world pings.</li>
  * </ul>
  *
- * <p>Singleton listener on {@link AnniSnapshotCache}. Snapshot diffs
- * fire on whichever thread calls {@link AnniSnapshotCache#update} — the
- * one delivering WebSocket frames, or the render thread (which runs
- * client commands) for a debug injection; the listener bounces onto the
- * client thread before
- * mutating state. {@link #tick()} runs per client tick via the
- * boss-bar manager's tick loop — no separate tick wiring.</p>
+ * <p>Pings play only while the bar is up. The first snapshot after start-up or after
+ * {@link #reset()} sets the baseline silently, so logging in with an assignment doesn't ping.</p>
+ *
+ * <p>Snapshot diffs are handed to the client thread before they touch state. {@link #tick()} runs
+ * from {@link VetsBossBarManager}'s tick.</p>
  */
 public final class FlashTracker {
 
-    /** Pulse half-period — 250 ms → 2 Hz. Slow enough to read but
-     *  obviously animated. */
+    /** Pulse half-period: 250 ms, so 2 Hz. */
     private static final long PHASE_TOGGLE_MS = 250L;
 
     /** Number of "name-ping"-style sound plays to queue on a change. */
     private static final int SOUNDS_PER_CHANGE = 2;
 
-    /** Cap on the in-flight ping queue. Multiple simultaneous triggers
-     *  (e.g. snapshot reassignment that also causes mismatch) collapse
-     *  to a single 2-ping burst rather than 4+ sounds. */
+    /** Cap on the queued pings, so that several changes at once still play one pair. */
     private static final int SOUNDS_CAP = 2;
 
     /** Minimum gap between the two plays. The queue drains on the 50 ms client tick, so the
@@ -83,21 +52,17 @@ public final class FlashTracker {
      *  in game. */
     private static final float PING_VOLUME = 1.0f;
 
-    // Per-field timed flashes for role/party/rsvp.
+    // End of each field's timed flash, in epoch ms.
     private static volatile long flashRoleUntil = 0L;
     private static volatile long flashPartyUntil = 0L;
     private static volatile long flashRsvpUntil = 0L;
 
-    // Live world-mismatch state, recomputed in tick(). True iff a party
-    // world is set on the snapshot AND the player is not currently on
-    // it. Drives styleFor("world"). Position-driven — no ping here.
+    // Recomputed every tick: the party has a world and the player is not on it.
     private static volatile boolean worldMismatch = false;
 
-    // Last-seen snapshot values for the diff fields. null = "current
-    // value is null" — distinct from "never observed", which is what
-    // the *Observed sentinels track. The first observation in a session
-    // is silent; every subsequent transition (including null → set and
-    // set → null) flashes, and pings while the bar is up.
+    // Last-seen snapshot values. null means "the value is null"; the *Observed flags say whether
+    // there is a baseline at all. Without one a field is recorded silently; after that every
+    // change counts, to and from null included.
     private static volatile String lastRole = null;
     private static volatile Integer lastParty = null;
     private static volatile String lastRsvp = null;
@@ -111,7 +76,7 @@ public final class FlashTracker {
     private static long phaseToggleAt = 0L;
     private static boolean phaseOn = false;
 
-    // Pending name-ping sounds to play on subsequent ticks.
+    // Pings still to play, one per SOUND_INTER_DELAY_MS.
     private static int pendingSounds = 0;
     private static long nextSoundAt = 0L;
 
@@ -119,10 +84,7 @@ public final class FlashTracker {
 
     private FlashTracker() {}
 
-    /** Idempotent registration — subscribes to {@link AnniSnapshotCache}.
-     *  Tick wiring lives in {@link VetsBossBarManager#register()} so
-     *  there's exactly one {@code END_CLIENT_TICK} handler in the
-     *  boss-bar subsystem. */
+    /** Subscribes to {@link AnniSnapshotCache}. Idempotent. */
     public static void register() {
         if (registered) return;
         registered = true;
@@ -130,9 +92,7 @@ public final class FlashTracker {
         VetsLogger.debug("FlashTracker registered");
     }
 
-    /** Per-tick housekeeping — called by {@link VetsBossBarManager#tick()}.
-     *  Drives the phase bit, the live world-mismatch state, and drains
-     *  the pending sound queue. */
+    /** Advances the pulse, refreshes the world mismatch and plays the next queued ping. */
     public static void tick() {
         long now = System.currentTimeMillis();
         if (now >= phaseToggleAt) {
@@ -149,9 +109,8 @@ public final class FlashTracker {
         }
     }
 
-    /** Whether {@code fieldKey} is currently flashing. Used by
-     *  {@link VetsBossBarContentBuilder} to decide whether the pulse
-     *  decoration should apply. */
+    /** Whether {@code fieldKey} ({@code role}, {@code party}, {@code world} or {@code rsvp}) is
+     *  flashing. */
     public static boolean isFlashing(String fieldKey) {
         long now = System.currentTimeMillis();
         switch (fieldKey) {
@@ -168,19 +127,16 @@ public final class FlashTracker {
         }
     }
 
-    /** Returns {@code base} with {@code .withUnderlined(true)} when
-     *  {@code fieldKey} is flashing AND the pulse phase bit is high.
-     *  The spec's "{@code &l ↔ &n&l}" alternation assumes the caller
-     *  already set bold on {@code base}; this only adds the underline. */
+    /** {@code base}, underlined while {@code fieldKey} is flashing and the pulse is in its "on"
+     *  half. */
     public static Style styleFor(String fieldKey, Style base) {
         if (!isFlashing(fieldKey) || !phaseOn) return base;
         return base.withUnderlined(true);
     }
 
-    /** Debug entry — force the named field into its flash window.
-     *  For world, sets the mismatch flag directly (cleared on the next
-     *  tick if the live state disagrees). Its ping does not wait for the
-     *  bar: it plays in any mode while {@code vetsAnniFlashSound} is on. */
+    /** Debug: flashes the named field and pings, whether or not the bar is up, provided
+     *  {@code vetsAnniFlashSound} is on. The world flag lasts one tick unless the live state
+     *  agrees with it. */
     public static void forceFlash(String fieldKey) {
         long until = System.currentTimeMillis() + flashDurationMs();
         switch (fieldKey) {
@@ -191,8 +147,7 @@ public final class FlashTracker {
                 flashPartyUntil = until;
                 break;
             case "world":
-                // Visible-for-one-tick override; the real worldMismatch
-                // recomputes in tick() next frame.
+                // The next tick recomputes this.
                 worldMismatch = true;
                 break;
             case "rsvp":
@@ -205,12 +160,8 @@ public final class FlashTracker {
         queuePingSounds();
     }
 
-    /** Clear all flash state, so the next activation starts clean.
-     *  <b>One caller</b>: {@link VetsBossBarManager}'s {@code deactivate}.
-     *  A mode switch to silent reaches this only <em>through</em> that
-     *  — it closes the bar, and closing the bar resets the tracker. The
-     *  two were previously listed as if they were separate entry
-     *  points. */
+    /** Forgets every flash, queued ping and baseline. Called when the bar goes down, so the next
+     *  activation starts clean. */
     public static void reset() {
         flashRoleUntil = 0L;
         flashPartyUntil = 0L;
@@ -229,11 +180,8 @@ public final class FlashTracker {
 
     // ── Internals ───────────────────────────────────────────────────────
 
-    /** Snapshot listener — invoked on whichever thread calls
-     *  {@link AnniSnapshotCache#update}: the one delivering WebSocket
-     *  frames, or the render thread (which runs client commands) for a
-     *  debug injection. Bounces
-     *  the diff onto the client thread. */
+    /** Snapshot listener. Runs on whichever thread called {@link AnniSnapshotCache#update}, and
+     *  hands the diff to the client thread. */
     private static void onSnapshotChanged(AnniSnapshot snapshot) {
         if (snapshot == null) return;
         Minecraft mc = McUtils.mc();
@@ -241,12 +189,8 @@ public final class FlashTracker {
         mc.execute(() -> applyDiff(snapshot));
     }
 
-    /** Diff the new snapshot against last-seen values. All four
-     *  field-change pings live here (role / party / RSVP / world), and
-     *  queue only while {@link VetsBossBarManager#isActive()} holds.
-     *  World's mismatch FLASH state is separately recomputed each tick
-     *  in {@link #updateWorldMismatch()} so position movement toggles
-     *  the flash silently. */
+    /** Compares the new snapshot with the last-seen values, opens the timed flashes and queues the
+     *  pings for all four fields. The world's flash comes from {@link #updateWorldMismatch()}. */
     private static void applyDiff(AnniSnapshot snapshot) {
         String roleCode = AnniSnapshots.role(snapshot);
         Integer partyOrd = AnniSnapshots.partyOrdinal(snapshot);
@@ -278,10 +222,7 @@ public final class FlashTracker {
         rsvpObserved = true;
         lastRsvp = rsvpCode;
 
-        // World: ping only when the snapshot's party.world value
-        // transitions (assignment / reassignment / unassignment).
-        // First observation skipped via the worldObserved sentinel so
-        // login with an existing assignment doesn't bing.
+        // World: the ping only; its flash is the live mismatch.
         if (worldObserved && !equalsNullable(lastWorld, worldCode)) {
             anyChange = true;
         }
@@ -294,11 +235,8 @@ public final class FlashTracker {
         if (anyChange && VetsBossBarManager.isActive()) queuePingSounds();
     }
 
-    /** Per-tick: recompute the live world-mismatch flag from the
-     *  snapshot's {@code party.world} and the player's current world.
-     *  Pure state — no pings here (user-position movement is silent;
-     *  bings happen on snapshot value changes, handled in
-     *  {@link #applyDiff(AnniSnapshot)}). */
+    /** Recomputes the world flag from the snapshot's {@code party.world} and the player's current
+     *  world. Never pings. */
     private static void updateWorldMismatch() {
         String partyWorld = AnniSnapshots.partyWorld(AnniSnapshotCache.latest());
         String currentWorld = Models.WorldState.getCurrentWorldName();

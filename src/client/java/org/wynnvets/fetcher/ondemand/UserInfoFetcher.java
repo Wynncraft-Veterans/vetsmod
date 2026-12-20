@@ -22,16 +22,9 @@ import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
 /**
- * On-demand fetcher for the {@code /wv check} command.
- *
- * <p>Resolves the name through {@link PlayerLookup}, gathers the Wynncraft
- * player profile and the dazebot membership snapshot (reusing either when
- * the cascade's hit already carries it; the snapshot travels over the WS
- * bridge), and, once there is a profile, has {@link ReturnersRosterProbe}
- * cross-check guild membership against Wynncraft's guild rosters (see
- * {@link #fetchAndRender}). It hands the combined result to
- * {@link CheckReportRenderer}, which renders it as a multi-line block in the
- * local chat HUD, with its date labels from {@link TimeLabels}.</p>
+ * Fetcher for {@code /wv check}: resolves the name, gathers the Wynncraft profile, the dazebot
+ * membership snapshot and the guild rosters that check the profile's guild, and hands them to
+ * {@link CheckReportRenderer}.
  */
 public final class UserInfoFetcher {
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
@@ -39,34 +32,22 @@ public final class UserInfoFetcher {
     private UserInfoFetcher() {}
 
     private static MembershipSnapshot snapshotUnavailable() {
-        // GSON-deserialise from a synthetic JSON object so optional fields
-        // default cleanly. The renderer keys off `discord == null` to decide
-        // whether the snapshot succeeded. No blocklist_reason: the renderer
-        // would print it after "(snapshot unavailable", and the real failure
-        // detail is dropped before it gets here.
+        // The renderer takes a null discord as "no snapshot". blocklist_reason is left out too:
+        // the renderer would print it after "(snapshot unavailable", and the reason the request
+        // failed is not known here.
         JsonObject stub = new JsonObject();
         stub.addProperty("target_uuid", "");
         stub.addProperty("target_username", "");
         stub.addProperty("stage_2_active", false);
         stub.addProperty("blocklisted", false);
         stub.addProperty("in_returners_guild", false);
-        // discord intentionally omitted -> null
         return Json.GSON.fromJson(stub, MembershipSnapshot.class);
     }
 
     /**
-     * Orchestrates the full {@code /wv check} readout for {@code playerName}:
-     * resolves name → UUID via {@link PlayerLookup} (Wynncraft, temporary-server,
-     * playerdb, ashcon, Mojang), then gathers whatever the cascade's hit did
-     * not already carry (Wynn player profile, dazebot snapshot), has
-     * {@link ReturnersRosterProbe} cross-check guild rosters once there is a profile, and has
-     * {@link CheckReportRenderer} render the combined block line by line.
-     *
-     * <p>Failures are surfaced as a single error line; partial results
-     * (e.g. Wynn fetch succeeds but the snapshot doesn't) still render the
-     * portions that resolved. A snapshot request always completes: a lost socket, or no
-     * reply within its deadline, completes it empty, and the block renders with
-     * "(snapshot unavailable)".</p>
+     * Renders the {@code /wv check} block for {@code playerName}. A lookup that finds nobody gives
+     * one error line instead. A profile, roster or snapshot that could not be read only costs the
+     * lines it feeds, which say so.
      */
     public static void checkUser(String playerName) {
         PlayerLookup.resolve(playerName)
@@ -95,13 +76,8 @@ public final class UserInfoFetcher {
         String canonical = lookup.canonicalName() != null ? lookup.canonicalName() : requestedName;
         UserUUID synthUuid = makeUserUUID(uuid, canonical);
 
-        // Reuse the cascade's attached payload when present; fetch only what's
-        // missing. Only a Vets-provider hit carries a snapshot (the Wynncraft
-        // provider, which PlayerLookup tries first, carries none), so a missing
-        // one is requested afresh through VetsSnapshotProvider.requestSnapshot, a
-        // new check_membership frame. A null result becomes the
-        // snapshotUnavailable sentinel, which the renderer shows as "(snapshot
-        // unavailable)".
+        // The cascade's hit may already carry one of the two. A snapshot comes only with a Vets
+        // hit, and PlayerLookup asks Wynncraft first, so it is usually requested here.
         CompletableFuture<User> wynnFuture =
                 lookup.wynnProfile() != null
                         ? CompletableFuture.completedFuture(lookup.wynnProfile())
@@ -121,13 +97,10 @@ public final class UserInfoFetcher {
                     //   officer-write events, or exposes a webhook, or an offline-player
                     //   spot-check shows <10min staleness.
                     // Imports used only by this workaround: org.wynnvets.datamodels.Guild.
-                    // Original gated on `user.isInVets()` (payload claims Returners).
-                    // Drop the isInVets() gate so we crosscheck the Returners roster
-                    // whenever there is a Wynncraft profile -- needed to catch the
-                    // rejoin case where the payload transitions through a
-                    // non-Returners guild name mid-invalidation. Cost: one extra
-                    // /v3/guild/Returners fetch per /wv check whose payload does not
-                    // claim Returners; /wv check cadence is low.
+                    // Asked for every profile rather than only where the payload names Returners
+                    // (user.isInVets(), the gate to restore on removal): while Wynncraft's caches
+                    // catch up with a rejoin, the payload can name another guild. It costs one
+                    // extra /v3/guild/Returners fetch for a target outside Returners.
                     CompletableFuture<ReturnersRosterProbe.ReturnersMembership> returnersFuture =
                             (user != null)
                                     ? ReturnersRosterProbe.returnersMembership(synthUuid.id)
@@ -136,10 +109,8 @@ public final class UserInfoFetcher {
                     // <<< PATCH END: WYNN-STALE-WORKAROUND
                     // >>> PATCH BEGIN: WYNN-STALE-WORKAROUND (2026-07-11)
                     // Reason/Remove: see the first workaround block in this class.
-                    // Fire the roster crosscheck alongside returners + snapshot only when
-                    // the payload names a non-Returners guild (Returners is already
-                    // crosschecked via returnersFuture above). A null answer means none
-                    // was asked.
+                    // The roster of the guild the payload names, unless that is Returners, which
+                    // returnersFuture covers. A null answer means none was asked.
                     Guild payloadGuild = user != null ? user.getGuild() : null;
                     CompletableFuture<ReturnersRosterProbe.ReturnersMembership> otherGuildFuture =
                             (payloadGuild != null
@@ -149,17 +120,14 @@ public final class UserInfoFetcher {
                                             payloadGuild.getName(), synthUuid.id)
                                     : CompletableFuture.completedFuture(null);
                     // <<< PATCH END: WYNN-STALE-WORKAROUND
-                    // Render once all three have completed, so the joins below never block
-                    // whichever thread completed the last of them, such as the one that
-                    // delivers inbound WebSocket frames. An exceptional input skips the
-                    // render, as before.
+                    // Render once all three have completed, so the joins below never block the
+                    // thread that completed the last of them, which can be the one that delivers
+                    // inbound WebSocket frames. An exceptional input skips the render.
                     return CompletableFuture.allOf(returnersFuture, snapFuture, otherGuildFuture)
                             .thenApply(
                                     ignored -> {
-                                        // The roster helpers' 5s request timeout bounds the wait
-                                        // for response headers (in JDK 21's implementation, not
-                                        // the body read), and they report a failure as an
-                                        // UNKNOWN verdict, never as absence.
+                                        // A roster that could not be read comes back as UNKNOWN,
+                                        // never as absence.
                                         ReturnersRosterProbe.ReturnersMembership returners =
                                                 returnersFuture.join();
                                         ReturnersRosterProbe.ReturnersMembership otherGuild =

@@ -25,54 +25,32 @@ import org.wynnvets.mwe.anni.state.AnniWindows;
 import org.wynnvets.mwe.anni.zone.AnniZone;
 
 /**
- * Per-tick driver for the S4 player highlight overlay.
+ * Per-tick driver for the player highlight overlay.
  *
- * <p>Mirrors {@link org.wynnvets.mwe.anni.bossbar.VetsBossBarManager VetsBossBarManager}'s tick +
- * register conventions (subscribes {@link ClientTickEvents#END_CLIENT_TICK} once at init; catches
- * all per-tick exceptions to never break the render loop).</p>
- *
- * <p>Activation gate, all four required, <b>listed in the order
- * {@code gateHolds} actually evaluates them</b> — cheapest and most
- * commonly false first, so a silent-mode or toggles-off client never
- * touches the snapshot cache or the clock:</p>
+ * <p>The gate, in the order {@code gateHolds} checks it, so that a client with the feature off
+ * never reads the snapshot cache or the clock:</p>
  * <ol>
- *   <li>{@link AnniModeManager#current()} != {@link AnniMode#SILENT}</li>
- *   <li>At least one of {@link VetsConfigKeys#VETS_ANNI_OUTLINES_ENABLED} or
- *       {@link VetsConfigKeys#VETS_ANNI_NAMETAGS_ENABLED} is true (so users
- *       who want neither half see no S4 effect at all)</li>
- *   <li>Snapshot stamp epoch present AND {@code T-2h ≤ now ≤ T+30m}</li>
- *   <li>{@link AnniZone#isInZone(double, double)} returns true (or the
- *       debug {@link #forceInZone} override is on)</li>
+ *   <li>On Wynncraft.</li>
+ *   <li>{@link AnniModeManager#current()} is not {@link AnniMode#SILENT}.</li>
+ *   <li>{@link VetsConfigKeys#VETS_ANNI_OUTLINES_ENABLED} or
+ *       {@link VetsConfigKeys#VETS_ANNI_NAMETAGS_ENABLED} is on.</li>
+ *   <li>The snapshot has a stamp, and it is between T-2h and T+30m
+ *       ({@link AnniWindows#inHotWindow}).</li>
+ *   <li>The player is in the anni zone ({@link AnniZone#isInZone(double, double)}), or
+ *       {@link #forceInZone} is set.</li>
  * </ol>
  *
- * <p>While the gate holds, this ticker walks {@code level.players()} and for each player either
- * applies their registry-tier glow colour, while
- * {@link org.wynnvets.config.VetsConfigKeys#VETS_ANNI_OUTLINES_ENABLED VETS_ANNI_OUTLINES_ENABLED}
- * is on, or clears it to {@link com.wynntils.utils.colors.CustomColor#NONE CustomColor#NONE}.
- * The "anni nametag mode" flag {@link #isOutlineSuppressionActive()} flips true so the
- * {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} anni branch and
- * {@link org.wynnvets.mixin.client.EntityOutlineColorMixin EntityOutlineColorMixin}'s outsider
- * clobber become eligible on the same tick — each still checks its own config toggle, and the
- * gate needs only one of the two.</p>
+ * <p>The zone is an {@code AND} here but an {@code OR} for the boss bar: recolouring every nearby
+ * player is the most intrusive part of the anni UI, so it needs both the window and the zone.</p>
  *
- * <p>Tracks every username we've applied a non-NONE glow to so that when
- * the gate closes (or a player falls off the registry, or outlines are
- * turned off), the cleanup walk
- * resets only what we touched — vanilla / Wynntils entities the user
- * has their own reason to colour aren't disturbed.</p>
+ * <p>While the gate holds and outlines are on, every player in the registry gets their tier's glow
+ * colour. {@link #isOutlineSuppressionActive()} turns true on the same tick, which lets
+ * {@link org.wynnvets.mixin.client.NametagMixin NametagMixin}'s anni branch and
+ * {@link org.wynnvets.mixin.client.EntityOutlineColorMixin EntityOutlineColorMixin} act; each still
+ * checks its own config key.</p>
  *
- * <p>Spec window (per parent plan): T-2h to T+30m. ⚠️ <b>On the timer
- * axis this is the <em>wider</em> of the two</b> — T-2h opens half an
- * hour before the boss bar's T-90m. What makes the highlight gate the
- * stricter one is the conjunction, not the window: here in-zone is an
- * {@code AND}, whereas the bar activates on
- * {@code inWindow || AnniZone.isInZone(…)}. So the bar can appear out
- * of the window and highlights cannot, which is the intended asymmetry
- * — outline + nametag recolour on every nearby player is the
- * high-intrusiveness UI and is reserved for the strictest spec
- * interpretation. The old wording said "tighter" of the window itself,
- * which is the opposite of true and reads as a contradiction unless you
- * already know about the {@code AND}.</p>
+ * <p>Only glows set here are cleared, whether the gate closes, outlines are turned off or a player
+ * leaves the registry, so a glow from Wynntils or another mod is left alone.</p>
  */
 public final class AnniOutlineTicker {
 
@@ -84,10 +62,8 @@ public final class AnniOutlineTicker {
      *  {@code /wv debug tree anni zone enter|exit}. */
     private static volatile boolean forceInZone = false;
 
-    /** Usernames (lowercased) we've applied a glow colour to. Used so the
-     *  cleanup walk only clears entries we touched, not random other
-     *  entities' colours. {@link CopyOnWriteArraySet} for cheap iteration
-     *  without a lock; mutations are infrequent (per-tick at most). */
+    /** Lower-cased usernames that carry a glow colour set here. A {@link CopyOnWriteArraySet}
+     *  because the tick removes names while iterating. */
     private static final Set<String> appliedUsernames = new CopyOnWriteArraySet<>();
 
     private AnniOutlineTicker() {}
@@ -100,18 +76,15 @@ public final class AnniOutlineTicker {
         VetsLogger.debug("AnniOutlineTicker registered");
     }
 
-    /** {@code true} while the S4 activation gate holds. The two
-     *  behavioural readers are {@link org.wynnvets.mixin.client.EntityOutlineColorMixin
-     *  EntityOutlineColorMixin} (which zeroes an outsider's already-extracted {@code
-     *  state.outlineColor}) and {@link org.wynnvets.mixin.client.NametagMixin NametagMixin}'s anni
-     *  branch (to decide whether to recolour); two debug dumps also report it. */
+    /** {@code true} while the gate holds, with outlines, nametags or both turned on.
+     *  {@link org.wynnvets.mixin.client.EntityOutlineColorMixin EntityOutlineColorMixin} reads it
+     *  to drop outsiders' outlines, and {@link org.wynnvets.mixin.client.NametagMixin
+     *  NametagMixin} to recolour nametags. */
     public static boolean isOutlineSuppressionActive() {
         return suppressionActive;
     }
 
-    /** Debug entry — {@code /wv debug tree anni zone enter|exit} flips
-     *  this. When {@code true}, the ticker treats the player as
-     *  in-zone regardless of position. */
+    /** Sets the in-zone override, for {@code /wv debug tree anni zone enter|exit}. */
     public static void setForceInZone(boolean value) {
         forceInZone = value;
         VetsLogger.debug("AnniOutlineTicker.forceInZone = {}", value);
@@ -152,9 +125,8 @@ public final class AnniOutlineTicker {
         // The gate also holds for nametags alone; the glow itself is the outlines toggle's.
         boolean outlinesOn = VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED);
 
-        // Walk every player on the world; either apply the registry entry
-        // or clear any leftover glow we previously applied. Don't touch
-        // entities we never coloured.
+        // Apply the registry entry, or clear a glow we applied earlier. Entities we never
+        // coloured are left alone.
         Set<String> stillApplied = new HashSet<>();
         for (AbstractClientPlayer other : level.players()) {
             if (other == player) continue;
@@ -167,15 +139,12 @@ public final class AnniOutlineTicker {
                 ext.setGlowColor(entry.outlineColor());
                 stillApplied.add(key);
             } else if (appliedUsernames.contains(key)) {
-                // Was coloured by us last tick but is no longer on a vets
-                // party, outlines were turned off, or it fell out of render
-                // range and came back — restore default.
+                // Coloured by us last tick, but off the registry now, or outlines were turned off.
                 ext.setGlowColor(CustomColor.NONE);
             }
         }
-        // Drop usernames that didn't appear in this tick's walk (the player
-        // left render range or logged off). If they reappear later, the
-        // registry rebuild handles them.
+        // Forget names that got no glow this tick, such as a player who left render range. If
+        // they come back, the walk above colours them again.
         for (String prev : appliedUsernames) {
             if (!stillApplied.contains(prev)) {
                 appliedUsernames.remove(prev);
@@ -217,9 +186,7 @@ public final class AnniOutlineTicker {
             appliedUsernames.clear();
             return;
         }
-        // For every player we previously coloured, reset their glow to
-        // NONE. Iterate the world's player list rather than calling
-        // setGlowColor on stale entity refs.
+        // Walk the level's current players rather than keeping entity references, which go stale.
         for (AbstractClientPlayer other : level.players()) {
             String name = other.getGameProfile().name();
             if (name == null) continue;

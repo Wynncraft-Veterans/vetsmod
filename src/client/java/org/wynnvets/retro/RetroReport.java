@@ -14,14 +14,10 @@ import org.wynnvets.retro.manifest.RetroSource;
 import org.wynnvets.retro.rules.TextureDecision;
 
 /**
- * What one generation of the retro pack did: the Wynncraft pack it was built over, the sources
- * it could read, how many files each rule emitted and how many textures each kind of keep left
- * alone, the {@code wynncraft_copies} it wrote, the items whose vanilla definition it copied for
- * {@code gear_box_icons}, the items it generated and the {@code image_edits} fills it painted,
- * every rule it could not apply, an {@code image_edits} fill its palette guard refused among
- * them, and what it looked at and decided ({@link Seen}). The generator builds one per
- * generation; {@link RetroModeManager#lastReport()} keeps the latest, which
- * {@code /wv debug trigger retroDump} summarises and {@code /wv debug tree retro report} writes out in full.
+ * What one generation of the retro pack did: what it was built over, what each rule wrote or left
+ * alone, and the rules it could not apply. {@link RetroModeManager#lastReport()} keeps the latest,
+ * which {@code /wv debug trigger retroDump} summarises and {@code /wv debug tree retro report}
+ * writes out in full.
  *
  * @param wynncraftPack the id of the Wynncraft pack the retro pack sits above
  * @param sources the sources that were present, in {@link RetroSource} order
@@ -29,13 +25,13 @@ import org.wynnvets.retro.rules.TextureDecision;
  * @param wynncraftCopies the {@code wynncraft_copies} textures written, by their {@code vetsmod}
  *     ids
  * @param copiedItems the items, such as {@code minecraft:bow}, whose vanilla item definition was
- *     copied for {@code gear_box_icons}, to
- *     {@link org.wynnvets.retro.rules.RetroAssetIds#itemDefinitionCopy
- *     RetroAssetIds.itemDefinitionCopy}
+ *     copied for {@code gear_box_icons}, to {@link
+ *     org.wynnvets.retro.rules.RetroAssetIds#itemDefinitionCopy RetroAssetIds.itemDefinitionCopy}
  * @param generatedItems the item definitions written for {@code accessory_tiers} and
  *     {@code outlined_icons}, by their {@code vetsmod} ids
  * @param imageEdits the rectangles {@code image_edits} painted, in {@code retro.yml}'s order, by
- *     the id of the texture written with them; a fill its palette guard refused is not among them
+ *     the id of the texture written with them; a fill its palette guard refused is in
+ *     {@code skipped} instead
  * @param skipped one line per rule that could not be applied, such as an alias whose target no
  *     source has, in the order the generator met them
  * @param partsOff the parts it left out, which explains a low count or a row that decided nothing
@@ -72,9 +68,9 @@ public record RetroReport(
     }
 
     /**
-     * What a generation looked at and decided, beyond what it counts. The report command keeps
-     * the expensive work for itself: it measures nothing here, and reads the packs again only
-     * when it is asked ({@code org.wynnvets.debug.retro.RetroAudit}).
+     * What a generation looked at and decided, beyond what it counts, for
+     * {@code /wv debug tree retro report}. Whatever that report measures itself is not here, so a
+     * generation pays nothing for it.
      *
      * @param textures every texture the generation decided, with its decision after
      *     {@code layer_groups}, in id order
@@ -167,11 +163,10 @@ public record RetroReport(
     }
 
     /**
-     * The report on one line, as the log and {@code /wv debug trigger retroDump} show it: each count by
-     * name, the number skipped, the time taken, the Wynncraft pack and any parts left out.
-     *
-     * @return the summary, such as {@code same_name=1180 aliases=41 ... skipped=2, 930 ms over
-     *     wynntils_preloaded/<sha1>, parts off: mobs, hud}
+     * The report on one line, as the log and {@code /wv debug trigger retroDump} show it: each
+     * count by name, the number skipped, the time taken, the Wynncraft pack and any parts left out,
+     * such as {@code same_name=1180 aliases=41 ... skipped=2, 930 ms over
+     * wynntils_preloaded/<sha1>, parts off: mobs, hud}.
      */
     public String summary() {
         StringBuilder line = new StringBuilder();
@@ -191,11 +186,7 @@ public record RetroReport(
                 .toString();
     }
 
-    /**
-     * The parts left out, for a line of text.
-     *
-     * @return their names separated by commas; empty for none
-     */
+    /** The names of the parts left out, separated by commas; empty for none. */
     public String partsOffNames() {
         return RetroPart.names(partsOff, ", ");
     }

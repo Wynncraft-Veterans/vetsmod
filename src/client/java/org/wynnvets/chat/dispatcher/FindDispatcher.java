@@ -16,22 +16,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Handles {@code /find} batch lookups, serialized on the shared dispatch executor
- * so they never interleave with {@code /msg} fanout.
- *
- * <p>{@link #enqueueFindBatch} is called directly by callers outside this package (not
- * through {@link DispatchCoordinator}); {@link DispatchCoordinator}'s dispatch pass then
- * runs each queued batch. This class's suppression hook,
- * {@link #shouldSuppressFindResponse}, is reached from
- * {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin} through
- * {@link DispatchCoordinator#shouldSuppressFindResponse}.</p>
+ * Runs batches of {@code /find} lookups on {@link DispatchCoordinator}'s dispatch thread, and
+ * recognises each reply, so it can be hidden and the next lookup sent.
  */
 public final class FindDispatcher {
 
-    /**
-     * Sentinel server value this dispatcher records when a {@code /find} reply says the
-     * player is on a private server.
-     */
+    /** The server value recorded when {@code /find} says the player is on a private server. */
     public static final String PRIVATE_SERVER = "PRIVATE";
 
     static final ConcurrentLinkedQueue<FindBatch> FIND_BATCH_QUEUE = new ConcurrentLinkedQueue<>();
@@ -45,15 +35,13 @@ public final class FindDispatcher {
     // ──────────────────────────── Public API ────────────────────────────
 
     /**
-     * Enqueues a batch of {@code /find} lookups to run on the shared dispatch executor.
-     * The lookups are driven from the same single dispatch thread as {@code /msg}
-     * fan-out, so the two never interleave; see {@link DispatchCoordinator} for how a
-     * dispatch pass orders them. Completes the caller-supplied {@code resultFuture} with
-     * a map of username → lower-cased server name, {@link #PRIVATE_SERVER} for a private
-     * server, or {@code null} otherwise (for example, the player is reported offline or
-     * no matching reply arrives in time). A null or empty list, or no local player,
-     * completes it with an empty map; an exception while the batch runs completes it
-     * exceptionally.
+     * Queues a batch of {@code /find} lookups for the shared dispatch thread
+     * ({@link DispatchCoordinator} has the order).
+     *
+     * <p>{@code resultFuture} completes with username to server: the lower-cased server name,
+     * {@link #PRIVATE_SERVER}, or {@code null} when the player is offline or no reply came in
+     * time. With no names or no local player it completes with an empty map, and with the
+     * exception if the batch throws.</p>
      */
     public static void enqueueFindBatch(
             List<String> usernames, CompletableFuture<Map<String, String>> resultFuture) {
@@ -68,10 +56,7 @@ public final class FindDispatcher {
 
     // ──────────────────────────── Find-batch dispatch ────────────────────────────
 
-    /**
-     * Processes a single /find batch: sends {@code /find <username>} for each name,
-     * waits for the server response, and collects results into the future.
-     */
+    /** Looks up each name of a batch in turn, then completes its future. */
     static void processFindBatch(FindBatch batch) {
         Minecraft minecraft = McUtils.mc();
         LocalPlayer player = minecraft.player;
@@ -93,10 +78,8 @@ public final class FindDispatcher {
     }
 
     /**
-     * Sends {@code /find <username>} and waits for the server response.
-     * Returns the server name, lower-cased as matched (e.g. {@code "as25"}),
-     * {@link #PRIVATE_SERVER} for a private server, or {@code null} otherwise (for
-     * example, the player is reported offline or no matching reply arrives in time).
+     * Sends one {@code /find} on the render thread and waits for its reply. Returns the value
+     * {@link #enqueueFindBatch} documents.
      */
     private static String tryFindUser(Minecraft minecraft, LocalPlayer player, String username) {
         CountDownLatch submitted = new CountDownLatch(1);
@@ -141,9 +124,8 @@ public final class FindDispatcher {
     }
 
     /**
-     * Blocks until the find-response system signals that the server responded to a
-     * {@code /find} command, or until {@link #FIND_RESPONSE_WAIT_MS} passes or the wait
-     * is interrupted, in which case it returns {@code null}.
+     * Blocks until the chat hook signals the reply, else {@code null} after
+     * {@link #FIND_RESPONSE_WAIT_MS}.
      */
     private static String waitForFindResponse(String usernameLower) {
         long deadline = System.currentTimeMillis() + FIND_RESPONSE_WAIT_MS;
@@ -184,18 +166,11 @@ public final class FindDispatcher {
         }
     }
 
-    // ──────────────────────────── Find-response suppression (direct caller: DispatchCoordinator)
-    // ────────────────────────────
+    // ──────────────────────────── Find-response suppression ────────────────────────────
 
     /**
-     * Reached from {@link org.wynnvets.mixin.client.chat.ChatLogMixin ChatLogMixin} on the render
-     * thread for incoming chat messages that reach its system-message hooks
-     * ({@code ChatComponent#addServerSystemMessage} and {@code #addClientSystemMessage}) and are
-     * not consumed by one of the
-     * suppression checks it runs before this one. Matches {@code /find} response lines,
-     * suppresses them from display, and signals the dispatch thread with the result.
-     *
-     * @return {@code true} if the message was consumed (should be suppressed)
+     * Whether an incoming line is the reply to the {@code /find} being awaited, which the chat
+     * hook then hides. Runs on the render thread and signals the dispatch thread.
      */
     public static boolean shouldSuppressFindResponse(String message) {
         AwaitingFindResponse awaiting = awaitingFindResponse;
@@ -256,19 +231,12 @@ public final class FindDispatcher {
     }
 
     /**
-     * Strips {@code §x} formatting codes and PUA/surrogate characters for reliable
-     * text matching against Wynncraft server responses.
+     * Reduces a {@code /find} reply to its prose for matching: no {@code §x} codes, no invisible
+     * characters.
      *
-     * <p><b>Deliberately wider than
-     * {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int)
-     * PillCodec.isCustomGlyph}.</b> It adds {@code SURROGATE} and {@code FORMAT},
-     * and its {@code UNASSIGNED} clause carries no plane bound — so it
-     * also drops unassigned codepoints the canonical predicate keeps: those
-     * inside the BMP and, outside it, those in the planes Unicode allocates in,
-     * such as an emoji newer than the JDK. That is the point: this normalises
-     * a {@code /find} response down to its prose before matching, and nothing
-     * downstream reads a codepoint. Narrowing it to the canonical predicate would
-     * change what {@code /find} recognises. Pinned by {@code FindDispatcherTest}.</p>
+     * <p>Wider than {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int) PillCodec.isCustomGlyph}
+     * on purpose: nothing reads a codepoint after this, so every surrogate, format and unassigned
+     * one goes too.</p>
      */
     // Package-private for unit tests. See FindDispatcherTest.
     static String stripFormattingAndPua(String text) {

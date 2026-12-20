@@ -58,20 +58,14 @@ public enum RetroPart {
         this.yamlName = yamlName;
     }
 
-    /**
-     * The part's name in {@code retro.yml} and in the stored setting.
-     *
-     * @return the name, lowercase
-     */
+    /** The part's name in {@code retro.yml} and in the stored setting. */
     public String yamlName() {
         return yamlName;
     }
 
     /**
-     * Looks a part up by its name. The match is exact.
-     *
-     * @param yamlName the name, which may be {@code null}
-     * @return the part, or {@code null} for {@code null} or a name this client does not know
+     * The part {@code retro.yml} calls {@code yamlName}, matched exactly; {@code null} for
+     * {@code null} or a name this client does not know.
      */
     public static RetroPart fromYaml(String yamlName) {
         for (RetroPart part : values()) {
@@ -83,29 +77,24 @@ public enum RetroPart {
     }
 
     /**
-     * Looks a part up by what a player or the stored setting spells, whatever its case or spacing.
-     *
-     * @param name the name
-     * @return the part, or {@code null} for a name this client does not know
+     * The part a player or the stored setting calls {@code name}, whatever its case or spacing;
+     * {@code null} for a name this client does not know.
      */
     public static RetroPart fromName(String name) {
         return fromYaml(name.strip().toLowerCase(Locale.ROOT));
     }
 
     /**
-     * Every part, the state of a setting nobody has touched.
-     *
-     * @return an unmodifiable set, in declaration order
+     * Every part, the state of a setting nobody has touched, as an unmodifiable set in declaration
+     * order.
      */
     public static Set<RetroPart> all() {
         return ALL;
     }
 
     /**
-     * The parts left when some are taken away.
-     *
-     * @param taken the parts to leave out
-     * @return an unmodifiable set, in declaration order
+     * The parts left when {@code taken} are taken away, as an unmodifiable set in declaration
+     * order.
      */
     public static Set<RetroPart> allBut(Set<RetroPart> taken) {
         EnumSet<RetroPart> rest = EnumSet.allOf(RetroPart.class);
@@ -132,21 +121,15 @@ public enum RetroPart {
     }
 
     /**
-     * Writes the stored setting.
-     *
-     * @param off the parts turned off
-     * @return their names in declaration order, separated by commas; empty for none
+     * The stored setting for the parts turned off: their names in declaration order, separated by
+     * commas; empty for none.
      */
     public static String formatOff(Set<RetroPart> off) {
         return names(off, ",");
     }
 
     /**
-     * Joins parts' names.
-     *
-     * @param parts the parts
-     * @param separator what goes between two names
-     * @return their names in declaration order; empty for none
+     * The parts' names in declaration order, with {@code separator} between two; empty for none.
      */
     public static String names(Collection<RetroPart> parts, String separator) {
         return EnumSet.allOf(RetroPart.class).stream()

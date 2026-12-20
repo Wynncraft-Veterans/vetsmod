@@ -36,28 +36,21 @@ public enum RetroSource {
     }
 
     /**
-     * The source's name in {@code retro.yml}.
-     *
-     * @return the name: a version such as {@code 1.7.10} for an old client, else lowercase
+     * The source's name in {@code retro.yml}: a version such as {@code 1.7.10} for an old client,
+     * else lowercase.
      */
     public String yamlName() {
         return yamlName;
     }
 
-    /**
-     * Whether this is an old Minecraft client, whose files each player downloads from Mojang.
-     *
-     * @return {@code true} for the {@code old_clients} versions
-     */
+    /** Whether this is an old Minecraft client, whose files each player downloads from Mojang. */
     public boolean oldClient() {
         return oldClient;
     }
 
     /**
-     * Looks a source up by its name in {@code retro.yml}. The match is exact.
-     *
-     * @param yamlName the name from the file, which may be {@code null}
-     * @return the source, or {@code null} for {@code null} or a name this client does not know
+     * The source {@code retro.yml} calls {@code yamlName}, matched exactly; {@code null} for
+     * {@code null} or a name this client does not know.
      */
     public static RetroSource fromYaml(String yamlName) {
         for (RetroSource source : values()) {

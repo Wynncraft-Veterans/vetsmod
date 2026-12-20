@@ -81,24 +81,12 @@ final class ModelJson {
         return value != null && value.startsWith("#");
     }
 
-    /**
-     * A model that only names a parent.
-     *
-     * @param parent the parent's model id
-     * @return the file's bytes
-     */
+    /** A model that only names a parent. */
     static byte[] parentOnly(String parent) {
         return bytes(model(parent));
     }
 
-    /**
-     * A model that names a parent and fills one of its texture slots.
-     *
-     * @param parent the parent's model id
-     * @param slot the slot, such as {@code art}
-     * @param texture the texture id that fills it
-     * @return the file's bytes
-     */
+    /** A model that names a parent and fills one of its texture slots, such as {@code art}. */
     static byte[] withTexture(String parent, String slot, String texture) {
         JsonObject textures = new JsonObject();
         textures.addProperty(slot, texture);
@@ -107,22 +95,12 @@ final class ModelJson {
         return bytes(json);
     }
 
-    /**
-     * A flat item model drawing one texture.
-     *
-     * @param texture the texture id
-     * @return the file's bytes
-     */
+    /** A flat item model drawing one texture. */
     static byte[] generatedItem(String texture) {
         return withTexture(ITEM_GENERATED, "layer0", texture);
     }
 
-    /**
-     * An item definition that draws one model.
-     *
-     * @param model the model id
-     * @return the file's bytes
-     */
+    /** An item definition that draws one model. */
     static byte[] itemDefinition(String model) {
         JsonObject drawn = new JsonObject();
         drawn.addProperty("type", "minecraft:model");

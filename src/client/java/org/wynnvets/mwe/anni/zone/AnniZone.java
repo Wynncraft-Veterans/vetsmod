@@ -18,17 +18,11 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.HttpClients;
 
 /**
- * Cached fetcher for the anni zone — the union of 48-block discs
- * centred at the {@code location} of event {@code a63b2c02} on
- * {@code https://api.wynncraft.com/v3/map/world-events}.
+ * The anni zone: 48-block circles around the locations that Wynncraft's
+ * {@code https://api.wynncraft.com/v3/map/world-events} lists for event {@code a63b2c02},
+ * refreshed every 60 s.
  *
- * <p>Spec §3.1.1.3 / §3.1.1.4 gate the T-5m boss-bar countdown variant
- * on "When in the anni zone", and S4/S5 will gate outline overrides
- * + zone-line rendering on the same predicate. Centralising the disc
- * test here keeps S3..S5 from each rolling their own world-events
- * parser.</p>
- *
- * <p>API response shape (probed live 2026-06-16):
+ * <p>The part of the response that is read (probed 2026-06-16):</p>
  * <pre>
  * [
  *   {
@@ -45,26 +39,19 @@ import org.wynnvets.util.HttpClients;
  *   }, ...
  * ]
  * </pre>
- * Each location's {@code event} sub-object is the centre we test
- * against. The API also reports {@code radius: 48} — same as the spec —
- * so we trust the spec value as the source of truth in case the API
- * later drifts.</p>
  *
- * <p>Refresh cadence: 60 s. Stale-fallback: on fetch error we keep the
- * previous centres so a transient API blip never collapses zone
- * detection to "always out". On cold-start failure, {@link #isInZone}
- * returns {@code false} (= player never in zone), so the boss-bar
- * countdown variant falls back to the assigned/seeking text rather
- * than erroneously claiming the player is in the zone.</p>
+ * <p>{@code event} is the centre. The radius comes from the spec, not from the response, which
+ * agrees with it today.</p>
+ *
+ * <p>A failed or empty refresh keeps the previous centres, so an API blip doesn't throw everyone
+ * out of the zone. Before the first successful one, nobody is in it.</p>
  */
 public final class AnniZone {
 
     private static final String API_URL = "https://api.wynncraft.com/v3/map/world-events";
     private static final String ANNI_INTERNAL_NAME = "a63b2c02";
 
-    /** Disc radius per spec — 48 blocks (matches the live API value as
-     *  of 2026-06-16; kept as a spec-anchored constant in case the API
-     *  drifts). */
+    /** Disc radius in blocks, from the spec. */
     private static final double DISC_RADIUS = 48.0;
 
     private static final double DISC_RADIUS_SQ = DISC_RADIUS * DISC_RADIUS;
@@ -72,25 +59,8 @@ public final class AnniZone {
     private static final long REFRESH_INTERVAL_SECONDS = 60L;
     private static final long HTTP_TIMEOUT_SECONDS = 10L;
 
-    /**
-     * Built once for the process. {@link #refresh()} used to build one per 60 s
-     * tick &mdash; a fresh connection pool and selector thread every time, with no
-     * keep-alive reuse between ticks.
-     *
-     * <p>The 10 s connect timeout is this fetcher's own, as is the absence of an
-     * HTTP-version pin: the world-events endpoint negotiates HTTP/2 today and
-     * nothing here asks it not to. Both differ deliberately from the 5 s /
-     * {@code HTTP_1_1} chain the mod's other fetchers build.</p>
-     *
-     * <p>Construction now runs in {@code <clinit>}, outside {@link #refresh()}'s
-     * try/catch: a build failure is an {@link ExceptionInInitializerError} rather
-     * than a debug line with the previous centres retained. That is not a new kind
-     * of hazard: every other {@code HttpClient} in the mod is built unguarded too.
-     * {@link org.wynnvets.util.HttpClients HttpClients} builds the shared one in
-     * its own {@code <clinit>}, which is what every other {@code HTTP_CLIENT}
-     * field reaches; {@link org.wynnvets.api.WsClient WsClient} builds its own in a
-     * constructor.</p>
-     */
+    /** Not {@link HttpClients#standard()}: this endpoint gets a 10 s connect timeout and no HTTP
+     *  version pin. */
     private static final HttpClient HTTP_CLIENT =
             HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(HTTP_TIMEOUT_SECONDS))
@@ -109,16 +79,13 @@ public final class AnniZone {
 
     private AnniZone() {}
 
-    /** Start the periodic fetcher. Idempotent. Runs an initial pull
-     *  immediately so cold-start isn't gated on the 60 s interval. */
+    /** Starts the poller, whose first pull runs at once. Idempotent. */
     public static void start() {
         if (SERVICE.start()) VetsLogger.debug("AnniZone started");
     }
 
-    /** Predicate: is the given block-space (x, z) within any cached
-     *  anni-zone disc? Returns {@code false} when the cache is cold —
-     *  the boss-bar countdown variant prefers the assigned/seeking
-     *  fallback over a false-positive zone claim. */
+    /** Whether block position (x, z) is inside the anni zone. Also {@code false} before the first
+     *  successful fetch. */
     public static boolean isInZone(double x, double z) {
         if (cold) return false;
         for (DiscCentre c : centres) {
@@ -129,31 +96,13 @@ public final class AnniZone {
         return false;
     }
 
-    /**
-     * {@code true} until the first successful fetch lands.
-     *
-     * <p>⚠️ <b>Nothing gates on this today.</b> The Javadoc used to say it was
-     * "exposed so S4/S5 consumers can choose to gate their stronger overrides
-     * (outlines, ghosts prompt) on a warm cache" — no outline or ghosts-prompt
-     * class calls it, and none ever has. Its one caller is
-     * {@link org.wynnvets.debug.DebugCommands DebugCommands}' zone dump, which
-     * prints it. The affordance is real, reachable and arguably still worth
-     * having; the documented consumer was aspirational. Kept and re-described
-     * rather than deleted, because deleting a method is a code change.</p>
-     *
-     * <p>The reason a consumer <em>might</em> want it is unchanged and still
-     * sound: {@link #isInZone} answers {@code false} while cold, which is
-     * indistinguishable from a genuine "not in the zone", so a surface that
-     * would rather do nothing than guess can ask this first.</p>
-     */
+    /** {@code true} until the first successful fetch. Tells a {@code false} from {@link #isInZone}
+     *  that means "unknown" from one that means "outside"; only the zone dump asks. */
     public static boolean isCold() {
         return cold;
     }
 
-    /** S5 — snapshot of the cached disc set so the zone-line renderer can
-     *  iterate centres without re-querying the API. Returns an immutable
-     *  snapshot; centres are (x, z) only because the spec treats the zone
-     *  as a 2D circle (y is irrelevant). Empty when cold. */
+    /** The cached discs, as an immutable copy. Empty before the first successful fetch. */
     public static List<Disc> getDiscs() {
         List<DiscCentre> snap = centres;
         if (snap.isEmpty()) return Collections.emptyList();
@@ -164,9 +113,8 @@ public final class AnniZone {
         return Collections.unmodifiableList(out);
     }
 
-    /** Immutable public view of a single zone disc — centre (x, z) + radius
-     *  in blocks. Consumed by S5's zone-line renderer and by
-     *  {@link org.wynnvets.debug.DebugCommands DebugCommands}' {@code zoneLinesDump}. */
+    /** One zone disc: centre (x, z) and radius in blocks. Flat, since the zone has no height
+     *  limit. */
     public static final class Disc {
         private final double x;
         private final double z;
@@ -215,7 +163,7 @@ public final class AnniZone {
             cold = false;
             VetsLogger.debug("AnniZone refresh: {} centre(s)", parsed.size());
         } catch (Exception e) {
-            // Stale-fallback: retain previous centres on transient failure.
+            // The previous centres stay.
             VetsLogger.debug("AnniZone refresh failed: {}", e.getMessage());
         }
     }
@@ -260,8 +208,7 @@ public final class AnniZone {
         return result;
     }
 
-    /** Immutable (x, z) pair — y is irrelevant since the spec describes
-     *  the zone as 48-block circles (not spheres). */
+    /** Centre of one disc. */
     private static final class DiscCentre {
         final double x;
         final double z;

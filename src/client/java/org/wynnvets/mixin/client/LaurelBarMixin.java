@@ -51,7 +51,7 @@ public class LaurelBarMixin {
                 : badges;
     }
 
-    // Name-only target, kept from when the descriptor's Minecraft types needed remapping.
+    // Matched by name alone; RenderUtils has one renderLeaderboardBadge.
     @WrapOperation(
             method = "drawBadges",
             require = 0,

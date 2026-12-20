@@ -104,11 +104,7 @@ final class RetroHudReadings {
         manaNumber = bar.manaNumber();
     }
 
-    /**
-     * Notes that an action bar arrived, changed or not.
-     *
-     * @param millis the time, in milliseconds
-     */
+    /** Notes that an action bar arrived, changed or not, at a time in milliseconds. */
     void heard(long millis) {
         heard = true;
         heardMillis = millis;
@@ -146,22 +142,12 @@ final class RetroHudReadings {
         return fresh(millis) ? bubbles : NO_ROW;
     }
 
-    /**
-     * The health number's glyphs.
-     *
-     * @param millis the time, in milliseconds
-     * @return them, or {@code null} with none to draw
-     */
+    /** The health number's glyphs at a time in milliseconds, or {@code null} with none to draw. */
     String healthNumber(long millis) {
         return fresh(millis) ? healthNumber : null;
     }
 
-    /**
-     * The mana number's glyphs.
-     *
-     * @param millis the time, in milliseconds
-     * @return them, or {@code null} with none to draw
-     */
+    /** The mana number's glyphs at a time in milliseconds, or {@code null} with none to draw. */
     String manaNumber(long millis) {
         return fresh(millis) ? manaNumber : null;
     }

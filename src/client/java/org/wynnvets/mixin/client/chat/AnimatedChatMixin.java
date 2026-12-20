@@ -14,28 +14,12 @@ import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 
 /**
- * Intercepts chat message display-queue insertion to replace static
- * {@link FormattedCharSequence}s with {@link AnimatedGradientSequence}
- * wrappers. Every newly inserted line is wrapped, and each wrapper is built
- * from {@link AnimatedGradientSequence#effectiveDefaultStart()},
- * {@link AnimatedGradientSequence#effectiveDefaultEnd()} (both honour
- * {@code colorBlindMode}) and
- * {@link AnimatedGradientSequence#DEFAULT_CYCLE_TIME_MS}. The mixin does not
- * read the config {@link AnimatedGradientSequence#beginAnimation} sets, so
- * colours passed there never reach these wrappers. A wrapper recolours only
- * characters carrying a marker colour; everything else passes through
- * unchanged. The two colours a wrapper is built from are used for
- * {@link AnimatedGradientSequence#MARKER_COLOR} characters only: a character
- * marked {@link AnimatedGradientSequence#GREY_MARKER_COLOR} — which
- * {@code ListFetcher} applies to supporters inside a grey-coloured list — is
- * recoloured from {@link AnimatedGradientSequence#effectiveGreyStart()} /
- * {@link AnimatedGradientSequence#effectiveGreyEnd()} instead, whatever the
- * wrapper was built with.
+ * Wraps each chat line in an {@link AnimatedGradientSequence} as it enters the display queue.
+ * The wrapper animates the characters that carry one of its marker colours and passes the rest
+ * through unchanged, so every line gets one.
  *
- * <p>New {@code GuiMessage.Line} entries are created at the beginning of
- * {@code trimmedMessages} (via {@code addFirst}). We record the first
- * pre-existing line before processing, then count forward to it afterwards
- * to find and replace the newly inserted entries.</p>
+ * <p>New {@code GuiMessage.Line} entries go in at the front of {@code trimmedMessages}, so the
+ * line that was first before the insertion marks where the new ones end.</p>
  */
 @Mixin(ChatComponent.class)
 public class AnimatedChatMixin {
@@ -64,7 +48,6 @@ public class AnimatedChatMixin {
             }
         }
 
-        // New lines are inserted at the front of the list (addFirst).
         for (int i = 0; i < added; i++) {
             GuiMessage.Line old = trimmedMessages.get(i);
             FormattedCharSequence animated =

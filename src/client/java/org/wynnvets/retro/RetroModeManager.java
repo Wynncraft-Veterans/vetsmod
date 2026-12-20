@@ -22,34 +22,28 @@ import org.wynnvets.retro.pack.RetroPackInjector;
  * The retro mode's state: whether the player turned it on, whether the retro pack is drawn right
  * now, and whether a failure has stopped it for the session.
  *
- * <p>The setting is {@link VetsConfigKeys#RETRO_TEXTURES}, and only {@link #setEnabled} writes it,
- * because a change shows only after a resource reload, which that method starts. The pack itself
- * is added to each reload by
- * {@link org.wynnvets.retro.pack.RetroPackInjector RetroPackInjector}, which reports back here:
- * when a reload starts, when one with a non-empty retro pack in it has finished
+ * <p>The setting is {@link VetsConfigKeys#RETRO_TEXTURES}; only {@link #setEnabled} writes it,
+ * because a change shows only after the resource reload that method starts. {@link
+ * org.wynnvets.retro.pack.RetroPackInjector RetroPackInjector} adds the pack to each reload and
+ * reports back here when a reload starts, when one with a non-empty retro pack has finished
  * ({@link #isPackLive()}), and when a generation, or a reload with such a pack in it, failed
  * ({@link #latch}).</p>
  *
- * <p>The latch is the guard against a retro failure costing the player their resource packs.
- * Minecraft answers a failed reload by deselecting every pack and saving {@code options.txt}, so
- * once anything retro has gone wrong this session, no further reload gets a retro pack, and the
- * Wynntils settings retro changed go back ({@link WynntilsConfigOverrides}). A retro whose Wynntils
- * listeners could not register latches too
+ * <p>The latch protects the player's resource packs: Minecraft answers a failed reload by
+ * deselecting every pack and saving {@code options.txt}, so after either failure no further reload
+ * gets a retro pack, and the Wynntils settings retro changed go back
+ * ({@link WynntilsConfigOverrides}). Wynntils listeners that could not register latch it too
  * ({@link org.wynnvets.listeners.WynntilsEventListener#register() WynntilsEventListener.register}),
- * since it would draw only some of what it means to. It holds until the game restarts; the setting
- * is left as it was, so the next launch tries again.</p>
+ * since retro would draw only some of what it means to. It holds until the game restarts; the
+ * setting is left as it was, so the next launch tries again.</p>
  *
- * <p>The fields are read on the render thread and written from the reload's threads too, so each
- * is volatile. The live flag and the reload count change together, under the class lock, so a
- * reload that finishes late cannot mark the next one live.</p>
+ * <p>The fields are read on the render thread and written from the reload's threads too, so each is
+ * volatile. The live flag and the reload count change together, under the class lock, so a reload
+ * that finishes late cannot mark the next one live.</p>
  *
- * <p>It also keeps what the code that draws reads: the rule file, parsed once a session
- * ({@link #manifest()}), the latest generation's report ({@link #lastReport()}), which
- * {@link LivePack} answers from while the pack is live ({@link #liveReport()}), and the parts of
- * retro that are on ({@link #partsOn()}).</p>
- *
- * <p>It starts retro's downloads too, at start-up and when retro is turned on
- * ({@link #startDownloads}), and reloads once the old clients' files arrive.</p>
+ * <p>It also keeps what the code that draws reads (the rule file, {@link #manifest()}; the latest
+ * generation's report, {@link #lastReport()}; the parts that are on, {@link #partsOn()}), and
+ * starts retro's downloads ({@link #startDownloads}).</p>
  */
 public final class RetroModeManager {
 
@@ -68,7 +62,7 @@ public final class RetroModeManager {
     /** The rule file as {@link #manifest()} parsed it, or {@code null} before its first call. */
     private static volatile RetroManifest manifest;
 
-    /** The parts that are on, or {@code null} before the first ask; written under the class lock. */
+    /** The parts on, or {@code null} before the first ask; written under the class lock. */
     private static volatile Set<RetroPart> partsOn;
 
     private RetroModeManager() {}
@@ -90,20 +84,12 @@ public final class RetroModeManager {
         LATCHED
     }
 
-    /**
-     * Whether the player has turned retro textures on.
-     *
-     * @return {@link VetsConfigKeys#RETRO_TEXTURES}
-     */
+    /** Whether the player has turned retro textures on. */
     public static boolean isEnabled() {
         return VetsConfig.get(VetsConfigKeys.RETRO_TEXTURES);
     }
 
-    /**
-     * Whether the next reload gets a retro pack: on, and not stopped for the session.
-     *
-     * @return {@code true} when enabled and not latched
-     */
+    /** Whether the next reload gets a retro pack: on, and not stopped for the session. */
     public static boolean isActive() {
         return isEnabled() && latchReason == null;
     }
@@ -111,10 +97,8 @@ public final class RetroModeManager {
     /**
      * Whether retro art is drawn right now: the last reload to finish included a retro pack with
      * files in it. A reload clears this as it starts, so it is {@code false} while one runs.
-     * Anything retro draws on top of Wynncraft's own art gates on this, so it never paints over
-     * art the pack did not replace.
-     *
-     * @return {@code true} while a non-empty retro pack is loaded
+     * Anything retro draws on top of Wynncraft's own art gates on this, so it never paints over art
+     * the pack did not replace.
      */
     public static boolean isPackLive() {
         return packLive;
@@ -126,19 +110,16 @@ public final class RetroModeManager {
      * loaded in singleplayer. A mixin that runs on every server asks this before it acts, as
      * Wynntils' events do not reach it there. It is cheap, and safe before the client has started,
      * when the answer is {@code false}.
-     *
-     * @return {@code true} while {@link #isPackLive()} and Wynntils says the game is on Wynncraft
      */
     public static boolean isLiveOnWynncraft() {
         return packLive && ServerConnectionListener.onWynncraft();
     }
 
     /**
-     * The parts of retro that are on: every part but those {@link VetsConfigKeys#RETRO_PARTS_OFF}
-     * names. It is read from the setting once, and after that only {@link #setPartsOff} changes
-     * it, because a slot asks every frame. A setting that cannot be read leaves every part on.
-     *
-     * @return an unmodifiable set
+     * The parts of retro that are on, unmodifiable: every part but those
+     * {@link VetsConfigKeys#RETRO_PARTS_OFF} names. It is read from the setting once, and after
+     * that only {@link #setPartsOff} changes it, because a slot asks every frame. A setting that
+     * cannot be read leaves every part on.
      */
     public static Set<RetroPart> partsOn() {
         Set<RetroPart> known = partsOn;
@@ -157,33 +138,17 @@ public final class RetroModeManager {
         }
     }
 
-    /**
-     * Whether a part of retro is on, whether or not retro is.
-     *
-     * @param part the part
-     * @return whether it is in {@link #partsOn()}
-     */
+    /** Whether a part of retro is on, whether or not retro is. */
     public static boolean isPartOn(RetroPart part) {
         return partsOn().contains(part);
     }
 
-    /**
-     * {@link #isPackLive()} for what one part draws.
-     *
-     * @param part the part
-     * @return {@code true} while a non-empty retro pack is loaded and the part is on
-     */
+    /** {@link #isPackLive()}, and the part is on. */
     public static boolean isPartLive(RetroPart part) {
         return packLive && isPartOn(part);
     }
 
-    /**
-     * {@link #isLiveOnWynncraft()} for what one part draws.
-     *
-     * @param part the part
-     * @return {@code true} while the part is on, a non-empty retro pack is loaded and the game is
-     *     on Wynncraft
-     */
+    /** {@link #isLiveOnWynncraft()}, and the part is on. */
     public static boolean isPartLiveOnWynncraft(RetroPart part) {
         return isPartOn(part) && isLiveOnWynncraft();
     }
@@ -193,8 +158,6 @@ public final class RetroModeManager {
      * for the session, since it ships in the jar. When it cannot be read, a warning is logged once
      * and the rules are empty, so every reader does nothing; the pack generator reads the file
      * itself, and stops retro when it cannot.
-     *
-     * @return the parsed files, never {@code null}
      */
     public static RetroManifest manifest() {
         RetroManifest loaded = manifest;
@@ -212,29 +175,17 @@ public final class RetroModeManager {
         }
     }
 
-    /**
-     * Why retro stopped for the session.
-     *
-     * @return the reason, or {@code null} while it has not stopped
-     */
+    /** Why retro stopped for the session, or {@code null} while it has not. */
     public static String latchReason() {
         return latchReason;
     }
 
-    /**
-     * The latest generation's report.
-     *
-     * @return the report, or {@code null} before the first generation this session
-     */
+    /** The latest generation's report, or {@code null} before the first this session. */
     public static RetroReport lastReport() {
         return lastReport;
     }
 
-    /**
-     * The report of the pack drawn right now.
-     *
-     * @return the latest generation's report while {@link #isPackLive()}; {@code null} otherwise
-     */
+    /** The latest generation's report while {@link #isPackLive()}, otherwise {@code null}. */
     public static RetroReport liveReport() {
         RetroReport report = lastReport;
         return packLive ? report : null;
@@ -442,11 +393,7 @@ public final class RetroModeManager {
         if (reload == reloads) packLive = true;
     }
 
-    /**
-     * Records a finished generation.
-     *
-     * @param report what it did
-     */
+    /** Keeps a finished generation's report for {@link #lastReport()}. */
     public static void generated(RetroReport report) {
         lastReport = report;
     }

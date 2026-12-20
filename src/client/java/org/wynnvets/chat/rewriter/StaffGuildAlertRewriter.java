@@ -15,7 +15,14 @@ import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.guild.GuildStateManager;
 
 /**
- * Rewrites incoming guild chat alerts from staff that begin with the double-bang marker.
+ * Shows a staff alert, a guild line from a staff member that starts with {@code ‼}, as a purple
+ * ALERT line. A {@code !} after the marker makes the body bold. The sender's name is not shown.
+ * {@code /a} sends one.
+ *
+ * <p>Only a sender {@link StaffRanksPoller#confirmedRankFor} knows as staff counts, and a native
+ * line must have come through the guild channel ({@link ChatChannels#guildLine}): a private
+ * message to a staff member parses as one from them, so any player could otherwise send them an
+ * alert.</p>
  */
 public final class StaffGuildAlertRewriter {
 
@@ -41,24 +48,12 @@ public final class StaffGuildAlertRewriter {
     private StaffGuildAlertRewriter() {}
 
     /**
-     * Attempts to display an outbound WebSocket guild or queue message as a
-     * staff alert.
+     * Shows a relayed {@code guild} or {@code queue} line as an alert, for a viewer who has no
+     * copy of it in the game's own guild channel.
      *
-     * <p>Unlike {@link #tryRewrite}, this variant works with pre-parsed fields
-     * from the outbound JSON (no Minecraft {@link Component} parsing needed).
-     * {@link org.wynnvets.chat.OutboundDisplayHandler OutboundDisplayHandler}
-     * calls it for each {@code guild} or {@code queue} frame that passes its
-     * gates: chat this client does not also see in Wynncraft's own guild
-     * channel. For a Returner that is queue relays, plus guild frames while
-     * queued; a waitlist- or honourary-unlocked user gets both types. Those
-     * users get them because the outbound socket authenticates only against a server
-     * advertising {@code chat_tiers: "all"}, which gives every member tier every chat
-     * type; an older temporary-server's tier filter would have withheld both types
-     * from them.</p>
-     *
-     * @param username the sender's username (already resolved by the server)
-     * @param message  the message body (may start with {@code ‼})
-     * @return {@code true} if the message was displayed as an alert
+     * @param username the sender's name from the frame
+     * @param message  the message body
+     * @return {@code true} if it was shown as an alert
      */
     public static boolean tryRewriteOutbound(String username, String message) {
         if (!isCurrentStaffSender(username)) {
@@ -93,11 +88,11 @@ public final class StaffGuildAlertRewriter {
     }
 
     /**
-     * Attempts to rewrite a guild chat message as a staff alert.
+     * Shows a line from the game's guild channel as an alert.
      *
-     * @param message       the original chat component (used to resolve nicknames via hover text)
-     * @param messageString the raw chat line
-     * @return {@code true} if the message was rewritten (caller should cancel)
+     * @param message       the original chat component, whose hover holds a nicked sender's name
+     * @param messageString its plain text
+     * @return {@code true} if it was shown as an alert, so the original must be cancelled
      */
     public static boolean tryRewrite(Component message, String messageString) {
         GuildChatLine.Parsed parsed = ChatChannels.guildLine(message, messageString);

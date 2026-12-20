@@ -12,9 +12,9 @@ import org.wynnvets.logging.VetsLogger;
 
 /**
  * {@link WynntilsSettings} over Wynntils itself and {@link VetsConfigKeys#RETRO_WYNNTILS_SNAPSHOT}.
- * A setting is found through Wynntils' own API, and a value is read with the setting's
- * {@code tryParseStringValue}. Only the methods reach Wynntils, so its one instance touches nothing
- * as it loads.
+ * A setting is found as {@code /wynntils config set <feature> <setting> <value>} finds it, through
+ * Wynntils' own API, and a value is read with the setting's {@code tryParseStringValue}. Only the
+ * methods reach Wynntils, so its one instance touches nothing as it loads.
  */
 final class LiveWynntilsSettings implements WynntilsSettings {
 

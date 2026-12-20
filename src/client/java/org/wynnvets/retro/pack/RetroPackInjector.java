@@ -22,24 +22,23 @@ import org.wynnvets.retro.pack.generate.RetroPackGenerator;
 import org.wynnvets.retro.pack.generate.RetroSources;
 
 /**
- * Adds the retro pack to Minecraft's resource reloads.
- * {@link org.wynnvets.mixin.client.retro.RetroResourceReloadMixin RetroResourceReloadMixin} hands
- * every reload's pack list to {@link #inject} as the reload is created, and the reload itself to
+ * Adds the retro pack to Minecraft's resource reloads. {@link
+ * org.wynnvets.mixin.client.retro.RetroResourceReloadMixin RetroResourceReloadMixin} hands every
+ * reload's pack list to {@link #inject} as the reload is created, and the reload itself to
  * {@link #watch} once it has started.
  *
  * <p>The pack goes directly above the highest Wynncraft pack, so it outranks Wynncraft's art and
- * nothing else of the player's: a resource pack the player put above Wynncraft's still wins. In
- * the first session after a Wynncraft pack update, Wynncraft's pack arrives as a server pack,
- * which Minecraft always places on top, so the retro pack then sits above the player's packs
- * too. That is accepted rather than worked around.</p>
+ * nothing else of the player's: a resource pack the player put above Wynncraft's still wins. In the
+ * first session after a Wynncraft pack update, Wynncraft's pack arrives as a server pack, which
+ * Minecraft always places on top, so the retro pack then sits above the player's packs too.</p>
  *
  * <p>A reload gets no retro pack when retro is off or stopped for the session, when it has no
- * Wynncraft pack, when it has another server's pack, or when it is Minecraft's recovery reload,
- * the one that follows a failed reload with every resource pack deselected.</p>
+ * Wynncraft pack, when it has another server's pack, or when it is Minecraft's recovery reload, the
+ * one that follows a failed reload with every resource pack deselected.</p>
  *
- * <p>Both entry points run on the render thread, inside {@code createReload}. They do no I/O
- * beyond one lookup per candidate pack, and they never throw: a failure only leaves the reload
- * without a retro pack.</p>
+ * <p>Both entry points run on the render thread, inside {@code createReload}. They do no I/O beyond
+ * one lookup per candidate pack, and they never throw: a failure only leaves the reload without a
+ * retro pack.</p>
  */
 public final class RetroPackInjector {
 
@@ -149,11 +148,7 @@ public final class RetroPackInjector {
         }
     }
 
-    /**
-     * Whether the loaded resources include a Wynncraft pack. Render thread only.
-     *
-     * @return {@code true} when one of the current packs is Wynncraft's
-     */
+    /** Whether the loaded resources include a Wynncraft pack. Render thread only. */
     public static boolean isWynncraftLoaded() {
         return McUtils.mc()
                 .getResourceManager()
@@ -161,11 +156,7 @@ public final class RetroPackInjector {
                 .anyMatch(RetroPackInjector::isWynncraftPack);
     }
 
-    /**
-     * Whether the loaded resources include a retro pack, empty or not. Render thread only.
-     *
-     * @return {@code true} when the last reload got a retro pack
-     */
+    /** Whether the loaded resources include a retro pack, empty or not. Render thread only. */
     public static boolean isRetroLoaded() {
         return McUtils.mc()
                 .getResourceManager()
@@ -173,12 +164,7 @@ public final class RetroPackInjector {
                 .anyMatch(RetroPackInjector::isRetroPack);
     }
 
-    /**
-     * Whether {@code pack} is a retro pack.
-     *
-     * @param pack a loaded pack
-     * @return {@code true} for the pack {@link #inject} adds, empty or not
-     */
+    /** Whether {@code pack} is the retro pack {@link #inject} adds, empty or not. */
     public static boolean isRetroPack(PackResources pack) {
         return pack instanceof RetroPackResources;
     }

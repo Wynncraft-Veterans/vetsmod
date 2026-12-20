@@ -7,30 +7,13 @@ import java.util.concurrent.TimeUnit;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * S5 single-flight client for the {@code anni_scrollspot_set} host write.
- *
- * <p>Mirrors {@link AnniQueryClient}: a FIFO callback queue, the next
- * incoming {@code anni_scrollspot_response} frame resolves the head future.
- * The frame carries no {@code req} request id, the same trade-off as the other anni frames.
- * temporary-server answers in send order, so concurrent
- * {@code /wv debug tree anni scrollspot} invocations mis-pair only on a lost or late reply
- * or when two send in the opposite order to their enqueues. Nothing waits for the previous
- * call: each invocation sends at once, so two sent close together carry that risk.</p>
- *
- * <p>The future resolves to an immutable {@link Ack} record with
- * {@code (ok, detail)}, or to {@code null} at the deadline; callers render
- * the detail on failure. The deadline is 8 s, the same as
- * {@link AnniQueryClient}'s. temp-server forwards {@code set_rsvp} and
- * {@code set_scroll_spot} to vets-anni on the anni snapshot poller's httpx
- * client, whose {@code ANNI_SNAPSHOT_REQUEST_TIMEOUT_SECONDS = 5.0} bounds
- * each phase of the request (connect, read, write, pool), not the forward as
- * a whole. 8 s leaves about 3 s for the round trip and jitter over a
- * forward that finishes within one such budget: it covers the usual case,
- * but it is not a hard bound on what the server can take.</p>
+ * Client for the {@code anni_scrollspot_set} host write behind
+ * {@code /wv debug tree anni scrollspot}. Works as {@link AnniQueryClient} does, with the same
+ * reply-pairing risk, and resolves to an {@link Ack}, or to {@code null} at the deadline.
  */
 public final class AnniScrollspotClient {
 
-    /** Hard deadline for the round-trip. */
+    /** Deadline for the round trip, for the same reason as {@link AnniRsvpClient}'s. */
     private static final long ACK_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(8);
 
     private static final ConcurrentLinkedDeque<CompletableFuture<Ack>> pending =
@@ -57,9 +40,7 @@ public final class AnniScrollspotClient {
             future.complete(new Ack(false, "not connected"));
             return future;
         }
-        // Hand back the exceptionally stage: orTimeout returns this future
-        // unchanged, and the stage is what resolves the caller's future with
-        // null at the deadline.
+        // The exceptionally stage resolves to null at the deadline; see AnniQueryClient.query.
         return future.orTimeout(ACK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .exceptionally(
                         ex -> {

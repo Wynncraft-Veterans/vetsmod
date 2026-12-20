@@ -30,102 +30,34 @@ import org.wynnvets.util.PlayerNames;
 
 /**
  * Gates the staff-only chat commands ({@code /v}, {@code /a}, {@code /encourage}) on staff
- * eligibility, and owns the single outbound dispatch thread that drives the {@code /v} fan-out
- * and the {@code /find} batches, handing each command to the render thread and waiting for its
- * reply, or a timeout, before the next.
+ * eligibility, and owns the one thread that sends the {@code /v} fan-out
+ * ({@link MessageFanoutDispatcher}, as {@code /msg}) and the {@code /find} batches
+ * ({@link FindDispatcher}).
  *
- * <p>Formerly {@code CommandDispatcher}.</p>
- *
- * <p>The {@code /v} fan-out runs in {@link MessageFanoutDispatcher}, where it goes out as
- * {@code /msg}, and the {@code /find} batches in {@link FindDispatcher}.  At most one command
- * at a time is awaiting its reply, which is why each suppression system needs only a single
- * awaiting slot.
- * A command whose wait times out is abandoned, not cancelled, so its reply can still
- * arrive while a later command is being awaited. A retry resends the same recipient
- * and payload, so a late echo of the earlier {@code /msg} attempt, arriving while the
- * retry is awaited, is taken as the retry's. A late {@code /find} reply counts only for the
- * name it opens with, so it is credited to the awaited name only if it is that name's.</p>
- *
- * <p>{@code /v} fan-out and both chat-hook suppression checks are entered through this
- * class. {@code /find} batches are not: callers outside this package enqueue them on
- * {@link FindDispatcher#enqueueFindBatch} directly and read
- * {@link FindDispatcher#PRIVATE_SERVER} there too.</p>
- *
- * <h3>Architecture — Threading and Data Flow</h3>
  * <pre>
- *   Render Thread                   Dispatch Thread            ChatLogMixin (Render Thread)
- *   ─────────────                   ───────────────            ────────────────────────────
+ *   caller's thread                  VetsMod-StaffOutboundDispatch       render thread
  *
- *   /v command entered
- *        │
- *        ├─► eligibility gate: auth-ack fast path,
- *        │    else the cache, else an async staff-feed
- *        │    check, after which the steps below run
- *        │    on the VetsMod-StaffPresenceCheck thread
- *        │
- *        ▼
- *   enqueueAndDispatch(msg)
- *        │
- *        ├─► MESSAGE_QUEUE.add(msg)
- *        │
- *        ▼
- *   startBatchIfIdle()
- *        │                           processBatch()
- *        └─► DISPATCH_EXECUTOR ──►      │
- *                                       ├─► MessageFanoutDispatcher
- *                                       │     .processMessageBatch()
- *                                       │       │
- *                                       │       ├─► fetchOnlineStaffUsernames()
- *                                       │       │     (HTTP GET → staff API)
- *                                       │       │
- *                                       │       └─► for each recipient:
- *                                       │             ├─► minecraft.execute → render thread:
- *                                       │             │     queueSuppression()
- *                                       │             │     awaitingSuppression = ...
- *                                       │             │     /msg recipient 🔐message
- *                                       │             └─► wait on SUPPRESSION_ACK_LOCK
- *                                       │                         ▲
- *                                       │                         │ notifyAll()
- *                                       │                         │
- *                                       │              shouldSuppressFeedback(msg) ◄── ChatLogMixin
- *                                       │                  │
- *                                       │                  ├─► match echo / offline error
- *                                       │                  └─► signalFeedbackReceived()
- *                                       │
- *                                       └─► FindDispatcher
- *                                             .processFindBatch()
- *                                               │
- *                                               └─► for each username:
- *                                                     ├─► minecraft.execute → render thread:
- *                                                     │     awaitingFindResponse = ...
- *                                                     │     /find username
- *                                                     └─► wait on FIND_RESPONSE_LOCK
- *                                                                 ▲
- *                                                                 │ notifyAll()
- *                                                                 │
- *                                                  shouldSuppressFindResponse(msg) ◄── ChatLogMixin
+ *   /v, after the gate
+ *     -&gt; MESSAGE_QUEUE ----------+
+ *   FindDispatcher                 |
+ *     .enqueueFindBatch            +-&gt; processBatch()
+ *     -&gt; FIND_BATCH_QUEUE -------+     for each recipient or name:
+ *                                          Minecraft.execute ----------&gt; sends /msg or /find
+ *                                          waits on its lock &lt;---------- ChatLogMixin: reply
+ *                                          (or times out)                hidden, notifyAll()
  * </pre>
  *
- * <h3>Key Invariants</h3>
  * <ul>
- *   <li>At most one command awaiting its reply at a time (single-threaded executor
- *       plus {@link MessageFanoutDispatcher}'s and {@link FindDispatcher}'s bounded waits).</li>
- *   <li>/msg broadcasts take priority over /find batches: each dispatch pass handles
- *       queued /msg broadcasts before it starts on queued /find batches. A /msg that
- *       arrives while a pass is working through /find batches waits for that pass to
- *       finish, by design: {@code /wv list world} queues one batch for every name, so a
- *       yield between batches would not shorten the wait.</li>
- *   <li>Echo matching pairs signals: the payload with either the recipient named in
- *       the line's header or the 🔐 lock prefix, or the prefix with the recipient. The
- *       prefix alone is not enough, but a plain payload match always carries it, since
- *       the payload starts with it. Offline-recipient errors match on the recipient's
- *       name and an offline phrase. See
- *       {@link MessageFanoutDispatcher#shouldSuppressFeedback}.</li>
- *   <li>Offline users are tracked per-batch and skipped for remaining messages.</li>
- *   <li>A gated call skips the staff-feed check while the auth ack confirms staff, or
- *       once an earlier gated call has confirmed this player since
- *       {@link #resetStaffChatEligibilityCache()} last cleared the cache. A failed check
- *       is not cached.</li>
+ *   <li>At most one command awaits its reply at a time, so each dispatcher needs a single awaiting
+ *       slot. A command that times out is abandoned, not cancelled: its reply can still arrive
+ *       while a later command is awaited. A retry resends the same recipient and payload, so a late
+ *       {@code /msg} echo counts for the retry. A {@code /find} reply counts only for the name it
+ *       opens with.</li>
+ *   <li>Each pass sends every queued {@code /msg} before any {@code /find} batch. A {@code /v}
+ *       typed while a {@code /find} batch runs waits for the pass to end; {@code /wv list world}
+ *       queues one batch for every name, so yielding between batches would not help.</li>
+ *   <li>The gate asks the staff feed only when neither the auth ack nor an earlier check has
+ *       confirmed the player. A failed check is not remembered: the next command asks again.</li>
  * </ul>
  */
 public final class DispatchCoordinator {
@@ -145,10 +77,7 @@ public final class DispatchCoordinator {
                     .GET()
                     .build();
 
-    // Single-threaded executor. With MessageFanoutDispatcher's and FindDispatcher's
-    // wait-for-reply, at most one of this class's commands is awaiting a reply at a time;
-    // a command whose wait times out is abandoned, not cancelled, so its reply can still
-    // arrive later.
+    // One thread, so commands go to Wynncraft one at a time.
     private static final ExecutorService DISPATCH_EXECUTOR =
             Executors.newSingleThreadExecutor(
                     r -> {
@@ -222,15 +151,14 @@ public final class DispatchCoordinator {
     // ──────────────────────────── Public API ────────────────────────────
 
     /**
-     * Sends /v chat once this player is known to be staff: either the v1 auth ack flagged
-     * this session as staff ({@link V1ApiManager#isConfirmedStaff()}), or an earlier gated
-     * call already confirmed it since the eligibility cache was last cleared
-     * ({@link #resetStaffChatEligibilityCache()}). Otherwise, unless another check is
-     * already running, the WV online staff feed is checked on a background thread
-     * ({@code VetsMod-StaffPresenceCheck}), which sends the message if the player is
-     * listed. The message is dropped, with a notice naming the cause
-     * ({@link StaffWaitCause}), if another check is running or the player is not listed yet
-     * (in progress), or the check fails (unsuccessful).
+     * Shows a {@code /v} line locally and sends it to the online staff, once this player is known
+     * to be staff.
+     *
+     * <p>The v1 auth ack ({@link V1ApiManager#isConfirmedStaff()}) or an earlier confirmed call
+     * answers at once. Otherwise the staff feed is read on a {@code VetsMod-StaffPresenceCheck}
+     * thread, which then sends the message itself. The message is dropped with a
+     * {@link StaffWaitCause} notice when another check is already running, the feed doesn't list
+     * the player, or the check fails.</p>
      */
     public static void dispatchStaffChatWithEligibilityGate(
             String displayName, String message, String rank) {
@@ -238,16 +166,9 @@ public final class DispatchCoordinator {
             return;
         }
 
-        // Fast path: the v1 auth ack already told us the server resolved this
-        // session as staff against the canonical roster. Skip the WAPI-probe
-        // wait entirely -- the recipient-side rewriter consults its own
-        // (push-fed) staff cache, so as long as auth succeeded, fanout will
-        // be transformed correctly on the receiver. A receiver whose outbound socket is
-        // authenticated gets the sender's staff_online push at once. One whose socket is not
-        // (no key, or a non-member tier) has only StaffRanksPoller's fetches, the 2-minute
-        // poll and the refresh on its own auth ack, so it can lack a newly authenticated
-        // sender's rank until its next poll, and shows that sender's lines as plain private
-        // messages until then.
+        // The server has already confirmed this session as staff. A receiver with no authenticated
+        // outbound socket learns that only from StaffRanksPoller's 2-minute poll, and until then
+        // sees this sender's lines as plain private messages.
         if (V1ApiManager.isConfirmedStaff()) {
             selfSeenInStaffFeedThisWorld = true;
             ChatUtils.sendStaffChannelMessage(displayName, message, rank);
@@ -294,14 +215,11 @@ public final class DispatchCoordinator {
     }
 
     /**
-     * Runs the given action once this player is known to be staff, by the same tests and
-     * the same cache as {@link #dispatchStaffChatWithEligibilityGate}, and drops it with the
-     * same {@link StaffWaitCause} notice in the same cases. When the feed has to be checked,
-     * the action is scheduled back on the render thread; otherwise it runs on the caller's
-     * thread.
+     * Runs {@code action} once this player is known to be staff, with the same checks, shared
+     * answer and notices as {@link #dispatchStaffChatWithEligibilityGate}. It runs on the caller's
+     * thread, or on the render thread when the feed had to be read first.
      */
     public static void executeWithStaffEligibilityGate(Runnable action) {
-        // Fast path: same rationale as dispatchStaffChatWithEligibilityGate.
         if (V1ApiManager.isConfirmedStaff()) {
             selfSeenInStaffFeedThisWorld = true;
             action.run();
@@ -344,38 +262,28 @@ public final class DispatchCoordinator {
     }
 
     /**
-     * Clears the staff-eligibility cache shared by
-     * {@link #dispatchStaffChatWithEligibilityGate} and
-     * {@link #executeWithStaffEligibilityGate}, and releases their in-flight guard. The
-     * next gated call then re-checks the feed, unless the auth ack confirms staff or a
-     * check already running when this was called has since succeeded: such a check is
-     * not cancelled, and its success refills the cache.
+     * Forgets that this player was confirmed as staff, for both gates, and releases their
+     * in-flight guard. A check already running is not cancelled, and its success is remembered
+     * again.
      */
     public static void resetStaffChatEligibilityCache() {
         selfSeenInStaffFeedThisWorld = false;
         SELF_PRESENCE_CHECK_IN_FLIGHT.set(false);
     }
 
-    /**
-     * Delegates to {@link MessageFanoutDispatcher#shouldSuppressFeedback}.
-     */
+    /** See {@link MessageFanoutDispatcher#shouldSuppressFeedback}. */
     public static boolean shouldSuppressFeedback(String message, String serverText) {
         return MessageFanoutDispatcher.shouldSuppressFeedback(message, serverText);
     }
 
-    /**
-     * Delegates to {@link FindDispatcher#shouldSuppressFindResponse}.
-     */
+    /** See {@link FindDispatcher#shouldSuppressFindResponse}. */
     public static boolean shouldSuppressFindResponse(String message) {
         return FindDispatcher.shouldSuppressFindResponse(message);
     }
 
     // ──────────────────────────── Batch dispatch ────────────────────────────
 
-    /**
-     * Enqueues a message for broadcast and starts a dispatch pass if one isn't already running.
-     * Multiple rapid calls safely enqueue; the single dispatch thread drains them in order.
-     */
+    /** Queues a message for every online staff member and starts a pass if none is running. */
     private static void enqueueAndDispatch(String message) {
         if (message == null || message.isBlank()) {
             return;
@@ -392,11 +300,7 @@ public final class DispatchCoordinator {
         // If already running, the running pass will pick up queued messages.
     }
 
-    /**
-     * Coordinates the shared dispatch executor: drains /msg broadcasts first, then any
-     * queued /find batches.  Both use the same single thread to guarantee serial command
-     * dispatch to Wynncraft.
-     */
+    /** One pass: every queued message, then every queued {@code /find} batch. */
     private static void processBatch() {
         try {
             if (!MESSAGE_QUEUE.isEmpty()) {

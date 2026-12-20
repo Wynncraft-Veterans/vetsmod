@@ -20,12 +20,9 @@ import org.wynnvets.logging.VetsLogger;
  * from A to B"}) and forwards them to the v1 inbound WebSocket as
  * {@code rank_change} control frames so the server can dispatch the alerts.
  *
- * <p>Wynntils' {@code GuildModel.MSG_RANK_CHANGED} regex captures only the
- * target name and new rank, and only updates internal state for the local
- * player — it does not fire any event we could subscribe to. Wynntils
- * runs that regex against the raw message; this listener runs a fuller regex,
- * which also captures the actor and old rank, against its own unwrapped,
- * alignment-stripped copy of the {@code StyledText}, then classifies the event:</p>
+ * <p>Wynntils matches the same line ({@code GuildModel.MSG_RANK_CHANGED}), but captures only the
+ * target and the new rank, and fires no event. This listener matches its own unwrapped,
+ * alignment-stripped copy of the line and classifies the change:</p>
  *
  * <ul>
  *   <li><b>ban</b> — {@code from ∈ {Recruiter, Captain, Strategist, Chief, Owner}}
@@ -38,10 +35,9 @@ import org.wynnvets.logging.VetsLogger;
  *       in the guild as a celebratory non-promotion-promotion.</li>
  * </ul>
  *
- * <p>Any other change between distinct ranks is not handled: a real promotion
- * (e.g. {@code Recruit → Recruiter}, {@code Captain → Strategist}) or a demotion
- * that does not land on Recruit (e.g. {@code Chief → Captain}). There is no
- * product guidance for these, and they are dropped client-side.</p>
+ * <p>Any other change is ignored: a real promotion (e.g. {@code Recruit → Recruiter},
+ * {@code Captain → Strategist}) or a demotion that does not land on Recruit (e.g.
+ * {@code Chief → Captain}).</p>
  *
  * <p>Client-side dedup drops a rank change (same actor, target and ranks) matching
  * one of the last {@code MAX_DEDUP_ENTRIES} this listener passed to
@@ -58,18 +54,13 @@ public final class RankChangeListener {
      * <p>The {@code } / {@code } prefix glyphs are the PUA
      * banner-icon variants Wynncraft uses on guild-system broadcasts; they
      * also appear in Wynntils' upstream {@code GuildModel.MSG_RANK_CHANGED}.
-     * We widen Wynntils' regex to also capture the actor and old rank
-     * (Wynntils only captures target+toRank since it just tracks the local
-     * player's own rank).</p>
+     * This pattern also captures the actor and the old rank, which that one does not.</p>
      *
-     * <p><b>Alternation order matters.</b> Java regex alternation is
-     * left-to-right-first-match, and this pattern has no {@code $} anchor
-     * (we want to tolerate trailing styled codes after the new rank). So
-     * {@code Recruiter} MUST come before {@code Recruit}, otherwise a real
-     * {@code Recruit → Recruiter} promotion would partial-match as
-     * {@code Recruit → Recruit} (group 4 would capture "Recruit") and be
-     * misclassified as a KICK notice. Wynntils' upstream regex hides this
-     * with a {@code $} anchor that forces backtracking; we do not.</p>
+     * <p><b>Alternation order matters.</b> The pattern has no {@code $} anchor, so that it
+     * tolerates styled codes after the new rank, and an alternation takes the first branch that
+     * matches. {@code Recruiter} must therefore come before {@code Recruit}, or a
+     * {@code Recruit → Recruiter} promotion would match as {@code Recruit → Recruit} and be
+     * reported as a kick.</p>
      */
     private static final Pattern PATTERN =
             Pattern.compile(
@@ -150,14 +141,9 @@ public final class RankChangeListener {
         boolean toRecruit = "Recruit".equals(toRank);
         boolean fromRecruit = "Recruit".equals(fromRank);
         if (toRecruit) {
-            // The only "→ Recruit" event that is *not* a ban request is the
-            // self-loop Recruit→Recruit (failed-onboarding KICK signal).
-            // Every other demotion to recruit — including the routine
-            // Recruiter→Recruit case — is a request to admins to remove
-            // the player. Server-side, the alert is re-checked against
-            // WAPI a few minutes later: temporary-server (at ffd8c17)
-            // forwards it to dazebot, whose lib/staff/rank_alerts.py
-            // runs that verification pass.
+            // Every demotion to Recruit is a ban request, the routine Recruiter → Recruit
+            // included; only Recruit → Recruit is the kick signal. The server side checks the
+            // alert against WAPI a few minutes later.
             return fromRecruit ? "kick" : "ban";
         }
         if (fromRank.equals(toRank)) {

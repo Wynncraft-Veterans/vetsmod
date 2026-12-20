@@ -22,8 +22,9 @@ import org.wynnvets.util.Json;
 /**
  * Third-party resolver: {@code https://api.ashcon.app/mojang/v2/user/{name}}.
  *
- * <p>Returns {@code {uuid: "<dashed>", username: "..."}}. Permissive rate
- * limits.</p>
+ * <p>Returns {@code {uuid: "<dashed>", username: "..."}}. It answered 429 "Mojang API rate
+ * limited" to every name, real or not, when last checked (2026-10-25), which counts as a
+ * transient miss.</p>
  */
 public final class AshconProvider implements LookupProvider {
 

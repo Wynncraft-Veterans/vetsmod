@@ -9,25 +9,16 @@ import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 
 /**
- * The tab-completion providers of the {@code /wv debug tree anni} harness, with the bundled preset
- * names that one of them offers.
+ * Tab-completion providers of the {@code /wv debug tree anni} harness. Each offers the candidates
+ * that start with what has been typed, ignoring case.
  *
- * <p>Each provider lower-cases what has been typed and offers the candidates that start with it.
- * {@link #SUGGEST_DUMP_FILES} reads its candidates from the dump directory each time it runs, and
- * it and {@link #SUGGEST_REGISTRY_ROLES} lower-case each candidate as well before comparing. The
- * role codes mirror {@code AnniOutlinePalette}'s role table by hand; their Javadoc says where they
- * differ.</p>
- *
- * <p>Initialising this class only builds these fields. It reads no game state and starts no other
- * class in the harness, so it is safe at tree build.</p>
+ * <p>Initialising this class only builds its fields, so it is safe at tree build.</p>
  */
 final class AnniDebugSuggestions {
 
-    /** Names (no extension) of every bundled preset. Hard-coded for tab
-     *  completion — the jar's classpath isn't trivially enumerable from
-     *  inside the running mod, and the set rarely changes. Keep in sync
-     *  with the files actually shipped under
-     *  {@link AnniSnapshotDebugCommands#PRESET_CLASSPATH_PREFIX}. */
+    /** Names (no extension) of the bundled presets, for completion only: any file under
+     *  {@link AnniSnapshotDebugCommands#PRESET_CLASSPATH_PREFIX} loads. Kept in step with that
+     *  folder by hand, since a jar's resources can't easily be listed. */
     private static final String[] PRESETS = {
         "empty",
         "external_no_anni",
@@ -104,22 +95,21 @@ final class AnniDebugSuggestions {
                 return builder.buildFuture();
             };
 
-    /** Common offsets the user is likely to want when iterating on the
-     *  imminent / far-out / not-announced render branches. */
+    /** Offsets that reach the imminent, far-out and not-announced render branches. */
     static final SuggestionProvider<FabricClientCommandSource> SUGGEST_TIME_OFFSETS =
             (ctx, builder) -> {
                 String partial = builder.getRemaining().toLowerCase(Locale.ROOT);
                 for (String s :
                         new String[] {
-                            "60", // 1m  — within T-5m boss-bar window (S3)
-                            "120", // 2m  — inside the T-5m window (its edge is 300)
+                            "60", // 1m
+                            "120", // 2m  — these two are inside the boss bar's T-5m countdown
                             "600", // 10m
                             "1800", // 30m
                             "3600", // 1h
                             "7200", // 2h  — boundary between far-out and imminent
                             "28800", // 8h  — realistic announced-anni offset
                             "43200", // 12h — max real announce window
-                            "-60", // ≤ 0 → timeSet nulls the stamp (not-announced branch)
+                            "-60", // just started: past stamp, announced=false
                         }) {
                     if (s.startsWith(partial)) {
                         builder.suggest(s);
@@ -139,14 +129,10 @@ final class AnniDebugSuggestions {
                 return builder.buildFuture();
             };
 
-    /** Role codes suggested for {@code /wv debug tree anni registry set <user> <role>}
-     *  (the argument accepts any word; an unrecognised code renders grey).
-     *  Mirrors the cases in
+    /** Role codes for {@code registry set}: those of
      *  {@link org.wynnvets.mwe.anni.outline.AnniOutlinePalette#chatFormattingForRole
-     *  AnniOutlinePalette#chatFormattingForRole}
-     *  except its {@code HEAL} alias for {@code HEALER},
-     *  plus the synthetic {@code other} alias for the {@code OTHER_VETS_PARTY}
-     *  tier (light grey, role-agnostic). */
+     *  AnniOutlinePalette} (without {@code HEAL}, its alias for {@code HEALER}), and
+     *  {@code other} for the other-vets-party tier. The argument accepts any word. */
     static final SuggestionProvider<FabricClientCommandSource> SUGGEST_REGISTRY_ROLES =
             (ctx, builder) -> {
                 String partial = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -167,7 +153,7 @@ final class AnniDebugSuggestions {
                 return builder.buildFuture();
             };
 
-    /** S5 — fields {@link org.wynnvets.mwe.anni.aggressive.AggressiveAlertDispatcher#forceAlert
+    /** The fields {@link org.wynnvets.mwe.anni.aggressive.AggressiveAlertDispatcher#forceAlert
      *  AggressiveAlertDispatcher#forceAlert} accepts. */
     static final SuggestionProvider<FabricClientCommandSource> SUGGEST_ALERT_FIELDS =
             (ctx, builder) -> {

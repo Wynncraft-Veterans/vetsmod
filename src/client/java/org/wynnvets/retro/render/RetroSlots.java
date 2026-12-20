@@ -35,44 +35,29 @@ import org.wynnvets.retro.manifest.ScreenSections;
 import org.wynnvets.retro.manifest.ScreenSections.SlotFill;
 
 /**
- * The slots retro marks ({@code slot_fills} in {@code retro.yml}), and the slots that stop
- * answering the mouse.
+ * The slots retro marks with glass ({@code slot_fills} in {@code retro.yml}), and the slots that
+ * stop answering the mouse.
  *
- * <p>Slot fills apply on the inventory screen and on the containers whose label
- * {@link RetroContainerTitles} draws, since those show the vanilla container; never on a container
- * that keeps Wynncraft's label and art, and only while the retro pack is live. Which slots a
- * container row picks, and in which glass, {@link SlotFill.ContainerSlots} says. A {@code player}
- * row picks the player's slots that Wynntils names, on white glass, matched by the slot's own
- * inventory and its index there, never by the menu index (in the inventory's menu, 7 and 8 are
- * armour). On a Wynntils full-screen view the part below the chest holds Wynncraft's buttons (the
- * content book's scroll buttons are menu slots 65 and 69), so there the player's slots are the
- * container's, by menu index, and no {@code player} row applies. A picked slot shows glass under
- * its item if it has one, and while it looks empty it does not answer the mouse, unless its row is
- * {@code open}. An accessory slot, which the player fills, stays a slot under a white edge. With
- * the {@code glass} part off no row picks a slot; the inventory's slots the live pack painted over
- * stay inert, and it paints them only with {@code screens} on.</p>
+ * <p>Slot fills apply while the retro pack is live, on the inventory screen and on the containers
+ * whose label {@link RetroContainerTitles} draws, never on one that keeps Wynncraft's label and
+ * art. {@link SlotFill.ContainerSlots} says which slots a container row picks, and in which glass.
+ * A {@code player} row picks the player's slots that Wynntils names, on white glass, matched by the
+ * slot's own inventory and its index there, never by the menu index (in the inventory's menu, 7 and
+ * 8 are armour). On a Wynntils full-screen view the part below the chest holds Wynncraft's buttons
+ * (the content book's scroll buttons are menu slots 65 and 69), so there the player's slots are the
+ * container's, by menu index, and no {@code player} row applies.</p>
  *
- * <ul>
- *   <li>{@link #paintIfPanel}, for
- *       {@link org.wynnvets.listeners.RetroSlotListener RetroSlotListener}: the glass, before the
- *       slot's item is drawn over it, the slot's frame left showing, and the accessory slots'
- *       white edge.</li>
- *   <li>{@link #hovered}, for
- *       {@link org.wynnvets.mixin.client.retro.RetroHoveredSlotMixin RetroHoveredSlotMixin}: no
- *       hovered slot over an inventory slot the live pack's {@code image_edits} painted over (the
- *       crafting grid, result and offhand; {@link LivePack#imageEdits}), nor over an empty panel
- *       slot that never takes an item. Accessory slots stay hoverable, so an accessory can still
- *       be put on by click or drag. Only on Wynncraft
- *       ({@link RetroModeManager#isLiveOnWynncraft()}): the pack can stay live in singleplayer,
- *       where every slot is a slot, and the crafting grid the texture edits hide still works.</li>
- * </ul>
+ * <p>A picked slot shows glass under its item, and while it looks empty it does not answer the
+ * mouse unless its row is {@code open}. An accessory slot, which the player fills, stays a slot
+ * under a white edge, so an accessory can still be put on by click or drag. An inventory slot the
+ * live pack's {@code image_edits} painted over (the crafting grid, result and offhand;
+ * {@link LivePack#imageEdits}) never answers, even with the {@code glass} part off. The mouse rule
+ * acts only on Wynncraft: the pack can stay live in singleplayer, where every slot is a slot.</p>
  *
  * <p>Which slots a screen has is worked out once per screen, and again if its label decision
  * changes. A failure drawing a slot is logged once and costs that slot that frame. A failure
  * finding what the mouse is over is logged once and stops the mouse rule until the game restarts,
- * so every slot then answers the mouse. The row logic works on plain numbers
- * ({@link #containerSlots}, {@link #covers}, {@link #paintedOver}, {@link #panelsOf}) and is
- * unit-tested; nothing static here touches Wynntils. Render thread only.</p>
+ * so every slot then answers. Render thread only; nothing static here touches Wynntils.</p>
  */
 public final class RetroSlots {
 
@@ -230,11 +215,8 @@ public final class RetroSlots {
     }
 
     /**
-     * Whether an item's name is blank, as Wynncraft's filler items' are: nothing but formatting
-     * codes, spaces, Wynncraft's own spacing and glyphs.
-     *
-     * @param name the name, which may hold formatting codes
-     * @return whether it has no letter or digit
+     * Whether an item's name is blank, as Wynncraft's filler items' are: no letter or digit,
+     * nothing but formatting codes, spaces, Wynncraft's own spacing and glyphs.
      */
     // Package-private for unit tests. See RetroSlotsTest.
     static boolean blankName(String name) {

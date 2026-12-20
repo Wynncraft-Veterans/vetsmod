@@ -1,12 +1,13 @@
 ---
 name: Wynntils API Reference
-description: Public API surface of Wynntils that vetsmod depends on — events (with field layouts, the action bar's segments among them), Handlers.Command, Models.Guild, Models.Container, Models.CharacterStats and Models.CombatXp, StyledText, McUtils, event priority system, and the feature settings retro writes
+description: The Wynntils events, models, helpers and settings vetsmod depends on, how they behave where the signature doesn't say, and the init-order rule
 type: reference
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
-**Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. The 26.4 classes below are in its tag `v5.0.0-beta.4`. Upstream: <https://github.com/Wynntils/Wynntils>.
-**Version used by vetsmod:** the `26.4` branch compiles against `v5.0.0-beta.4-fabric` from Modrinth, the first build that allows 26.4.1, and runs with any build for 26.4 (`*` in `fabric.mod.json`; see vetsmod's CLAUDE.md, "Versions on 26.4"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
-**Platform:** Architectury, LGPL v3.0. 4.x: Fabric + NeoForge, MC 1.21.11, Java 21. 5.0.0 betas: Fabric only (NeoForge support is dropped for now), MC 26.4 (26.4.1 too from beta.4), Java 25.
+**Repo:** sibling clone at `../Wynntils/`, read-only. Read the tag vetsmod compiles against, `v5.0.0-beta.4` (`git show v5.0.0-beta.4:<path>`), whatever is checked out; file paths below are in it. Upstream: <https://github.com/Wynntils/Wynntils>, LGPL v3.0.
+**Versions:** this branch runs with any Wynntils for Minecraft 26.4 ([CLAUDE.md](CLAUDE.md), "Versions on 26.4"). The `1.21.11` branch compiles against 4.1.17 and supports 4.1.4 and up, which is what those two versions mean below.
+
+**5.0.0-beta.1 only:** with Fabric API installed, which vetsmod requires, Wynntils' own commands (`/wynntils`, `/compass` and the rest) are missing, and the log shows `Invalid argument type: string()` at each login, with vetsmod's `CommandCompletionSync` in the trace because it asks for the rebuild. It is Wynntils' bug, fixed in beta.2 ([#4450](https://github.com/Wynntils/Wynntils/pull/4450)).
 
 ## Component types (4)
 
@@ -40,9 +41,7 @@ Base fields: `StyledText message`, `RecipientType recipientType`
 - `getRecipientType(): RecipientType`
 - `isChatCanceled(): boolean` / `cancelChat(): void`
 
-**ChatMessageEvent.Edit** (rewrite opportunity):
-- `getMessage(): StyledText` — original or already-edited
-- `setMessage(StyledText): void`
+**ChatMessageEvent.Edit** (rewrite opportunity, `setMessage(StyledText)`) is not used: vetsmod's rewriters run from `ChatLogMixin` ([vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §2).
 
 **RecipientType enum** (`handlers/chat/type/RecipientType.java`):
 `INFO, CLIENTSIDE, GLOBAL, LOCAL, GUILD, PARTY, PRIVATE, SHOUT, PETS, GAME_MESSAGE`
@@ -58,7 +57,7 @@ Fields: `WorldState newState`, `WorldState oldState`, `String worldName`, `boole
 **WorldState enum** (`models/worlds/type/WorldState.java`):
 `NOT_CONNECTED, CONNECTING, INTERIM, HUB, CHARACTER_SELECTION, WORLD`
 
-vetsmod acts on `WORLD` state: `if (event.getNewState() == WorldState.WORLD) { ... }`
+`WORLD` is a game world, not a lobby or the character selection.
 
 ### GuildEvent
 File: `common/src/main/java/com/wynntils/models/guild/event/GuildEvent.java`
@@ -69,7 +68,7 @@ File: `common/src/main/java/com/wynntils/models/guild/event/GuildEvent.java`
 ### SlotRenderEvent
 File: `common/src/main/java/com/wynntils/mc/event/SlotRenderEvent.java`
 
-Base: `GuiGraphicsExtractor guiGraphics`, `Slot slot`. There is no `getScreen()`; listeners use `McUtils.screen()`.
+Base: `GuiGraphicsExtractor guiGraphics`, `Slot slot`, and `itemX()`/`itemY()`. There is no `getScreen()`; listeners use `McUtils.screen()`.
 
 **SlotRenderEvent.Pre** (cancellable `ICancellableEvent`), **SlotRenderEvent.CountPre**, **SlotRenderEvent.Post**
 
@@ -82,7 +81,7 @@ Base (cancellable): `AbstractContainerScreen<?> screen`, `GuiGraphicsExtractor g
 
 **ContainerLabel** — `getContainerLabel()` / `setContainerLabel(Component)`: the container's title. **InventoryLabel** — `getInventoryLabel()` / `setInventoryLabel(Component)`: the player-inventory label. `InventoryScreen` overrides `extractLabels`, so neither is posted for the inventory.
 
-vetsmod's `RetroContainerTitleListener` (default priority; no Wynntils feature listens to either) sets the `ContainerLabel` to retro's title and leaves the colour, which Wynntils passes on from vanilla (`-12566464`, `0xFF404040`). The label the event carries is the screen's own title (`this.title`, the first `text` call), so retro decides a screen from `screen.getTitle()`; on the chest, hopper and mount screens that decision is already made in `extractBackground`, which runs before `extractLabels` (`RetroContainerBackgroundMixin`, [vetsmod_mixins.md](vetsmod_mixins.md)). On the `InventoryLabel`, posted right after from the same `extractLabels`, it sets an empty label on a screen that keeps Wynncraft's: the retro pack's `lang` restores "Inventory", which would otherwise be drawn over Wynncraft's art. Both events have the same methods as at 4.1.4 and 4.1.17, and are posted from the same two label calls, now `extractLabels`' `text` calls.
+vetsmod's `RetroContainerTitleListener` (default priority; no Wynntils feature listens to either) sets the `ContainerLabel` to retro's title and leaves the colour, which Wynntils passes on from vanilla (`-12566464`, `0xFF404040`). The label the event carries is the screen's own title (`this.title`, the first `text` call), so retro decides a screen from `screen.getTitle()`; on the chest, hopper and mount screens that decision is already made in `extractBackground`, which runs before `extractLabels` (`RetroContainerBackgroundMixin`, [vetsmod_mixins.md](vetsmod_mixins.md)). On the `InventoryLabel`, posted right after from the same `extractLabels`, it sets an empty label on a screen that keeps Wynncraft's, and on a Wynntils full-screen view: the retro pack's `lang` restores "Inventory", which would otherwise be drawn over Wynncraft's art. Both events have the same methods as at 4.1.4 and 4.1.17, and are posted from the same two label calls, now `extractLabels`' `text` calls.
 
 ### ActionBarRenderEvent
 File: `common/src/main/java/com/wynntils/handlers/actionbar/event/ActionBarRenderEvent.java`
@@ -111,14 +110,14 @@ A single cancellable event (there is no `.Pre` or `.Post`), fired while the stac
 - `getGuiGraphics()`, `getItemStack()`, `getTooltips(): List<Component>`
 - `setTooltips(List<Component>): void` — stores an unmodifiable view of the list (`Collections.unmodifiableList`), not a copy
 
-Fired for container slots only, from Wynntils' `SlotWidgetMixin` at the `AbstractWidget.extractTooltipForNextRenderPass` call in `SlotWidget.extractTooltipForNextRenderPass`, which then sets a `Tooltip` built from the lines the event left (`LegacySlotTooltipMixin` rewrites it after that). An item-stack tooltip elsewhere, such as a chat item hover, posts none (on 1.21.11 it did), so `LegacyItemTooltipMixin` records that stack itself.
+Fired for container slots only, from Wynntils' `SlotWidgetMixin` at the `AbstractWidget.extractTooltipForNextRenderPass` call in `SlotWidget.extractTooltipForNextRenderPass`, which then sets a `Tooltip` built from the lines the event left (`LegacySlotTooltipMixin` rewrites it after that). `LegacyTooltipEventListener` (at `NORMAL`) only records the hovered stack. An item-stack tooltip elsewhere, such as a chat item hover, posts none (on 1.21.11 it did), so `LegacyItemTooltipMixin` records that stack itself.
 
 ## Handlers
 
 ### Handlers.Command
 File: `common/src/main/java/com/wynntils/handlers/command/CommandHandler.java`
 
-- `queueCommand(String command)` — spaced by `TICKS_PER_EXECUTE` = 7 ticks (~350 ms; Wynntils' Javadoc says it respects the server rate limit): sends at once when the spacing has elapsed, otherwise appends to the queue. Do NOT include leading `/`.
+- `queueCommand(String command)` — sends at once when the last one was at least `TICKS_PER_EXECUTE` = 7 ticks (~350 ms) ago, otherwise appends to the queue. This is how vetsmod stays inside the server's rate limit. The ticks are counted only on a world, so a queued command waits through a lobby or a world change. No leading `/`.
 - `sendCommandImmediately(String command)` — bypasses queue; for urgent / user-initiated commands.
 
 Used by vetsmod: `/gu stats`, `/gu rank`, `/find`, `/msg` — all via `queueCommand` — and `guild manage` from `/wv distribute`, which `OutboundCommand.queueFront` puts at the **front** of the same queue by reflection (`addFirst`), with `queueCommand` only as its fallback.
@@ -138,7 +137,7 @@ File: `common/src/main/java/com/wynntils/models/guild/GuildModel.java`
 - `requestGuildMembers(): void`
 - `getGuildProfile(String name): Optional<GuildProfile>`
 
-**GuildRank enum:** `Recruit, Recruiter, Captain, Strategist, Chief, Owner`
+**GuildRank enum**, lowest first: `RECRUIT, RECRUITER, CAPTAIN, STRATEGIST, CHIEF, OWNER`.
 
 ### Models.Container
 File: `common/src/main/java/com/wynntils/models/containers/ContainerModel.java`
@@ -168,9 +167,13 @@ It doubles as a one-way presence detector for the local user's `/toggle ghosts` 
 
 ## Init order between vetsmod and Wynntils
 
-In production, Fabric Loader runs client entrypoints in mod-id order, so `VetsmodClient.onInitializeClient()` runs before Wynntils' entrypoint, while `WynntilsMod.eventBus` is still null. (A dev launch shuffles the mod order unless `-Dfabric.debug.disableModShuffle=true` is set; `build.gradle` sets it for Loom's dev runs.) Two things then fail. `WynntilsMod.registerEventListener` throws a `NullPointerException` at once. And a first touch of `Models.Marker`, or any other `Models.X`, runs `Models.<clinit>`, which constructs `ServerListModel`; its constructor schedules a server-list update at once on a pool thread. That thread runs `Managers.<clinit>`, whose `CrowdSourcedDataManager` registers on the null bus and throws, so `Managers` stays unusable and Wynntils' own init then dies with `NoClassDefFoundError`. It is a race, lost when the pool thread reaches `Managers` before Wynntils' entrypoint creates the bus, and it crashed the client on 2026-06-18. (`WynntilsMod.postEvent` catches `Throwable`, so posting events is not the mechanism.)
+In production vetsmod's client entrypoint runs before Wynntils', while Wynntils' event bus is still null. Registering a listener then throws at once, and a first touch of `Models` can leave Wynntils itself unable to start. `VetsmodClient.onClientStarted()`'s Javadoc has the mechanism.
 
-**Defer any init-time Wynntils bus registration or `Models.X.something(...)` call into `VetsmodClient.onClientStarted()`, the `ClientLifecycleEvents.CLIENT_STARTED` phase**, which runs after every mod's `onInitializeClient`. Per-tick calls are safe: ticks start after `CLIENT_STARTED`. Snapshot listeners subscribed in `onInitializeClient` are safe too, but only because snapshots arrive over the v1 sockets (or from a debug command, typed long after start-up), and the sockets open only at a Wynncraft join ([vetsmod_networking.md](vetsmod_networking.md) §6), which comes after `CLIENT_STARTED`. Moving `V1ApiManager.connect()` back into the initializer body would let a snapshot reach a listener on a WebSocket thread before Wynntils' entrypoint has run again. Saved as the `feedback_vetsmod_wynntils_init_order.md` memory.
+**Defer any init-time Wynntils bus registration or `Models.X.something(...)` call into `VetsmodClient.onClientStarted()`**, which runs at `ClientLifecycleEvents.CLIENT_STARTED`, after every mod's `onInitializeClient`.
+
+- Per-tick calls are safe: ticks start after `CLIENT_STARTED`.
+- Snapshot listeners subscribed in `onInitializeClient` are safe, but only because snapshots arrive over the sockets, which open at a Wynncraft join. Don't move `V1ApiManager.connect()` back into the initializer: a snapshot could then reach a listener before Wynntils' entrypoint has run.
+- A dev launch shuffles the mod order, which would hide a mistake here, so `build.gradle` sets `-Dfabric.debug.disableModShuffle=true` for Loom's dev runs.
 
 ## Utility classes
 
@@ -204,54 +207,24 @@ initializer. Each helper vetsmod calls is a one-line pass-through, with no cachi
 
 **vetsmod never calls `Minecraft.getInstance()`; it reaches the client through `McUtils`,** except where a Fabric
 callback hands it the instance (`DebugKeyHandler`'s `END_CLIENT_TICK` `client`). Use the exact helper where one
-exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; the first build for this branch's Minecraft is 5.0.0-beta.1), and `McUtils.mc()` for everything else (`execute`,
-`font`, `gui`, `level`, and so on). A site that guards the instance against null, passes it on, or also reads a
-member with no helper keeps a `McUtils.mc()` local and reads every field from it. Never call `McUtils` from a
-static initializer or a static field.
+exists at Wynntils 4.1.4, and `McUtils.mc()` for everything else (`execute`, `font`, `gui`, `level`, and so on). A
+site that guards the instance against null, passes it on, or also reads a member with no helper keeps a
+`McUtils.mc()` local and reads every field from it. Never call `McUtils` from a static initializer or a static field.
 
-The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.4:
+The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.4: `mc()`, `player()`,
+`playerName()` (throws when there is no player), `screen()`, `options()`, `inventory()` and `window()`.
 
-- `mc(): Minecraft`
-- `player(): LocalPlayer` (`mc().player`)
-- `playerName(): String` (`player().getName().getString()`; throws when there is no player)
-- `screen(): Screen` / `setScreen(Screen): void`
-- `options(): Options`
-- `inventory(): Inventory`
-
-Also present at 4.1.4 and not called: `containerMenu`, `inventoryMenu`, `window`, `guiScale`,
-`getUserProfileUUID`, `getGameDirectory`, `playSoundUI`, `playSoundMaster`, `playSoundAmbient`,
-`sendMessageToClient`, `sendChat`, `sendPacket`, `sendSequencedPacket`, `openChatScreen`, `removeMessageFromChat`,
-`sendErrorToClient`.
-
-**Absent at the 4.1.4 floor, so never call them:** `displayToast` (from 4.1.9); `getChatWidth`,
-`sendWynntilsPrefixMessage` and `sendWynntilsPillMessage` (from 4.1.10); `getChat` and `toastManager` (from
-4.2.12). The `1.21.11` branch compiles against 4.1.17, so the compiler accepts the first four. `sendWynntilsMessage` exists
-through 4.1.9 and is gone after it.
+**Absent at 4.1.4, so never call them:** `displayToast`, `getChatWidth`, `sendWynntilsPrefixMessage`,
+`sendWynntilsPillMessage`, `getChat` and `toastManager`. The compiler accepts them all here, and the first four
+on `1.21.11`. `sendWynntilsMessage` is the reverse: gone after 4.1.9.
 
 ## Event priority system
 
-`EventPriority` (NeoForge): `HIGHEST → HIGH → NORMAL → LOW → LOWEST` (runs in this order).
-
-vetsmod usage:
-- `LegacyHighlightEventListener` at `LOWEST` — runs AFTER Wynntils' `ItemHighlightFeature` (HIGH), effectively overriding the stock rarity highlight without canceling it.
-- `RetroSlotListener` at `HIGHEST`, `receiveCanceled = true` — draws retro's glass slots before anything else draws on a slot.
-- `RetroContainerTitleListener` at `NORMAL` — sets retro's container title, and blanks the inventory label on a screen that keeps Wynncraft's and on a full-screen view.
-- `RetroSlotIconListener` at `NORMAL` on `SlotRenderEvent.Post` and `HotbarSlotRenderEvent.Post` — draws a gear box's or tome's type, and the Ability Tree button's glint, over the slot's item.
-- `LegacyTooltipEventListener` at `NORMAL` — sets hover context fields before tooltip pipeline.
-
-## Domain enums
-
-- `ClassType` — Warrior, Ranger, Mage, Assassin, Shaman, NONE
-- `GuildRank` — Recruit, Recruiter, Captain, Strategist, Chief, Owner
-- `ElementType` — Fire, Water, Air, Earth, Thunder, Light, Dark
-- `WorldState` — NOT_CONNECTED, CONNECTING, INTERIM, HUB, CHARACTER_SELECTION, WORLD
+`EventPriority` (NeoForge): `HIGHEST → HIGH → NORMAL → LOW → LOWEST`, in running order; listeners of equal priority run in the order they registered. A listener that has to run before or after one of Wynntils' own says so where its event is described above.
 
 ## Feature/Overlay system and settings
 
-Features extend `Feature`, use `@Persisted @Config` for settings.
-Overlays extend `Overlay`, configurable position/size.
-Both registered via `Managers.Feature` / `Managers.Overlay`.
-Config via `@Persisted`, `@Config<T>`, `@HiddenConfig<T>` annotations, GSON-serialized.
+A `Feature` or `Overlay` keeps its settings in `Config` fields (`@Persisted`), saved as JSON.
 
 vetsmod reads one feature's state (`GuildLogWalker`: `Managers.Feature.getFeatureInstance(CustomGuildLogScreenFeature.class).isEnabled()`) and, through retro's `WynntilsConfigOverrides`, writes settings. It finds a setting as `/wynntils config set <feature> <setting> <value>` (`ConfigCommand`) does, with the public API:
 
@@ -261,25 +234,3 @@ vetsmod reads one feature's state (`GuildLogWalker`: `Managers.Feature.getFeatur
 - `WynntilsContentBookFeature` (short name `WynntilsContentBook`) holds the content book key bind and the Wynntils menu and guide key binds, and `shiftBehaviorConfig` (`ShiftBehavior`: `none`, `enabledIfShiftHeld`, `disabledIfShiftHeld`, the default), which decides when its own content book screen replaces Wynncraft's container (`WrappedScreenOpenEvent`), from whether shift was held at the last arm swing or item use. The same in 4.1.17 and 4.2.16. Retro sets `enabledIfShiftHeld` rather than turning the feature off, which would take the key binds with it.
 - `Managers.Config.saveConfig()` — synchronous; writes only user-edited settings.
 - Wynntils loads features and settings at the end of the game's first resource reload (`WynntilsMod.onResourcesFinishedLoading`, from `ResourceLoadStateTrackerMixin`), after `CLIENT_STARTED`; until then `Managers.Feature.getFeatures()` is empty.
-
-## Import paths quick reference
-
-```java
-import com.wynntils.core.WynntilsMod;
-import com.wynntils.core.components.Models;      // Models.Guild, etc.
-import com.wynntils.core.components.Handlers;    // Handlers.Command
-import com.wynntils.core.text.StyledText;
-import com.wynntils.utils.mc.McUtils;
-import com.wynntils.utils.mc.ComponentUtils;
-import com.wynntils.handlers.chat.event.ChatMessageEvent;
-import com.wynntils.handlers.chat.type.RecipientType;
-import com.wynntils.models.worlds.event.WorldStateEvent;
-import com.wynntils.models.worlds.type.WorldState;
-import com.wynntils.models.guild.event.GuildEvent;
-import com.wynntils.mc.event.SlotRenderEvent;
-import com.wynntils.mc.event.ContainerLabelRenderEvent;
-import com.wynntils.mc.event.ItemTooltipRenderEvent;
-import com.wynntils.core.persisted.config.Config;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.bus.api.EventPriority;
-```

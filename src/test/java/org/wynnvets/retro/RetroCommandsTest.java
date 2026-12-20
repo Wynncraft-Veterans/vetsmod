@@ -52,7 +52,7 @@ class RetroCommandsTest {
                         .value()
                         .getString();
         for (String site :
-                List.of("wynntils.net", "wynncraft.com", "mojang.com", "vanillatweaks.net")) {
+                List.of("wynntils.com", "wynncraft.com", "mojang.com", "vanillatweaks.net")) {
             assertTrue(hover.contains(site), site);
         }
         assertTrue(hover.contains("Credits section"));

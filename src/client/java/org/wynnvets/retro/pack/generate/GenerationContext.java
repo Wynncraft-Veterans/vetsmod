@@ -64,15 +64,7 @@ final class GenerationContext {
      */
     record SourceArt(RetroSource source, Identifier file, byte[] png) {}
 
-    /**
-     * A generation over one reload's packs, with every part on.
-     *
-     * @param manifest the parsed {@code retro.yml}
-     * @param stack the packs the reload loads, bottom first, without the retro pack
-     * @param wynncraftIndex the index in {@code stack} of the Wynncraft pack
-     * @param sources the sources, open for as long as this generation runs
-     * @param out where the files and the report's facts go
-     */
+    /** A generation over one reload's packs, with every part on. */
     // Package-private for unit tests. See GenerationStepsTest.
     GenerationContext(
             RetroManifest manifest,

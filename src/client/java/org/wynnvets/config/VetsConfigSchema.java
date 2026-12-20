@@ -1,34 +1,21 @@
 package org.wynnvets.config;
 
 /**
- * What is known about the keys in {@link VetsConfigKeys} beyond their names: which ones the player
- * can set with {@code /wv config}, how that command types them, the valid values of the keys that
- * take a fixed set of names other than colours (colour names are {@link NamedColor}'s).
- * {@link VetsConfig} holds the stored values, {@link VetsConfigDefaults} their first-run defaults,
- * and {@link ShippedConfig} the shipped copy of those that {@code /wv config <key> default}
- * restores.
+ * Which keys the player can set with {@code /wv config}, how that command types them, and the
+ * valid values of the keys that take a fixed set of names. Colour names are {@link NamedColor}'s.
  */
 public final class VetsConfigSchema {
-    /** Valid values for {@link VetsConfigKeys#VETS_ANNI_ROLE_STYLE}; the first is the
-     *  default. Brigadier sorts suggestions alphabetically, so
-     *  tab-completion does not show this order. {@code /wv config} sets
-     *  only these values, through {@link #fixedValuesOf}. */
+    /** Valid values for {@link VetsConfigKeys#VETS_ANNI_ROLE_STYLE}. */
     public static final String[] VALID_ROLE_STYLES = {
         "descriptive", "short", "formal",
     };
 
-    /** Valid values for {@link VetsConfigKeys#VETS_ANNI_FLASH_INTENSITY}; the default is
-     *  {@code normal}. {@code /wv config} sets only these values, through
-     *  {@link #fixedValuesOf}. */
+    /** Valid values for {@link VetsConfigKeys#VETS_ANNI_FLASH_INTENSITY}. */
     public static final String[] VALID_FLASH_INTENSITIES = {
         "subtle", "normal", "strong",
     };
 
-    /**
-     * Ordered list of configuration keys that can be toggled by the player via
-     * {@code /wv config <key> <value>}.  Internal keys (staff status, timestamps,
-     * etc.) are intentionally excluded.
-     */
+    /** The keys {@code /wv config} can set, in the order it lists them. */
     public static final String[] USER_CONFIG_KEYS = {
         VetsConfigKeys.LEGACY_ITEM_HIGHLIGHTING,
         VetsConfigKeys.LEGACY_ITEM_SHOW_ENCHANTMENTS,
@@ -64,21 +51,14 @@ public final class VetsConfigSchema {
     };
 
     /**
-     * Subset of user-facing keys that support tri-state values: {@code true},
-     * {@code false}, or {@code null} (meaning "use default behaviour").
+     * The user-facing keys that take {@code true}, {@code false} or {@code null} (the default
+     * behaviour).
      */
     static final String[] TRISTATE_KEYS = {
         VetsConfigKeys.HANDLE_SPOILERS,
     };
 
-    /**
-     * String-valued keys for {@code /wv config}'s type dispatch: the
-     * user-facing string keys. Not a list of every string key — persistence
-     * types a key by its backing map, not by this array, and
-     * {@link VetsConfigKeys#VETS_ANNI_MODE} is a string key that is absent here
-     * because it is not user-facing (see {@code vetsmod_config.md}, the
-     * "vetsAnniMode is not in this list" note).
-     */
+    /** The user-facing string keys. Internal string keys are not listed here. */
     static final String[] STRING_CONFIG_KEYS = {
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP,
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM,
@@ -88,9 +68,7 @@ public final class VetsConfigSchema {
         VetsConfigKeys.VETS_ANNI_FLASH_INTENSITY,
     };
 
-    /**
-     * Subset of user-facing keys that store an integer value (persisted as long).
-     */
+    /** The user-facing integer keys, stored as longs. Each is a percentage, 0 to 100. */
     static final String[] INT_CONFIG_KEYS = {
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP_OPACITY,
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM_OPACITY,
@@ -113,11 +91,8 @@ public final class VetsConfigSchema {
     };
 
     /**
-     * The fixed value list of a string key that takes neither a colour nor a sprite name:
-     * {@link #VALID_ROLE_STYLES} for {@link VetsConfigKeys#VETS_ANNI_ROLE_STYLE},
-     * {@link #VALID_FLASH_INTENSITIES} for {@link VetsConfigKeys#VETS_ANNI_FLASH_INTENSITY}, and
-     * {@code null} for every other key. {@code /wv config} validates, suggests and colours these
-     * keys' values from it.
+     * The valid values of a string key that takes neither a colour nor a sprite name, or
+     * {@code null} for any other key. {@code /wv config} validates and suggests from it.
      */
     public static String[] fixedValuesOf(String key) {
         if (VetsConfigKeys.VETS_ANNI_ROLE_STYLE.equals(key)) return VALID_ROLE_STYLES;

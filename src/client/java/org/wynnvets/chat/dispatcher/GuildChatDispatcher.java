@@ -26,18 +26,13 @@ import org.wynnvets.queue.QueueStateManager;
 import org.wynnvets.util.Json;
 
 /**
- * Handles outbound chat-command interception for guild chat ({@code /g}),
- * honourary chat ({@code /wg}), staff chat ({@code /v}), announcements
- * ({@code /a}), and the encourage command ({@code /encourage}).
+ * Routes the commands the mod handles itself on their way to the server: guild chat ({@code /g}),
+ * honourary chat ({@code /wg}), the staff chat commands, the invite gate, and the cautions.
+ * {@link #intercept} is the list, and {@code .claude/vetsmod_commands.md} §2 tabulates it.
  *
- * <p><b>Not exhaustive</b> — {@link #intercept} matches twelve prefixes; read
- * it for the full list. {@code /msg} is not one of them. All of them are
- * intercepted only on Wynncraft.</p>
- *
- * <p>Called from {@link org.wynnvets.mixin.client.chat.GuildChatCommandMixin}
- * to keep mixin code minimal. Each handler returns {@code true} when the
- * original command should be cancelled (intercepted), or {@code false} to
- * let it pass through to the server normally.</p>
+ * <p>Called from {@link org.wynnvets.mixin.client.chat.GuildChatCommandMixin
+ * GuildChatCommandMixin}. Each handler returns {@code true} to cancel the command, or
+ * {@code false} to let it go to the server.</p>
  */
 public final class GuildChatDispatcher {
 
@@ -58,13 +53,9 @@ public final class GuildChatDispatcher {
     private GuildChatDispatcher() {}
 
     /**
-     * Sends {@code command} via the local player's connection while
-     * suppressing this dispatcher for the duration of the call, so the
-     * mixin re-entry never reaches the prefix handlers. Use this anywhere
-     * vetsmod itself needs to issue a command that would otherwise match
-     * one of the intercept patterns.
-     *
-     * <p>No-op when the player or connection is missing.</p>
+     * Sends {@code command} to the server without {@link #intercept} seeing it. Use it for any
+     * command the mod issues that matches one of the intercepted prefixes. Does nothing with no
+     * player or connection.
      */
     public static void sendCommandBypassed(String command) {
         if (McUtils.player() == null || McUtils.player().connection == null) return;
@@ -77,28 +68,21 @@ public final class GuildChatDispatcher {
     }
 
     /**
-     * Attempts to intercept an outbound chat command. Off Wynncraft (by
-     * {@link org.wynnvets.listeners.ServerConnectionListener#onWynncraft()
-     * ServerConnectionListener#onWynncraft()}) every command passes
-     * through to the server, so the prefixes keep their meaning there.
+     * Handles {@code command} if it is one of the mod's. Off Wynncraft nothing is, so the
+     * prefixes keep their meaning on other servers.
      *
-     * @param command the command string (without leading {@code /})
-     * @return {@code true} if the command was handled and should be cancelled;
-     *         {@code false} to let it pass through to the server
+     * @param command the command, without its leading {@code /}
+     * @return {@code true} to cancel the command, {@code false} to let it go to the server
      */
     public static boolean intercept(String command) {
-        // Off Wynncraft (another server, singleplayer) these prefixes belong to that server,
-        // so nothing is intercepted.
         if (BYPASS.get() || !ServerConnectionListener.onWynncraft()) return false;
-        // /g: on Wynncraft, the handler falls through to vanilla for non-vets users
-        // via its internal isReturners / isWaitlistUnlocked / queue checks.
+        // Before the isUnlocked() check below: handleGuildChat has its own.
         if (command.regionMatches(true, 0, "g ", 0, 2)) {
             return handleGuildChat(command.substring(2));
         }
 
-        // Past /g, vetsmod stays out of the way on Wynncraft for users who aren't
-        // part of the vets community at all -- Wynncraft handles these commands
-        // as if the mod weren't installed.
+        // Wynncraft handles the rest for a player outside the community, as if the mod
+        // weren't installed.
         if (!GuildStateManager.isUnlocked()) {
             return false;
         }
@@ -107,11 +91,9 @@ public final class GuildChatDispatcher {
             return handleHonouraryChat(command.substring(3));
         }
 
-        // /v, /a and /encourage are gated on the local rank cache: passthrough
-        // silently when it doesn't show staff, opportunistically refreshing
-        // so the next attempt has a chance to succeed.
-        // The staff commands below match their bare word too (argsAfter): typed
-        // chat arrives trimmed, so a bare /v must reach its handler's usage line.
+        // /v, /a and /encourage go to the server while the local rank cache doesn't show staff,
+        // and the cache is refreshed for the next try. From here on the bare word matches too
+        // (argsAfter): typed chat arrives trimmed, and a bare /v must reach its usage line.
         String args;
         if ((args = argsAfter(command, "v")) != null) {
             if (!staffOrRefresh()) return false;
@@ -125,8 +107,7 @@ public final class GuildChatDispatcher {
             if (!staffOrRefresh()) return false;
             return handleEncourage(args.trim());
         }
-        // The chat-path /wv check is gated on isConfirmedStaff() instead, and
-        // refuses with a message rather than passing through.
+        // Gated on the server's own answer, and refuses with a message instead of passing through.
         if ((args = argsAfter(command, "wv check")) != null) {
             if (!GuildStateManager.isConfirmedStaff()) {
                 ChatUtils.sendLocalMessage(
@@ -137,14 +118,8 @@ public final class GuildChatDispatcher {
             return handleWvCheck(args.trim());
         }
 
-        // /gu invite + /guild invite gate. Only Returners members can
-        // actually issue invites server-side, so we pass non-Returners
-        // typing this command straight through (the server will reject).
-        // For Returners members, hand off to InviteGate which fans out the
-        // pre-checks and either dispatches the invite or renders a
-        // block/warn explanation. Returning true cancels the typed command
-        // so the server doesn't see a duplicate when the gate dispatches
-        // via sendCommand on the allow path.
+        // Only a Returners member can invite to Returners, so anyone else's goes to the server,
+        // which answers it. InviteGate sends the invite itself when it allows it.
         if (command.regionMatches(true, 0, "gu invite ", 0, 10)) {
             if (!GuildStateManager.isReturners()) return false;
             String target = extractFirstToken(command.substring(10));
@@ -160,18 +135,10 @@ public final class GuildChatDispatcher {
             return true;
         }
 
-        // Caution / warning / eject system. The /caution path runs a
-        // server-side preflight that may reply "would_trigger" with a
-        // clickable confirm prompt rendered by CautionCommands; the
-        // /caution-go path skips the preflight (the prompt's buttons fill the
-        // chat box with it and staff press Enter, since a click would skip this
-        // intercept) and is also the manual-bypass entry point.
-        //
-        // These can dispatch real /gu kick / /gu rank commands (when a commit's
-        // ack reports an eject), so they can't trust the local rank cache -- the
-        // WS-auth-derived
-        // isConfirmedStaff() is the only signal that gates them.
-        // Passthrough silently when not confirmed staff.
+        // A caution can end in a real /gu kick or /gu rank, so these need the server's own
+        // isConfirmedStaff(), never the local rank cache. /caution-go is /caution without the
+        // preflight: the confirm prompt's buttons put it in the chat box for staff to send, since a
+        // button that ran it would skip this hook.
         if ((args = argsAfter(command, "caution-go")) != null) {
             if (!GuildStateManager.isConfirmedStaff()) return false;
             CautionCommands.runCautionGo(args);
@@ -219,10 +186,7 @@ public final class GuildChatDispatcher {
         return false;
     }
 
-    /** Returns the first whitespace-delimited token of {@code args}, or
-     *  empty string if {@code args} has none. Two call sites — the /gu invite
-     *  and /guild invite
-     *  intercept to pull the target name out of the raw command tail. */
+    /** The first word of {@code args}, or an empty string. */
     private static String extractFirstToken(String args) {
         String trimmed = args.trim();
         if (trimmed.isEmpty()) return "";
@@ -233,16 +197,12 @@ public final class GuildChatDispatcher {
     // ── /g — Guild chat ─────────────────────────────────────────────────
 
     /**
-     * Handles {@code /g <message>}. Waitlist users, and Returners sitting in a
-     * world queue, are relayed over the WebSocket, or refused in red while it is
-     * down ({@link #relayConnected()}) or, for a queued Returner, while the guild
-     * rank is unknown; any other Returner's line goes
-     * to the game server (refused if encoding its spoilers would pass 253
-     * characters). Unless spoiler handling is off, spoiler markers are encoded on
-     * all three paths. The two relays also strip the banned characters
-     * ({@link #relayText(String)}).
+     * Handles {@code /g <message>}.
      *
-     * @return {@code true} to cancel the original command
+     * <p>A waitlister's line, and a Returner's while they sit in a world queue, is relayed over
+     * the WebSocket. Any other Returner's goes to the game server, re-sent with its spoilers
+     * encoded if it has any, or refused if that passes Wynncraft's 253 characters. Anyone else's
+     * is left alone.</p>
      */
     private static boolean handleGuildChat(String message) {
         // Waitlist (guildless) relay
@@ -256,9 +216,7 @@ public final class GuildChatDispatcher {
             return true;
         }
 
-        // Queued Returners relay: the game server drops /g while the client sits
-        // in a world queue.  Route the message through the WebSocket bridge so
-        // Discord and other vetsmod clients still see it.  See QueueDetector.
+        // The game server drops /g while the client sits in a world queue.
         if (GuildStateManager.isReturners() && QueueStateManager.isInQueue()) {
             VetsLogger.debug("Intercepted /g for queued-Returners bridge relay");
             String outMessage =
@@ -382,10 +340,7 @@ public final class GuildChatDispatcher {
         }
 
         UserInfoFetcher.checkUser(playerName);
-        // Append the caution history readout -- same data shown by Discord's
-        // ~warnings command. intercept has already refused non-confirmed
-        // staff; CautionCommands.runCheckCautions re-checks the same flag
-        // defensively and prints nothing.
+        // The same caution history Discord's ~warnings shows.
         CautionCommands.runCheckCautions(playerName);
         return true;
     }
@@ -393,17 +348,14 @@ public final class GuildChatDispatcher {
     // ── Shared helpers ──────────────────────────────────────────────────
 
     /**
-     * Strips {@link org.wynnvets.chat.BannedChars BannedChars}' hard and soft sets from a relay's
-     * typed text. A relay line skips Wynncraft's chat filter, and its local echo skips the
-     * server's too, so vetsmod is the only filter the echo has. Unless spoiler handling is off,
-     * the text arrives already spoiler-encoded: this strips the plain parts, and
-     * {@code SpoilerCodec} strips spoiler content as it encodes, so keep this after
-     * {@code encodeSpoilers}. With spoiler handling off, the raw text, spoilers included, is
-     * stripped here whole. Never applied to the rank, whose pill legitimately uses soft-set
-     * glyphs.
+     * Strips the {@link org.wynnvets.chat.BannedChars BannedChars} from a relay's text: a relayed
+     * line skips Wynncraft's chat filter, and its local echo skips the server's.
      *
-     * @return the text to relay, or {@code null} when nothing but whitespace is left, in which
-     *     case the relay sends and echoes nothing
+     * <p>Call it after {@code encodeSpoilers}, which strips the spoilers' content as it encodes
+     * them, and never on the rank, whose pill is made of soft-set glyphs.</p>
+     *
+     * @return the text to relay, or {@code null} when only whitespace is left: the line is then
+     *     neither sent nor echoed
      */
     private static String relayText(String message) {
         String text = BannedChars.stripAll(message);
@@ -415,15 +367,10 @@ public final class GuildChatDispatcher {
     }
 
     /**
-     * Refuses a relay while the inbound socket is down, with a red line saying the message was not
-     * sent. {@link org.wynnvets.api.V1ApiManager#sendInbound V1ApiManager#sendInbound} drops a
-     * frame silently then, so without this check the local echo would show a line nobody
-     * received. The check is of the socket only. The queue relay also refuses while the guild rank
-     * is unknown. A frame the server refuses after the echo (for the sender's tier, say) is
-     * followed by a red "Not delivered" line ({@link #onRelayAck}), against a server that echoes
-     * request ids.
-     *
-     * @return {@code true} when the relay may go ahead
+     * Whether a relay may go ahead, with a red "Not sent" line when the inbound socket is down.
+     * {@link org.wynnvets.api.V1ApiManager#sendInbound V1ApiManager#sendInbound} drops a frame
+     * silently then, so the local echo would show a line nobody received. A frame the server
+     * refuses later is reported by {@link #onRelayAck}.
      */
     private static boolean relayConnected() {
         if (V1ApiManager.isInboundConnected()) return true;
@@ -450,11 +397,10 @@ public final class GuildChatDispatcher {
     }
 
     /**
-     * Reports a refused relay: the line was echoed at once, so a server refusal is followed by a
-     * red line, and the queued self-message is dropped so it cannot swallow a later identical
-     * line. Silent on ok and on an outcome-unknown ack (a lost socket or no reply: the line may
-     * well have been delivered). Runs on whichever thread answered the ack, so it hops to the
-     * client thread.
+     * Follows the local echo of a relay the server refused with a red line, and drops the queued
+     * self-message so it cannot swallow a later identical line. Silent when the outcome is
+     * unknown (a lost socket or no reply), since the line may have been delivered. Runs on
+     * whichever thread answered, so it moves to the client thread.
      */
     private static void onRelayAck(String username, String text, JsonObject ack) {
         String refusal = relayRefusalLine(ack);
@@ -505,45 +451,13 @@ public final class GuildChatDispatcher {
     }
 
     /**
-     * Relays a Returners guild message over the WebSocket bridge while the
-     * client is sitting in a world queue.  The Wynncraft game server ignores
-     * {@code /g} commands in this state, so the message never touches the
-     * guild chat channel — we instead mimic the game-server delivery locally
-     * and push the message via the v1 inbound WebSocket, only while that
-     * socket is up ({@link #relayConnected()}) and the player's guild rank is
-     * known: temporary-server rejects a {@code queue} frame without one, so an
-     * unknown rank gets a red "Not sent" line and no echo.
+     * Relays a queued Returner's guild line, with a local echo in place of the server's.
      *
-     * <p>The message is sent with {@code type="queue"}, a distinct protocol
-     * type that semantically equals a guild message but skips the
-     * in-game-guild suppression every client applies to {@code "guild"}
-     * outbound echoes, so other vetsmod clients — including older ones that
-     * predate queue awareness — can render queue-originated messages
-     * wherever they render relayed guild chat at all (see
-     * {@link OutboundDisplayHandler}'s display gates). Per
-     * temporary-server's outbound tier filter ({@code app/chat/outbound.py};
-     * v1_protocol.md §2.4 agrees) a server before {@code chat_tiers: "all"} would
-     * withhold queue frames from an authenticated waitlist or honourary socket.
-     * vetsmod authenticates the outbound socket only against a server that
-     * advertises {@code chat_tiers: "all"}, which gives every member tier every chat
-     * type, so a waitlist or honourary viewer receives and renders them too. A viewer
-     * with no key, or tier {@code other}, is unauthenticated and receives chat only
-     * while the server's {@code unauth} toggle is on.</p>
-     *
-     * <p>Receivers:</p>
-     * <ul>
-     *   <li>Discord bridge: the server maps {@code queue} to the
-     *       {@code [Guild]} prefix — indistinguishable from a normal guild
-     *       message on the Discord side.</li>
-     *   <li>Other vetsmod clients, wherever they render relayed guild chat at
-     *       all: the {@code "queue"} type falls through the Returners
-     *       {@code guild}-suppression gate and renders like any other
-     *       relayed guild line — when {@code StaffRanksPoller} confirms the
-     *       sender as staff (checked first), as the version result for an
-     *       {@code /encourage} broadcast or a staff ALERT box when it leads
-     *       with ‼, otherwise with honourary styling for an honourary-unlocked
-     *       viewer.</li>
-     * </ul>
+     * <p>The frame's type is {@code queue} rather than {@code guild}: a client drops a relayed
+     * {@code guild} line for a Returner, who has it from the game already, and nobody has this
+     * one. temporary-server posts it to Discord as {@code [Guild]}, like any guild line.
+     * It rejects a {@code queue} frame with no rank, so an unknown rank gets a red "Not sent" line
+     * and no echo.</p>
      */
     private static void relayQueuedReturnersChat(String message) {
         Minecraft minecraft = McUtils.mc();
@@ -571,11 +485,7 @@ public final class GuildChatDispatcher {
                 "queue", rank, username, text, ack -> onRelayAck(username, text, ack));
     }
 
-    /**
-     * Resolves the local player's Wynncraft guild rank using the Wynntils
-     * guild model.  Falls back to an empty string when the rank is not
-     * available yet, on which {@link #relayQueuedReturnersChat} refuses.
-     */
+    /** The local player's raw guild rank from Wynntils, or an empty string while it is unknown. */
     private static String resolveReturnersRank() {
         GuildRank guildRank = Models.Guild.getGuildRank();
         if (guildRank != null) {
@@ -601,15 +511,11 @@ public final class GuildChatDispatcher {
     private static void dispatchStaffChat(String typed) {
         Minecraft minecraft = McUtils.mc();
         if (minecraft.player == null) return;
-        // The /v echo renders this text locally, so drop the hard set here too; the /msg
-        // payload and the echo then agree. DispatchCoordinator refuses a blank result.
+        // The echo renders this text locally. DispatchCoordinator refuses a blank result.
         String message = BannedChars.stripHard(typed);
 
         String username = resolveUsername(minecraft);
-        // Captain was retired in the 2026-07 permission restructure; fall
-        // back to "strategist" (the baseline staff rank) when the local
-        // self-rank cache is empty, so /v self-echo still renders a
-        // sensible staff-tier pill for known-staff users.
+        // With no rank known for the player, the echo's pill falls back to the lowest staff one.
         String rank =
                 StaffRanksPoller.confirmedRankFor(username)
                         .orElseGet(

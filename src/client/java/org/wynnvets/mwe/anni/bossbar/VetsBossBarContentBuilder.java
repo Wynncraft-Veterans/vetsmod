@@ -10,120 +10,57 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.zone.AnniZone;
 
 /**
- * Content builder for the synthetic vets-anni boss bar.
+ * Text and colour of the synthetic vets-anni boss bar.
  *
- * <p>Does no I/O, so it is safe for the per-tick loop — but it is not a
- * pure function of its arguments: {@code build} reads {@link AnniZone}'s
- * volatile disc cache and, through {@link FlashTracker#styleFor}, both a
- * time-bounded flash window and a 250 ms pulse bit. The same arguments
- * yield different Components at different instants.</p>
- *
- * <p>Maps {@code (AnniSnapshot, secondsUntilAnni, playerPos)} to one of
- * <b>three</b> text variants — countdown, assigned, seeking — or to
- * {@code null} for "deactivate". {@code build} has five branches, not
- * three: the two {@code null} returns are a null {@code snapshot} and
- * the T-20s gate, and only the first of those is absent from the list
- * below, whose leading bullet <em>is</em> the T-20s branch. So the list
- * has four bullets over three variants, which is why "four variants" is
- * the wrong way to read it. {@link #isAssigned}'s reference to "the
- * five" is a spec-side enumeration of a different population again, and
- * this repo holds no copy of that spec; none of these three numbers is
- * in conflict with the others, they count different things.</p>
- *
+ * <p>{@link #build} returns one of these, or {@code null} to take the bar down (no snapshot, or the
+ * T-20s gate):</p>
  * <ul>
- *   <li><b>T-20s gate</b> (one of the two T-20s gates per parent plan
- *       §"Risks"; the other is {@link VetsBossBarManager}'s wall-clock
- *       watchdog) — returns {@code null} when
- *       {@code secondsUntilAnni <= T_MINUS_20_GATE_SECONDS}.
- *       Caller deactivates.</li>
- *   <li><b>Countdown</b> — when
- *       {@code secondsUntilAnni <= COUNTDOWN_THRESHOLD_SECONDS} (5 min,
- *       user-iterated up from the spec's 2 on 2026-06-16)
- *       AND the player is inside the anni zone
- *       (per {@link AnniZone#isInZone}). Spec §3.1.1.3:
+ *   <li><b>Countdown</b>, from T-5m while the player is inside the anni zone:
  *       {@code &3anni.wynnvets.org&8: &cANNI IN &f&lAAs&8 | &d&l&nSCROLLS IN BBs&d!}</li>
- *   <li><b>Assigned</b> — when {@link #isAssigned} holds: the board
- *       carries a party or a role, <em>or</em> {@code registration.roles}
- *       carries any non-FILL entry. That last arm reads
- *       {@code registration}, not {@code board}, while all three chips
- *       below read {@code board} only — so a player registered for a
- *       specific role but not yet placed renders
- *       {@code Role: TBD | Party TBD | World: TBD}. That is intended: they
- *       have committed to a slot the board has not filled yet. Spec §3.1.1.2:
- *       {@code &3anni.wynnvets.org/me&8: &7Role: <ROLE>&8 | &7Party <N>&8 | &7World: <W>}</li>
- *   <li><b>Seeking</b> — otherwise:
- *       {@code &3&nanni.wynnvets.org &8(&f&l<XX>&7mins&8) &7| <RSVP> &7for <FILL|CORE>}
- *       ({@code min} for one minute),
- *       reworded from spec §3.1.1.1's {@code Seeking a <RSVP> <SLOT> for …}. A player the board
- *       will not assign ({@code board.state} {@code wont_assign}) gets
- *       {@code &3anni.wynnvets.org&8: &7You won't be assigned} instead, with no chip and no
- *       {@code wont_reason}, which the bar has no room for (chat shows it); the bar is already red
- *       ({@link #colorFor}).</li>
+ *   <li><b>Assigned</b>, when {@link #isAssigned} holds:
+ *       {@code &3anni.wynnvets.org&8: &7Role: <ROLE>&8 | &7Party <N>&8 | &7World: <W>}, with a grey
+ *       {@code TBD} for each value the board hasn't filled. A player registered for a specific role
+ *       but not yet placed sees three of them, as intended: they have committed to a slot.</li>
+ *   <li><b>Seeking</b>, otherwise:
+ *       {@code &3&nanni.wynnvets.org &8(&f&l<XX>&7mins&8) &7| <RSVP> &7for <FILL|CORE>}. A player
+ *       the board will not assign gets
+ *       {@code &3anni.wynnvets.org&8: &7You won't be assigned} instead.</li>
  * </ul>
  *
- * <p>The flash decoration (an {@code &n} underline toggled on and off) is applied per-field via
- * {@link FlashTracker#styleFor} to four chips: role, party and world in
- * the assigned variant, rsvp in the seeking one.</p>
- *
- * <p>{@code colorFor(AnniSnapshot)} lives here too. The manager calls it
- * alongside the text, on the ticks that get that far — not every tick:
- * {@link VetsBossBarManager}'s {@code tickInner} reaches it only after
- * the whole activation gate holds <em>and</em> {@code build} has
- * returned non-null.</p>
+ * <p>The role, party, world and RSVP chips pulse an underline while {@link FlashTracker} says they
+ * are flashing. No I/O, but not a pure function of its arguments either: the zone check reads
+ * {@link AnniZone}'s cached discs, and the pulse reads the clock.</p>
  */
 public final class VetsBossBarContentBuilder {
 
-    /** Spec §3.1.1.4 — STOP MESSING WITH THE BOSS BAR threshold. Once
-     *  the countdown reaches this many seconds, return {@code null} so
-     *  the manager calls {@code deactivate()} and Wynntils' anni health
-     *  bar takes over unobstructed. Also doubles as the offset from
-     *  anni-time to scroll-time: scrolls happen this many seconds
-     *  before anni starts. {@link VetsBossBarManager}'s
-     *  {@code DROP_DEAD_SECONDS_BEFORE_ANNI} is the other T-20s gate and
-     *  holds the same 20. Neither constant reads the other, on purpose;
-     *  change both together. If they differ, the larger alone decides
-     *  when the bar goes, silently shadowing the other gate, and this
-     *  constant's scroll countdown no longer ends where the manager's
-     *  progress ramp does. */
+    /** From this many seconds before the anni {@link #build} returns {@code null}, which leaves the
+     *  space to Wynntils' anni health bar. Also the offset from anni time to scroll time: scrolls
+     *  happen this many seconds before the start. Change it together with
+     *  {@link VetsBossBarManager}'s {@code DROP_DEAD_SECONDS_BEFORE_ANNI}, which explains why. */
     private static final long T_MINUS_20_GATE_SECONDS = 20L;
 
-    /** Switch from the assigned/seeking variant to the countdown
-     *  variant this many seconds before anni. (Spec called for 2 min,
-     *  user-iterated to 5 min on 2026-06-16.) */
+    /** Switch to the countdown variant this many seconds before anni. The spec says 2 minutes; the
+     *  user chose 5. */
     private static final long COUNTDOWN_THRESHOLD_SECONDS = 5L * 60L;
 
-    /** Show the literal "SCROLLS IN XXXs" countdown when there are this
-     *  many seconds left until scrolls (i.e. until T-20s). Above this,
-     *  the bar still shows the countdown variant but the right half
-     *  reads "Get ready for scrolls!" instead. */
+    /** The countdown variant shows "SCROLLS IN XXXs" once scrolls are this many seconds away or
+     *  less, and "Get ready for scrolls!" before that. */
     private static final long SCROLL_COUNTDOWN_START_SECONDS = 70L;
 
     private VetsBossBarContentBuilder() {}
 
     /**
-     * Recommend a {@link BossEvent.BossBarColor} that mirrors the
-     * "Attendance Chance" pill on {@code /wv anni}:
+     * The bar's colour, which mirrors the "Attendance Chance" pill on {@code /wv anni}:
      * <ul>
-     *   <li>board state {@code party} (ASSIGNED) → {@link BossEvent.BossBarColor#PURPLE}
-     *       (NOT pink — Wynncraft's resource pack overrides
-     *       {@code boss_bar/pink_background.png} to be fully transparent,
-     *       so any pink bar renders as text-only; reproducible on bare
-     *       vanilla MC with Wynncraft connected. Confirmed via
-     *       {@code /wv debug trigger bossBarsDump} — every Wynncraft
-     *       text-only bar (Returners XP, Corrupted Road, etc.) carries
-     *       {@code color=PINK overlay=PROGRESS}; mob health bars use
-     *       non-pink colours and render normally. The full write-up is
-     *       {@code vetsmod_mwe_anni.md} §"Bar colour: never PINK", which
-     *       also fixes the permitted-colour set. Purple is the
-     *       nearest visual neighbour that isn't suppressed.)</li>
-     *   <li>board state {@code wont_assign} (COULD NOT ASSIGN) → RED</li>
-     *   <li>otherwise → quantised from {@link AnniSnapshot.Attendance#band()}
-     *       (1-2 = RED, 3-4 = YELLOW, 5-6 = GREEN). Mirrors the dashboard
-     *       general-module bar exactly enough that the user can read the
-     *       boss bar as a proxy for their attendance pill.</li>
-     *   <li>fallback (no snapshot / no band) → PURPLE — distinct from all
-     *       state-driven values so a coding bug is visually obvious.</li>
+     *   <li>board state {@code party} → PURPLE</li>
+     *   <li>board state {@code wont_assign} → RED</li>
+     *   <li>otherwise by {@link AnniSnapshot.Attendance#band()}: 1-2 RED, 3-4 YELLOW, 5-6
+     *       GREEN</li>
+     *   <li>no snapshot or no band → PURPLE</li>
      * </ul>
+     *
+     * <p>Never PINK: Wynncraft's resource pack makes that bar's texture transparent. See
+     * {@code .claude/vetsmod_mwe_anni.md}, "Bar colour: never PINK".</p>
      */
     public static BossEvent.BossBarColor colorFor(AnniSnapshot snapshot) {
         if (snapshot == null) return BossEvent.BossBarColor.PURPLE;
@@ -132,9 +69,7 @@ public final class VetsBossBarContentBuilder {
                 (board != null && board.state() != null)
                         ? board.state().toLowerCase(Locale.ROOT)
                         : null;
-        // PURPLE rather than PINK — pink is suppressed by Wynncraft's
-        // resource pack; see the class-level javadoc for the empirical
-        // evidence.
+        // Not PINK, the nearer match to the pill; see the Javadoc.
         if ("party".equals(state)) return BossEvent.BossBarColor.PURPLE;
         if ("wont_assign".equals(state)) return BossEvent.BossBarColor.RED;
         AnniSnapshot.Attendance att = snapshot.attendance();
@@ -153,7 +88,7 @@ public final class VetsBossBarContentBuilder {
     /**
      * Build the boss-bar name component for the current tick.
      *
-     * @param snapshot         the latest {@link AnniSnapshot} (non-null).
+     * @param snapshot         the latest {@link AnniSnapshot}, or {@code null}.
      * @param secondsUntilAnni seconds until {@code event.stamp_epoch}
      *                         (may be negative if the stamp is past).
      * @param playerX          player block-X for zone test.
@@ -165,7 +100,7 @@ public final class VetsBossBarContentBuilder {
             AnniSnapshot snapshot, long secondsUntilAnni, double playerX, double playerZ) {
         if (snapshot == null) return null;
 
-        // Gate 1 of 2: hard T-20s cut-off — non-negotiable.
+        // T-20s gate; VetsBossBarManager has its own.
         if (secondsUntilAnni <= T_MINUS_20_GATE_SECONDS) {
             return null;
         }
@@ -184,11 +119,8 @@ public final class VetsBossBarContentBuilder {
 
     // ── State predicates ────────────────────────────────────────────────
 
-    /** "Assigned" = either a party row exists OR a slot has been
-     *  committed (any specific role in registration.roles, or board.role
-     *  set to a fill commit). Mirrors the spec's distinction between the
-     *  five "Role: X | Party N | World: W" variants and the "Seeking …"
-     *  variants. */
+    /** Whether the player has a place: a party or a role on the board, or a registration for any
+     *  specific (non-FILL) role. */
     private static boolean isAssigned(AnniSnapshot snapshot) {
         AnniSnapshot.Board board = snapshot.board();
         if (board != null) {
@@ -208,15 +140,10 @@ public final class VetsBossBarContentBuilder {
 
     // ── Variant: countdown (T-5m → T-20s) ───────────────────────────────
 
-    /** Countdown variant (spec §3.1.1.3, with user-iterated 5 min /
-     *  70 s scroll threshold):
-     *  {@code &3anni.wynnvets.org&8: &cANNI IN &f&lAAs&8 | <right>}
-     *  where {@code AA = secondsUntilAnni} (zero-padded to 3). The
-     *  right half is the literal countdown
-     *  {@code &d&l&nSCROLLS IN BBs&d!} once scrolls are inside 70 s
-     *  (BB = max(0, AA - 20)); above that it's a plain italic
-     *  {@code &d&oGet ready for scrolls!} to alert the user without
-     *  pretending we know the exact moment. */
+    /** {@code AA} is the seconds to the anni and {@code BB} the seconds to the scrolls,
+     *  {@link #T_MINUS_20_GATE_SECONDS} earlier; both are zero-padded to 3 digits. Until
+     *  {@link #SCROLL_COUNTDOWN_START_SECONDS} the right half is an italic
+     *  {@code &d&oGet ready for scrolls!} instead. */
     private static MutableComponent buildCountdown(long secondsUntilAnni) {
         long anniSecs = Math.max(0, secondsUntilAnni);
         long scrollSecs = Math.max(0, anniSecs - T_MINUS_20_GATE_SECONDS);
@@ -252,12 +179,7 @@ public final class VetsBossBarContentBuilder {
 
     // ── Variant: assigned (Role | Party | World) ────────────────────────
 
-    /** Spec §3.1.1.2 — assigned: Role | Party | World. Null fields are
-     *  rendered as a gray "TBD". Role colour follows the spec mapping
-     *  (TANK=&9, HEAL=&a, PRIM=&c, SUNK=&e, MOBK=&d, FILL=&3). The
-     *  link drops the {@code /me} path for compactness on the bar
-     *  (the spec writes it as {@code anni.wynnvets.org/me} but on a
-     *  ~40-char boss bar every glyph counts). */
+    /** Role | Party | World. The link leaves out the spec's {@code /me} path to save room. */
     private static MutableComponent buildAssigned(AnniSnapshot snapshot) {
         MutableComponent out =
                 Component.literal("anni.wynnvets.org")
@@ -315,9 +237,8 @@ public final class VetsBossBarContentBuilder {
 
     // ── Variant: seeking ────────────────────────────────────────────────
 
-    /** "anni.wynnvets.org ({MIN}mins) | {RSVP} for {FILL|CORE}", reworded from spec §3.1.1.1;
-     *  or the won't-be-assigned line. Reached only when {@link #isAssigned} is false,
-     *  so a registered player who is sitting out keeps the assigned variant's TBD bar. */
+    /** The seeking bar, or the won't-be-assigned line. Reached only when {@link #isAssigned} is
+     *  false, so a registered player who is sitting out keeps the assigned variant's TBD bar. */
     private static MutableComponent buildSeeking(AnniSnapshot snapshot, long secondsUntilAnni) {
         AnniSnapshot.Board board = snapshot.board();
         if (board != null && "wont_assign".equalsIgnoreCase(board.state())) {
@@ -358,8 +279,7 @@ public final class VetsBossBarContentBuilder {
         return minutes == 1 ? "min" : "mins";
     }
 
-    /** "anni.wynnvets.org: You won't be assigned". The board's {@code wont_reason} is left off:
-     *  the bar has no room for it, and the world-join MOTD and {@code /wv anni} show it. */
+    /** Leaves out the board's {@code wont_reason}, which the bar has no room for; chat shows it. */
     private static MutableComponent buildWontAssign() {
         MutableComponent out =
                 Component.literal("anni.wynnvets.org")
@@ -370,17 +290,11 @@ public final class VetsBossBarContentBuilder {
     }
 
     private static MutableComponent rsvpChip(AnniSnapshot snapshot) {
-        // Prefer explicit rsvp notice; fall back to the attendance
-        // block's effective notice. The two carry different spellings of
-        // the same four states: rsvp.notice is normalised server-side to
-        // a bare "hard"/"soft", while attendance.notice_effective is the
-        // raw AttendanceNotice value -- attend_early, rsvp_hard,
-        // rsvp_soft, attend_late. Both spellings have an arm below. A walk-in
-        // has no RSVP either, so it shares NotRSVP with "no notice from either
-        // block" (a tier that can't be tracked without one); the colour tells
-        // the three apart. The labels are the bar's own short forms; chat
-        // spells them out (AnniHoverBuilder). The colours are chat's
-        // (AnniHoverBuilder.noticeColor).
+        // Prefer the RSVP itself, then the attendance block's effective notice. The server spells
+        // the same states differently in each: a bare "hard"/"soft" in rsvp.notice, the raw enum
+        // value in attendance.notice_effective. A walk-in has no RSVP either, so it shares the
+        // NotRSVP label with "no notice from either block", and the colour tells them apart. The
+        // colours are chat's (AnniHoverBuilder.noticeColor).
         AnniSnapshot.Rsvp rsvp = snapshot.rsvp();
         String notice = (rsvp != null && !rsvp.revoked()) ? rsvp.notice() : null;
         if (notice == null) {
@@ -422,12 +336,8 @@ public final class VetsBossBarContentBuilder {
     }
 
     private static MutableComponent slotChip(AnniSnapshot snapshot) {
-        // CORE if any specific (non-FILL) role appears in registration;
-        // FILL otherwise. Mirrors {@link #isAssigned} but capped to
-        // the "seeking" path's needs. Since isAssigned already takes the
-        // assigned variant for a non-FILL registration, the CORE arm is
-        // unreachable in practice and the seeking bar says FILL. The
-        // " SLOT" the spec appends is dropped: the bar has no room for it.
+        // CORE for a specific (non-FILL) registered role. isAssigned already sends such a player
+        // to the assigned variant, so in practice this says FILL.
         AnniSnapshot.Registration reg = snapshot.registration();
         boolean core = false;
         if (reg != null) {
@@ -446,12 +356,9 @@ public final class VetsBossBarContentBuilder {
 
     // ── Role label / colour helpers ─────────────────────────────────────
 
-    /** Role to display on the bar. Only the actually-assigned role
-     *  ({@code board.role}, populated by vets-anni when the user is
-     *  placed) counts — eligible roles from {@code registration.roles}
-     *  are explicitly NOT a fallback. "Eligible TANK | HEALER" doesn't
-     *  mean they'll tank; surfacing one would mislead. Until the user
-     *  is placed, role is TBD. */
+    /** The role the board has assigned, or {@code null}. Never falls back to
+     *  {@code registration.roles}: those are the roles a player could take, and showing one
+     *  would say they have it. */
     private static String resolveRoleCode(AnniSnapshot snapshot) {
         AnniSnapshot.Board board = snapshot.board();
         if (board != null && board.role() != null && !board.role().isEmpty()) {
@@ -460,10 +367,8 @@ public final class VetsBossBarContentBuilder {
         return null;
     }
 
-    /** Spec short codes (per feedback_anni_short_codes_reserved_for_bossbar):
-     *  TANK / HEAL / SUNK / MOBK / PRIM / FILL. Maps the snapshot's
-     *  canonical {@code SECONDARY/TERTIARY} / {@code HEALER} / etc. into
-     *  the boss-bar abbreviations. */
+    /** The bar's four-letter codes, which also accept the snapshot's and the descriptive
+     *  spellings. The bar always uses these; {@code vetsAnniRoleStyle} is for chat only. */
     private static String toShortLabel(String roleCode) {
         switch (roleCode.toUpperCase(Locale.ROOT)) {
             case "TANK":
@@ -490,8 +395,8 @@ public final class VetsBossBarContentBuilder {
         }
     }
 
-    /** Spec §3.1.1.2 mapping — TANK=&9, HEAL=&a, PRIM=&c, SUNK=&e,
-     *  MOBK=&d, FILL=&3. Distinct from S4's outline colours. */
+    /** The bar's own role colours, from the spec. They differ from
+     *  {@link org.wynnvets.mwe.anni.outline.AnniOutlinePalette AnniOutlinePalette}'s on purpose. */
     private static ChatFormatting roleColor(String roleCode) {
         switch (roleCode.toUpperCase(Locale.ROOT)) {
             case "TANK":

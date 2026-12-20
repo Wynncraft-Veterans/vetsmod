@@ -302,45 +302,15 @@ public final class ItemDumpHandler {
         }
         root.add("lore_codepoints", loreCp);
 
-        // ── Hovered-slot info ─────────────────────────────────────────────
-        //
-        // The slot the user was hovering when they pressed the dump key.
-        // Useful for debugging guild-bank macros that target slots by index:
-        // the menuSlotIndex matches what ServerboundContainerClickPacket
-        // expects (i.e. the same number Wynntils' GuildBankHotkeyFeature
-        // hard-codes as GUILD_BANK_SLOT = 15).
+        // For guild-bank macros, which target slots by index: its menuSlotIndex is the number a
+        // ServerboundContainerClickPacket takes, such as Wynntils' GUILD_BANK_SLOT.
         if (hovered) {
             root.add("hoveredSlot", HoverDumps.buildHoveredSlotDump(stack));
         }
 
-        // ── Tooltip captures ──────────────────────────────────────────────
-        //
-        // Two views of the rendered tooltip line list:
-        //
-        //  - freshTooltip    : built right now via Screen.getTooltipFromItem.
-        //                      Fires Wynntils' ItemTooltipFlagsEvent (hooked
-        //                      on getTooltipLines), but does NOT trigger
-        //                      render-time wraps. No slot widget extracts
-        //                      a tooltip here, so Wynntils'
-        //                      ItemTooltipRenderEvent (posted as one does,
-        //                      where features such as
-        //                      ItemStatInfoFeature rewrite the list) does
-        //                      not fire; nor does wynnmod's
-        //                      LowAbstractContainerScreenMixin, because we
-        //                      are not inside renderTooltip's call
-        //                      chain to setTooltipForNextFrame.
-        //                      → "pre-rewrite" view: no render-time
-        //                      wrap, Wynntils' or wynnmod's, has run.
-        //
-        //  - capturedTooltip : recorded by LegacyItemTooltipMixin the last time
-        //                      it ran. The mixin fires from inside the inner
-        //                      setTooltipForNextFrame, after wynnmod's wrap has
-        //                      replaced the list via event.setText(...).
-        //                      → "post-rewrite" view: downstream of
-        //                      both Wynntils' wraps and wynnmod's.
-        //
-        // Diffing the two fingerprints any render-time tooltip rewrite
-        // (Wynntils' own, wynnmod's, future processors, etc.).
+        // Two views of the tooltip's lines: freshTooltip is built now, with no render-time rewrite
+        // run on it, and capturedTooltip is what LegacyItemTooltipMixin last received, after
+        // Wynntils' and wynnmod's. Diffing the two shows what they rewrote (see TooltipCapture).
         root.add("freshTooltip", HoverDumps.buildFreshTooltipDump(stack));
         if (hovered) {
             root.add("capturedTooltip", HoverDumps.buildCapturedTooltipDump(stack));

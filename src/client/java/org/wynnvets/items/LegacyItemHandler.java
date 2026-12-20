@@ -69,7 +69,8 @@ public final class LegacyItemHandler {
      * {@code false} (i.e. on old servers that lack the new resource pack), the
      * gold tooltip border override is suppressed to avoid garish fallback
      * colours.
-     * <p>Reset on disconnect by {@link org.wynnvets.listeners.ServerConnectionListener}.</p>
+     * <p>Reset on disconnect by
+     * {@link org.wynnvets.listeners.ServerConnectionListener ServerConnectionListener}.</p>
      */
     public static boolean newTooltipStylesAvailable = false;
 
@@ -147,9 +148,7 @@ public final class LegacyItemHandler {
      * legacy. It is the more reliable signal than {@code Models.Housing.isInEditMode()},
      * which Wynntils sets from a chat line and so misses an edit mode entered without
      * one. The inventory is rescanned at most every {@value #SUPPRESSOR_SCAN_INTERVAL_MS}
-     * ms because this is asked for every slot of every frame; the scan needs live
-     * {@code ItemStack}s and cannot run under test, the name match it ends in
-     * ({@link ItemDefinitions#isInventorySuppressor}) is tested.</p>
+     * ms because this is asked for every slot of every frame.</p>
      */
     public static boolean isDetectionSuppressed() {
         if (isBlockedScreen()) return true;
@@ -395,8 +394,8 @@ public final class LegacyItemHandler {
     }
 
     /**
-     * Called by {@link org.wynnvets.listeners.LegacyTooltipEventListener}
-     * when the Wynntils screenshot keybind is pressed over a legacy item in an inventory.
+     * Called when the Wynntils screenshot keybind is pressed over a legacy item in an inventory,
+     * by {@link org.wynnvets.listeners.LegacyTooltipEventListener LegacyTooltipEventListener}.
      */
     public static void notifyScreenshotKeyPressed() {
         LegacyScreenshotHandler.notifyKeyPressed();
@@ -561,13 +560,9 @@ public final class LegacyItemHandler {
                     "crafted", "Crafted");
 
     /**
-     * Returns a plain "Sharpness I"-style label for the item's enchantment, or {@code null}
-     * when it carries none, for the item-dump tool.
-     *
-     * <p>It reads the {@code minecraft:enchantments} component, which stays on the stack even
-     * when Wynncraft hides it from the tooltip with {@code tooltip_display}. Modern items carry
-     * it with an empty map, so a non-empty map marks a legacy item, unlike
-     * {@link ItemStack#hasFoil()}, which {@code enchantment_glint_override} also sets.</p>
+     * Returns a plain "Sharpness I"-style label for the item's enchantment, shown in its tooltip
+     * or not, or {@code null} when it carries none, for the item-dump tool. See
+     * {@link LegacyEnchantmentRenderer}.
      */
     public static String getEnchantmentLabel(ItemStack stack) {
         return LegacyEnchantmentRenderer.enchantmentLabel(stack);

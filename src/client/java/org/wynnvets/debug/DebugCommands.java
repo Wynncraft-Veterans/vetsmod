@@ -28,73 +28,20 @@ import org.wynnvets.util.ConfigValueText.Form;
 import org.wynnvets.util.ConfigValueText.Verb;
 
 /**
- * Builds the entire {@code /wv debug} command subtree.
+ * Builds the {@code /wv debug} subtree, for {@link org.wynnvets.commands.CommandRegistry
+ * CommandRegistry} to mount. {@code vetsmod_commands.md} lists every command in it and what each
+ * prints.
  *
- * <p>This class assembles the whole {@code /wv debug} node so that the
- * {@code /wv} registration in
- * {@link org.wynnvets.commands.CommandRegistry CommandRegistry} needs a
- * single integration point: {@link #buildCommandTree()}. It does not
- * build every node itself: the {@code anni} and {@code retro} subtrees under
- * {@code tree} come from
- * {@link org.wynnvets.debug.anni.AnniDebugCommands AnniDebugCommands} and
- * {@link org.wynnvets.debug.retro.RetroDebugCommands RetroDebugCommands},
- * and several handlers delegate to other classes (for example, the
- * diagnostics dump and the debug toggle go to {@link DiagnosticsHandler}).</p>
- *
- * <h3>Top-level shape</h3>
- * The top level is intentionally generic — only the universally-applicable
- * verbs ({@code set} for toggles, {@code trigger} for one-shots, plus the
- * diagnostics-dump default) live there. Feature-specific subsystem trees
- * (the MWE/anni harness, the retro report) nest under {@code /wv debug tree …} so they
- * stay discoverable as siblings but don't crowd the top level.
- *
- * <h3>Subcommands</h3>
- * <ul>
- *   <li>{@code /wv debug} — diagnostics dump (delegated to {@link DiagnosticsHandler})</li>
- *   <li>{@code /wv debug true|false} — set the debug flag (not logging-only: it also
- *       gates the {@code /wv debug tree anni} harness), delegated to
- *       {@link DiagnosticsHandler}</li>
- *   <li>{@code /wv debug set} — list debug config keys</li>
- *   <li>{@code /wv debug set <key>} — get value of a debug config key</li>
- *   <li>{@code /wv debug set <key> <value>} — set a debug config key</li>
- *   <li>{@code /wv debug trigger charDump} — render PUA icon characters</li>
- *   <li>{@code /wv debug trigger forceChecks} — force re-check guild membership, rank, and staff status</li>
- *   <li>{@code /wv debug trigger tabDump} — print the sorted tab list to chat in labelled
- *       columns of 20 (entries past index 79 in a separate overflow block), then the online
- *       guild members re-parsed from the tab list (delegated to {@link TabDumpHandler})</li>
- *   <li>{@code /wv debug trigger bossBarsDump} — dump current {@code BossHealthOverlay#events} state (iteration order, per-bar UUID/name/color/overlay/progress, ours marker)</li>
- *   <li>{@code /wv debug trigger nametagsDump} — dump per-player nametag diagnostics (reads
- *       {@link org.wynnvets.mwe.anni.outline.AnniOutlineRegistry AnniOutlineRegistry} directly;
- *       reports the gate, registry hit, tier and role, the display name with section signs
- *       shown as {@code &}, and the colour
- *       {@link org.wynnvets.mixin.client.NametagMixin NametagMixin}'s anni override would
- *       resolve to, or that it would not override)</li>
- *   <li>{@code /wv debug trigger ghostsPromptDump} — log (not chat) the ghosts-prompt gate
- *       inputs, each other loaded player's ghost flag, and whether the prompt would fire
- *       (delegated to {@link org.wynnvets.mwe.anni.aggressive.GhostsPromptHandler#debugDump()
- *       GhostsPromptHandler#debugDump})</li>
- *   <li>{@code /wv debug trigger zoneLinesDump} — dump the zone-line renderer's inputs to chat
- *       (aggressive gate, toggle, cold-cache flag, then every cached zone disc with its
- *       horizontal squared distance from the player)</li>
- *   <li>{@code /wv debug trigger rsvpDump} — log (not chat) auth state + in-flight RSVP queue
- *       depth + last attempt/ack + the snapshot's current rsvp block (delegated to
- *       {@link org.wynnvets.mwe.anni.network.AnniRsvpClient#debugDump()
- *       AnniRsvpClient#debugDump})</li>
- *   <li>{@code /wv debug trigger retroDump} — print retro's state to chat (delegated to
- *       {@link org.wynnvets.debug.retro.RetroDebugCommands#dump() RetroDebugCommands#dump})</li>
- *   <li>{@code /wv debug trigger emotesDump} — print the emotes' state, table row counts and
- *       vetscord emotes to chat (delegated to
- *       {@link org.wynnvets.debug.emotes.EmoteDebugCommands#dump() EmoteDebugCommands#dump})</li>
- *   <li>{@code /wv debug tree anni …} — MWE/anni subsystem debug tree</li>
- *   <li>{@code /wv debug tree retro report [ingredients]} — the retro report on the retro pack
- *       drawn now</li>
- * </ul>
+ * <p>The top level holds only the verbs any feature can use: the bare diagnostics dump and the
+ * debug flag ({@link DiagnosticsHandler}), {@code set} for the debug toggles and {@code trigger}
+ * for one-shot dumps and checks. A subsystem's own commands nest under {@code tree}, as
+ * {@link org.wynnvets.debug.anni.AnniDebugCommands AnniDebugCommands}' and
+ * {@link org.wynnvets.debug.retro.RetroDebugCommands RetroDebugCommands}' do.</p>
  */
 public final class DebugCommands {
 
     private DebugCommands() {}
 
-    /** Tab-completion provider that suggests debug-configurable key names. */
     private static final SuggestionProvider<FabricClientCommandSource> SUGGEST_DEBUG_CONFIG_KEYS =
             (ctx, builder) -> {
                 String partial = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -106,7 +53,6 @@ public final class DebugCommands {
                 return builder.buildFuture();
             };
 
-    /** Tab-completion provider that suggests "true" / "false". */
     private static final SuggestionProvider<FabricClientCommandSource> SUGGEST_BOOLEAN_VALUES =
             (ctx, builder) -> {
                 String partial = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -115,11 +61,7 @@ public final class DebugCommands {
                 return builder.buildFuture();
             };
 
-    /**
-     * Builds and returns the {@code debug} literal node that should be
-     * appended to the {@code /wv} command tree via
-     * {@code .then(DebugCommands.buildCommandTree())}.
-     */
+    /** Builds the {@code debug} literal. No node here is gated; a subsystem gates its own. */
     public static LiteralArgumentBuilder<FabricClientCommandSource> buildCommandTree() {
         return ClientCommands.literal("debug")
                 .executes(
@@ -201,9 +143,6 @@ public final class DebugCommands {
                                 .then(
                                         ClientCommands.literal("emotesDump")
                                                 .executes(ctx -> EmoteDebugCommands.dump())))
-                // Subsystem trees nest under `tree` — they're neither toggles
-                // nor triggers, so they don't belong at the top level alongside
-                // `set` / `trigger`.
                 .then(
                         ClientCommands.literal("tree")
                                 .then(AnniDebugCommands.buildCommandTree())
@@ -336,39 +275,25 @@ public final class DebugCommands {
         return 1;
     }
 
-    /**
-     * {@code /wv debug trigger forceChecks} — reads guild membership and
-     * rank from Wynntils' {@code Models.Guild} and reports them to chat
-     * alongside vetsmod's own guild and staff state, then forces a
-     * staff-rank refresh and starts vetsmod's own {@code /gu stats} guild
-     * check (each skipped if one is already in flight). Delegates to
-     * {@link GuildDiagnostics#forceGuildRecheck()}.
-     */
+    /** {@code /wv debug trigger forceChecks}: {@link GuildDiagnostics#forceGuildRecheck()}. */
     private static int triggerForceChecks(CommandContext<FabricClientCommandSource> ctx) {
         GuildDiagnostics.forceGuildRecheck();
         return 1;
     }
 
     /**
-     * {@code /wv debug trigger nametagsDump} — per-player diagnostic for the
-     * S4 nametag pipeline. A header line reports the live
-     * {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker#isOutlineSuppressionActive()
-     * AnniOutlineTicker#isOutlineSuppressionActive()} flag and the anni nametag
-     * and outline toggles. Then, for each nearby {@code AbstractClientPlayer},
-     * it reports:
+     * {@code /wv debug trigger nametagsDump}: why each nearby player's nametag has the colour it
+     * has. The header gives the live anni gate and the nametag and outline toggles. Each player's
+     * line then gives:
      * <ul>
-     *   <li>their gameProfile username;</li>
-     *   <li>whether {@link org.wynnvets.mwe.anni.outline.AnniOutlineRegistry} has
-     *       an entry for them and the resolved tier / nametag {@link net.minecraft.ChatFormatting};</li>
-     *   <li>their display name as {@code original=}: {@code getDisplayName()}, the component
-     *       vanilla copies into {@code state.nameTag}, with each section sign shown as
-     *       {@code &} so Wynncraft's embedded team-colour prefix stays visible;</li>
-     *   <li>what colour the {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} TAIL-of-{@code extractRenderState}
-     *       branch <em>would</em> resolve to for them right now.</li>
+     *   <li>whether {@link org.wynnvets.mwe.anni.outline.AnniOutlineRegistry AnniOutlineRegistry}
+     *       has them, with their tier and role: a player you expected to be coloured who reads
+     *       {@code registry=miss} was not in the snapshot's parties;</li>
+     *   <li>their display name, with each section sign shown as {@code &}, since Wynncraft puts
+     *       the team colour inside the text;</li>
+     *   <li>the colour {@link org.wynnvets.mixin.client.NametagMixin NametagMixin}'s anni branch
+     *       would give them now.</li>
      * </ul>
-     * Used to verify whether the registry rebuild has actually picked up the
-     * injected snapshot — e.g. if a player you expect to be coloured returns
-     * {@code registry=miss}, the snapshot didn't land them in the active party.
      */
     private static int triggerNametagsDump(CommandContext<FabricClientCommandSource> ctx) {
         net.minecraft.client.Minecraft mc = McUtils.mc();
@@ -466,23 +391,13 @@ public final class DebugCommands {
     }
 
     /**
-     * {@code /wv debug trigger bossBarsDump} — snapshot of vanilla's
-     * {@code BossHealthOverlay#events} map.
+     * {@code /wv debug trigger bossBarsDump}: every bar in vanilla's
+     * {@code BossHealthOverlay#events}, in iteration order, with its colour, overlay, progress and
+     * flags, its name as a raw component, so glyphs show, and which one is ours.
      *
-     * <p>Reaches into the package-private map via
-     * {@link org.wynnvets.mixin.client.accessors.BossHealthOverlayAccessor}
-     * (the same accessor the synthetic anni bar uses) and renders a header
-     * giving the entry count and our own bar's active flag, then three
-     * chat lines per entry: the iteration index (tagged {@code [SLOT-1]} at
-     * index 0), a truncated UUID and an {@code ← OURS} marker on the
-     * synthetic anni bar; the bar's {@code color} and {@code overlay}, its
-     * current lerped {@code progress} and the darken/music/fog flags; and
-     * the raw name component (so PUA glyphs are visible).
-     *
-     * <p>Goal: diagnose the "first-slot bar visual disappears" Wynncraft
-     * quirk. The dump shows whether ours is at iteration index 0
-     * (suppressed) or a later index (visible), and what colour/overlay
-     * combinations the Wynncraft-issued first-slot bars are using.
+     * <p>It is for a bar that doesn't draw. Wynncraft's resource pack makes some colours' sprites
+     * transparent ({@code vetsmod_rendering.md} §6), and its own bars show which. {@code [SLOT-1]}
+     * marks the first bar.</p>
      */
     private static int triggerBossBarsDump(CommandContext<FabricClientCommandSource> ctx) {
         java.util.UUID ourUuid = org.wynnvets.mwe.anni.bossbar.VetsBossBarManager.barUuid();
@@ -542,7 +457,6 @@ public final class DebugCommands {
             String slotMark = (idx == 0) ? " [SLOT-1]" : "";
             String oursMark = isOurs ? "  ← OURS" : "";
 
-            // Header line: index + UUID + flags
             MutableComponent header =
                     Component.literal("#" + idx + slotMark)
                             .withStyle(isOurs ? ChatFormatting.AQUA : ChatFormatting.WHITE)
@@ -554,7 +468,6 @@ public final class DebugCommands {
                                             .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             ChatUtils.sendLocalMessage(header);
 
-            // Properties line: color, overlay, progress, flags
             ChatUtils.sendLocalMessage(
                     Component.literal(
                                     "    color="
@@ -572,9 +485,7 @@ public final class DebugCommands {
                                             + ev.shouldCreateWorldFog())
                             .withStyle(ChatFormatting.GRAY));
 
-            // Name as raw component (so PUA / negative-width glyphs render
-            // verbatim — if Wynncraft is using bar-suppressing glyphs in
-            // the name, they show up here).
+            // Raw, so a bar-suppressing glyph in the name would show.
             ChatUtils.sendLocalMessage(
                     Component.literal("    name= ")
                             .withStyle(ChatFormatting.DARK_GRAY)
@@ -586,11 +497,9 @@ public final class DebugCommands {
     }
 
     /**
-     * {@code /wv debug trigger zoneLinesDump} — diagnostic for the S5 zone-line
-     * renderer. Dumps the aggressive gate, every cached {@link
-     * org.wynnvets.mwe.anni.zone.AnniZone.Disc disc}, and the squared
-     * distance to the player so a "why aren't lines rendering" investigation
-     * can rule in/out each component (gate, cold cache, distance culling).
+     * {@code /wv debug trigger zoneLinesDump}: the aggressive gate, the lines' toggle, whether the
+     * zone cache is cold, and every cached {@link org.wynnvets.mwe.anni.zone.AnniZone.Disc disc}
+     * with its squared distance from the player: the three reasons lines don't draw.
      */
     private static void triggerZoneLinesDump() {
         boolean aggro = org.wynnvets.mwe.anni.aggressive.AnniAggressiveTicker.isAggressiveActive();

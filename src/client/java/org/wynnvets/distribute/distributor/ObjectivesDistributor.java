@@ -22,32 +22,18 @@ import org.wynnvets.distribute.walker.MembersListWalker;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Implements {@code /wv distribute @objectives <resource> <count>}:
- * scans the Members GUI looking at each player-head's {@code Guild
- * Objective:} line, collects everyone who has finished their objective,
- * and evenly spreads {@code <count>} rewards across them. Any modulo
- * leftover ({@code count % completers}) is given as a bonus +1 to a
- * random subset of completers.
+ * {@code /wv distribute @objectives <resource> <count>}: walks the Members GUI, finds the members
+ * who completed their guild objective, and splits {@code <count>} rewards evenly over them. The
+ * remainder goes out as +1 to random completers, and a member left at zero is not visited.
  *
- * <h2>Completion detection</h2>
- * <p>The Members GUI tile lore contains, near the bottom, the lines:</p>
+ * <p>A member's tile lore holds, near the bottom, the lines:</p>
  * <pre>
  * Guild Objective:
  * - &lt;objective name&gt;: &lt;current&gt;/&lt;total&gt;
  * - Streak: N
  * </pre>
- * <p>A completed objective is one where {@code current >= total} on the
- * first non-blank line following the {@code Guild Objective:} header
- * (blank separator lines are skipped, not treated as a miss). If the
- * lore doesn't contain the header (e.g. a freshly-joined recruit), the
- * member is treated as not-completed and skipped.</p>
- *
- * <h2>Distribution algorithm</h2>
- * <p>Given {@code N} rewards and {@code K} completers, each completer
- * gets {@code base = N / K} as a floor, and {@code remainder = N % K}
- * random completers get a bonus {@code +1}. Completers whose final
- * count is zero (which happens when {@code N < K} for the unlucky ones)
- * are dropped from the queue so we don't visit them just to send 0.</p>
+ * <p>The first non-blank line after the header decides. A tile without the header, such as a
+ * freshly joined recruit's, counts as not completed.</p>
  */
 public final class ObjectivesDistributor {
 
@@ -63,40 +49,21 @@ public final class ObjectivesDistributor {
 
     private ObjectivesDistributor() {}
 
-    /**
-     * Opens the Members menu, walks it to collect everyone who's
-     * completed their guild objective, computes the per-recipient
-     * counts, and dispatches each in sequence. The command's entry point:
-     * the run ends
-     * ({@link org.wynnvets.distribute.DistributeRuns#finished() DistributeRuns.finished()})
-     * when this head does.
-     */
+    /** The command's entry point: the run finishes when this head does. */
     public static void dispatch(int count, MemberSlotPresser.Resource resource) {
         dispatch(count, resource, DistributeRuns::finished);
     }
 
     /**
-     * Variant with a completion callback. Fires on each of this head's own
-     * exits &mdash; no completers, nothing to send, and the send loop
-     * draining &mdash; so multi-phase chains like {@link SplitDistributor}
-     * can advance past an empty pool. It only gets that far if the walk
-     * calls back: a {@link MembersListWalker} walk that loses its menu or stalls
-     * stops the run instead, and so does the shared send loop when the Members menu
-     * is lost mid-run, both by design. {@code vetsmod_distribute.md} §7 has the rows.
+     * As the two-argument form, but runs {@code onComplete} when this head is done, whether or not
+     * it found anybody to send to, so {@link SplitDistributor} can chain its phases. A stopped run
+     * ends without it ({@code vetsmod_distribute.md} §7).
      */
     public static void dispatch(
             int count, MemberSlotPresser.Resource resource, Runnable onComplete) {
-        // Fire the NoAspects fetch in parallel with the GUI walk so the
-        // HTTP round-trip overlaps the (much slower) menu pagination.
-        // The walk callback waits on the fetch before filtering — by
-        // the time the walker completes, the HTTP is almost always
-        // already resolved. The scheduleLater(..., 0) keeps onWalkComplete
-        // on the tick thread either way: thenAccept runs on whichever
-        // background thread completes the fetch if it finishes after the
-        // walk, and inline on the walker's tick-thread callback if it
-        // finished first. Either way the 0 is there for the thread, not as
-        // a settle delay. A run other than aspects makes no fetch: its set is
-        // empty and already complete, so it always takes the inline arm.
+        // The opt-out fetch overlaps the much slower walk, whose callback then
+        // waits for it. The 0-tick delay is there for the thread: a fetch that
+        // finishes after the walk completes on an HTTP one.
         int generation = DistributeRuns.generation();
         CompletableFuture<Set<String>> excludeF =
                 NoAspectsFilter.fetchExcludedLegacyNames(resource.gatedByNoAspects());
@@ -161,8 +128,7 @@ public final class ObjectivesDistributor {
 
         Deque<DistributionQueue.Distribution> queue = buildDistribution(completers, count);
         if (queue.isEmpty()) {
-            // Can happen if count == 0 (excluded by brigadier bounds, but
-            // defensive); nothing to send.
+            // Defensive: only for a count of 0, which Brigadier's bounds exclude.
             MembersGui.closeIfOpen();
             if (onComplete != null) onComplete.run();
             return;
@@ -183,9 +149,8 @@ public final class ObjectivesDistributor {
     }
 
     /**
-     * Builds the per-recipient queue using even split + random bonus for
-     * the modulo leftover. Recipients ending up with zero (when N &lt; K
-     * and they didn't draw the bonus) are dropped.
+     * Splits {@code total} evenly over {@code completers}, which must not be empty; the remainder
+     * goes out as +1 to random ones. Anyone left at zero is dropped.
      */
     // Package-private for unit tests. See ObjectivesDistributorTest.
     static Deque<DistributionQueue.Distribution> buildDistribution(
@@ -208,11 +173,8 @@ public final class ObjectivesDistributor {
     }
 
     /**
-     * Returns {@code true} if the member's lore shows
-     * {@code current >= total} on the first non-blank line following the
-     * {@code Guild Objective:} header. Returns {@code false} if the
-     * header is missing, if nothing non-blank follows it, or if the
-     * first non-blank line fails {@link #OBJECTIVE_PROGRESS}.
+     * Whether the first non-blank line after the {@code Guild Objective:} header is a progress line
+     * ({@link #OBJECTIVE_PROGRESS}) with {@code current >= total}.
      */
     // Package-private for unit tests. See ObjectivesDistributorTest.
     static boolean hasCompletedObjective(List<String> loreLines) {
@@ -229,10 +191,8 @@ public final class ObjectivesDistributor {
                         return false;
                     }
                 }
-                // A surprise non-objective line after the header — bail
-                // out. Blank lines fall through this guard and the scan
-                // continues, so a blank separator between the header and
-                // the progress line does not read as not-completed.
+                // A blank separator is skipped; anything else here is no
+                // progress line, so not completed.
                 if (!line.isBlank()) return false;
             }
             if (line.equals(OBJECTIVE_HEADER)) {

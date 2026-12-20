@@ -115,12 +115,7 @@ public final class PackFiles {
         return TYPE.getDirectory() + "/" + file.getNamespace() + "/" + file.getPath();
     }
 
-    /**
-     * Whether a file is a JSON file, as a folder's listing can hold others.
-     *
-     * @param file the file
-     * @return whether its path ends in {@code .json}
-     */
+    /** Whether a file's path ends in {@code .json}, as a folder's listing can hold others. */
     public static boolean isJson(Identifier file) {
         return file.getPath().endsWith(JSON_EXTENSION);
     }

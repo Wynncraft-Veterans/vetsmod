@@ -32,14 +32,10 @@ import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
 /**
- * Shared service for fetching and merging online guild member data.
- *
- * <p>Combines the tab list, the VetsMod server's connected-user list and
- * the Wynntils guild API into a unified online member list, corrected by
- * the server's polled roster and alias maps ({@link PolledJsonMap}) and
- * topped up with recently seen names from {@link OnlineGuildCache}. Used
- * by {@link ListFetcher},
- * {@link WorldListFetcher}, and {@link CheckReportRenderer}.</p>
+ * Who of the community is online: merges the tab list, the VetsMod server's connected users and
+ * Wynntils' guild data, corrects names by the server's polled roster and aliases
+ * ({@link PolledJsonMap}), and adds recently seen names ({@link OnlineGuildCache}).
+ * {@code vetsmod_networking.md} §4 has the merge rules.
  */
 final class OnlineMemberService {
 
@@ -66,16 +62,12 @@ final class OnlineMemberService {
     // ── Entry points ────────────────────────────────────────────────
 
     /**
-     * Gathers online players from all three data sources, merges them,
-     * and returns the result with Wynntils availability info and the set
-     * of UUIDs belonging to connected VetsMod guild members.
+     * Gathers and merges the sources. A source that fails contributes nothing;
+     * {@link GatherResult#wynntilsAvailable()} says whether the guild data was there.
      */
     static CompletableFuture<GatherResult> gatherOnlinePlayers() {
-        // 1. Read tab list immediately (synchronous, local state).
-        // The tab list's guild column belongs to whichever guild the local player is in, so
-        // honourary or waitlist users who happen to be in some other guild would otherwise
-        // list that guild's online players as Returners members. Only a Returners member's
-        // column is read: both the forward to the server and the merge below use this list.
+        // 1. Read the tab list now (local state), for the forward and the merge below.
+        // trustedTabEntries says why only for a Returners member.
         boolean returners = GuildStateManager.isReturners();
         List<TabListGuildParser.GuildEntry> tabEntries =
                 trustedTabEntries(returners, TabListGuildParser::parseOnlineGuildMembers);
@@ -131,16 +123,9 @@ final class OnlineMemberService {
     }
 
     /**
-     * Looks up the current server name (e.g. {@code "NA35"}) for
-     * {@code username} by scanning the local Minecraft tab list.
-     * Returns {@code null} when the player is not visible: for example when
-     * they are offline, in a different guild or past the tab list's
-     * truncated guild-member window (see {@link TabListGuildParser}), or
-     * when the local player isn't in any guild or on a Wynncraft world.
-     *
-     * <p>Cheap synchronous call: does not trigger any of the async
-     * fetches {@link #gatherOnlinePlayers()} starts. Safe to
-     * call inline from per-player commands like {@code /wv check}.</p>
+     * The world {@code username} is on (such as {@code "NA35"}) according to the local tab list,
+     * or {@code null} when it does not show them: offline, in another guild, or cut off at the end
+     * of the guild column (see {@link TabListGuildParser}). Reads local state only.
      */
     static String getCurrentServer(String username) {
         if (username == null || username.isEmpty()) {
@@ -323,15 +308,10 @@ final class OnlineMemberService {
                 usernameToUuid.put(m.username().toLowerCase(Locale.ROOT), uuid);
             }
         }
-        // Overlay resolved roster names (from Minecraft Services API via tempserver).
-        // These are authoritative and override potentially stale Wynncraft API names.
+        // The server's names, resolved through Mojang, win over Wynncraft's stale ones.
         overlayRoster(uuidToUsername, usernameToUuid, PolledJsonMap.GUILD_ROSTER.snapshot());
         // Supplement with vetsmod usernames for UUIDs the API doesn't know.
         supplementConnected(uuidToUsername, usernameToUuid, connected);
-
-        // Renamed players: the server's GuildRosterPoller reads legacyName from the
-        // v3.8 guild payload and populates /v1/outbound/aliases; PolledJsonMap.WYNN_ALIASES
-        // polls that endpoint, so the lookup below resolves stale tab names.
 
         // Collect online guild member UUIDs from the Wynncraft API.
         Set<String> apiOnlineUuids = new TreeSet<>();
@@ -347,9 +327,8 @@ final class OnlineMemberService {
         Set<String> mergedOnlineGuild = new TreeSet<>(apiOnlineUuids);
         mergedOnlineGuild.addAll(modGuildUuids);
 
-        // Tab list entries: resolve to UUID by current username, falling back to
-        // the server's legacyName alias (v3.8 populates WYNN_ALIASES via
-        // /v1/outbound/aliases).  Unresolved names are kept as tab-only entries.
+        // Tab list entries: resolve to a UUID by current username, then by the server's alias for
+        // a renamed player's old name. Unresolved names are kept as tab-only entries.
         Set<String> tabOnlyUsernames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (TabListGuildParser.GuildEntry entry : tabEntries) {
             String key = entry.username().toLowerCase(Locale.ROOT);
@@ -393,10 +372,9 @@ final class OnlineMemberService {
             }
         }
 
-        // Record the guild-tier names as seen, then pull in grace-period names. Every listed
-        // name still excludes a grace re-add, but only guild-tier names are remembered: the
-        // cache stores no tier and re-lists a name as a guild member, so an honourary or
-        // waitlister who logged off would otherwise reappear under "Guild".
+        // Record who was seen, then list again whoever is within the grace period. Any listed
+        // name keeps its grace entry out; graceCandidates says why only guild-tier names are
+        // remembered.
         Set<String> allCurrentlyOnline = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (OnlinePlayer p : result) {
             allCurrentlyOnline.add(p.username());

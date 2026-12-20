@@ -10,117 +10,47 @@ import org.wynnvets.distribute.walker.MembersListSearcher;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * The per-recipient send loop shared by {@code /wv distribute}'s three multi-recipient heads
- * &mdash; {@link RandomDistributor}, {@link ObjectivesDistributor} and
- * {@link GraidsDistributor}. Each head decides <em>who</em> is owed <em>how many</em>; this
- * class drains the resulting queue, one recipient per {@link #processNext} call, and closes
- * the Members menu when it runs dry.
+ * The send loop shared by the three multi-recipient heads, {@link RandomDistributor},
+ * {@link ObjectivesDistributor} and {@link GraidsDistributor}. A head decides <em>who</em> is owed
+ * <em>how many</em>; this class drains the resulting queue, one recipient per {@link #processNext}
+ * call, and closes the Members menu when it runs dry.
  *
- * <p>One pop is: {@code MembersListSearcher.armSearch} for the head of the queue, then
- * {@code MemberSlotPresser.fire} on whatever slot it matches, with the next
- * {@link #processNext} threaded through <em>both</em> the send's completion and the
- * searcher's not-found callback &mdash; so a member who cannot be located costs the queue
- * one entry rather than the whole run. A lost Members menu does cost the whole run: the next
- * pop finds it gone and stops. The recursion is the loop; there is no other driver.
+ * <p>Each pop arms the searcher for one recipient and fires the presser on the tile it finds. The
+ * next pop runs from the send's completion and from the searcher's not-found callback alike, so a
+ * member who cannot be found costs one queue entry, not the run. A lost Members menu does end the
+ * run, at the next pop.</p>
  *
- * <h2>Why no name resolution happens here</h2>
+ * <p>Nothing is resolved here: queued names must already be the ones the Members GUI tiles show
+ * ({@link org.wynnvets.distribute.recipients.NameResolver NameResolver}).</p>
  *
- * <p>Every queued name is already in the <em>legacy</em> form the Members GUI tiles carry, so
- * {@link MembersListSearcher}'s literal-input arm matches directly and no per-recipient
- * {@link org.wynnvets.distribute.recipients.NameResolver NameResolver} call is needed. That holds
- * for all three heads, by three different routes:
- *
- * <table border="1">
- *   <caption>Where each head's queued names come from</caption>
- *   <tr><th>Head</th><th>Source</th><th>Already legacy because</th></tr>
- *   <tr>
- *     <td>{@link RandomDistributor}</td>
- *     <td>{@link org.wynnvets.distribute.recipients.NameResolver#fetchAllLegacyNames()
- *         NameResolver.fetchAllLegacyNames()}</td>
- *     <td>it returns each member's tile name &mdash; wapi's {@code legacyName}, or the current
- *         name when there is none. Picking from {@code Models.Guild.getGuildMembers()} instead
- *         would hand this loop current names and need a resolve per pick.</td>
- *   </tr>
- *   <tr>
- *     <td>{@link ObjectivesDistributor}</td>
- *     <td>{@link org.wynnvets.distribute.walker.MembersListWalker MembersListWalker}'s tile
- *         hover names</td>
- *     <td>they were read off the Members GUI itself, so they are the tile name by
- *         construction.</td>
- *   </tr>
- *   <tr>
- *     <td>{@link GraidsDistributor}</td>
- *     <td>{@link org.wynnvets.distribute.recipients.NameResolver#fetchNameIndex()
- *         NameResolver.fetchNameIndex()}</td>
- *     <td>the index maps both name forms onto the legacy one; the log's username tokens are
- *         the keys, and what comes back out is always the value.</td>
- *   </tr>
- * </table>
- *
- * <h2>What stays with the heads</h2>
- *
- * <p>Two things about the three loops looked shared and are not.
- *
- * <ul>
- *   <li><b>The arming order.</b> {@link RandomDistributor} and {@link GraidsDistributor}
- *       call {@link #processNext} <em>before</em>
- *       {@link org.wynnvets.distribute.opener.GuildManageOpener#openManageMembers()
- *       GuildManageOpener.openManageMembers()}, passing {@code menuOpen = false}, so the
- *       searcher is armed, ignoring any Members menu already open, by the time
- *       {@code MenuOpenedEvent.Pre} fires and binds on it. {@link ObjectivesDistributor}
- *       calls it with the Members menu already open &mdash; its walk ended there &mdash; and
- *       so takes the searcher's re-arm fast path instead. Only the <em>first</em> pop
- *       differs: a later one normally re-arms into a menu the previous send left open,
- *       whichever head queued it. (If that menu has gone by then, nothing here reopens it:
- *       the run stops.)</li>
- *   <li><b>Closing the menu on an early out.</b> Of this loop's own paths, only the
- *       {@code queue.isEmpty()} terminal below closes the Members menu. Each head's own
- *       no-recipient exits answer that question separately, and all three answers are
- *       right:
- *       {@link ObjectivesDistributor} closes, because its walk left the Members menu open;
- *       {@link GraidsDistributor} does not, because none of its early-outs has opened the
- *       Members menu, so there is no Members menu for it to close &mdash; the Guild Log, if
- *       {@link org.wynnvets.distribute.walker.GuildLogWalker GuildLogWalker} bound it, the walker
- *       closes itself, and the opener closes a Manage menu that has no Guild Log tile;
- *       {@link RandomDistributor} does not,
- *       because at that point it has opened nothing at all.</li>
- * </ul>
+ * <p>Two things stay with the heads because they differ: whether the first pop comes before or
+ * after the menu opens ({@code menuOpen} on {@link #processNext}), and whether finding nobody to
+ * send to closes the menu. Only {@link ObjectivesDistributor} does that, its walk having left the
+ * Members menu open.</p>
  */
 final class DistributionQueue {
 
-    /** One queued recipient and the per-user count we owe them. */
-    // Package-private because the three heads build their queues from it
-    // (GraidsDistributorTest and ObjectivesDistributorTest name it too). Deliberately not
-    // the "Package-private for unit tests" marker, which asserts that narrowing back to
-    // private is safe once the test goes; here it would break all three heads.
+    /** One queued recipient and how many of the resource they are owed. */
+    // Package-private because the three heads build their queues from it, not only for tests.
     record Distribution(String legacyName, int count) {}
 
     private DistributionQueue() {}
 
     /**
-     * Sends to the head of {@code queue} and re-enters itself when that send finishes, or
-     * finishes the run when the queue is empty: green {@code "Distribution complete."},
-     * {@link org.wynnvets.distribute.MembersGui#closeIfOpen() MembersGui.closeIfOpen()}, then
-     * {@code onComplete}. A pop that expects the Members menu already open first checks that it
-     * is still there, and stops the run if it is not &mdash; the player pressed Esc, or the
-     * server closed it &mdash; rather than search for each remaining recipient in a menu that
-     * is not there.
+     * Sends to the first recipient in {@code queue}, then calls itself again when that send or its
+     * search ends. On an empty queue it finishes instead: a green line, the Members menu closed,
+     * then {@code onComplete}.
      *
-     * @param queue drained in place; the caller keeps no other reference to it
-     * @param resource which hotbar button the presser synthesises
-     * @param onComplete fired at most once, after the terminal close, and only if the queue
-     *     drains &mdash; a stopped run ends without it. The heads' two-argument
-     *     {@code dispatch} entry points pass
-     *     {@link org.wynnvets.distribute.DistributeRuns#finished() DistributeRuns.finished()};
-     *     may be {@code null}
-     * @param logTag prefix for this run's debug lines &mdash; the calling head's simple
-     *     class name, so an {@code @split} run's three phases stay distinguishable in the
-     *     log
-     * @param menuOpen whether this pop expects the Members menu already open: {@code true} for
-     *     every pop after a send or search, and for {@code @objectives}' first, whose walk ends
-     *     in the menu. {@code false} for a first pop armed before its head opens the menu
+     * @param queue drained in place
+     * @param resource the resource to send
+     * @param onComplete run once the queue has drained, but never if the run stops; may be
+     *     {@code null}
+     * @param logTag prefix for this run's debug lines: the calling head's class name, so
+     *     {@code @split}'s phases can be told apart
+     * @param menuOpen whether the Members menu should already be open, in which case a missing one
+     *     stops the run. {@code false} only for a first pop made before its head opens the menu
      *     ({@code @random}, {@code @graids}); the searcher then ignores a Members menu that is
-     *     already open, about to be replaced, and binds the one the head opens.
+     *     already open, since the new one is about to replace it
      */
     static void processNext(
             Deque<Distribution> queue,
@@ -151,9 +81,6 @@ final class DistributionQueue {
                 d.count(),
                 queue.size());
 
-        // Names are already canonical legacy (see the table above), so the searcher's
-        // literal-input arm matches the Members GUI tile directly — no per-pick
-        // NameResolver call.
         MembersListSearcher.armSearch(
                 d.legacyName(),
                 slot ->

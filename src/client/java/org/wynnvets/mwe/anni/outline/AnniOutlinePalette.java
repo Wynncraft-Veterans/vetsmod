@@ -4,61 +4,22 @@ import java.util.Locale;
 import net.minecraft.ChatFormatting;
 
 /**
- * Spec-canonical role colour table for the S4 highlight overlay.
+ * The role colours for the highlight overlay and for chat: {@code
+ * AnniOutlineRegistry#ownPartyEntry} takes the outline and nametag colour from here, and {@link
+ * org.wynnvets.mwe.anni.render.AnniHoverBuilder#roleColor AnniHoverBuilder#roleColor} the colour of
+ * a role in chat.
  *
- * <p>Spec §"Player Highlights" pins the colours to vanilla {@link ChatFormatting}
- * codes ({@code §f}/{@code §b}/{@code §a}/{@code §c}/{@code §e}/{@code §d}),
- * NOT raw hex constants. {@link AnniOutlineRegistry#ownPartyEntry} turns the
- * chosen code into an outline colour through
- * {@code CustomColor.fromChatFormatting(ChatFormatting)}, which keeps the
- * outline ARGB in sync with whatever Minecraft renders for the matching colour
- * code elsewhere (chat text, scoreboard, etc.) — if Mojang ever tweaks those
- * values, we follow along automatically.</p>
+ * <p>The spec names vanilla {@link ChatFormatting} codes rather than hex values, so an outline is
+ * derived from the code and matches the same colour in chat.</p>
  *
- * <p>The class declares <b>no fields</b>. Every {@code CustomColor} in the
- * highlight path is constructed by {@link AnniOutlineRegistry}, including the
- * light-grey other-vets-party outline that used to live here. That is
- * deliberate and load-bearing: an empty {@code <clinit>} is what lets a test
- * touch this class at all, since Wynntils is absent at test runtime. It
- * imports nothing from Wynntils: static initializers, not imports, decide
- * whether a test can load a class.</p>
- *
- * <p><b>The mod's only role table for chat and outline alike.</b> Not for the whole mod:
- * the boss bar keeps a third, described below. Two callers:
- * {@link AnniOutlineRegistry#ownPartyEntry}, for the outline and nametag overlay, and
- * {@link org.wynnvets.mwe.anni.render.AnniHoverBuilder#roleColor AnniHoverBuilder#roleColor},
- * which the chat surfaces call and which now delegates here rather than carrying its own copy
- * of the same seven arms. The boss bar's {@code VetsBossBarContentBuilder.roleColor} is a third
- * role table and is <em>deliberately</em> not this one — {@code TANK} to BLUE, {@code FILL} to
- * DARK_AQUA, spec-cited as "distinct from S4's outline colours". Do not fold it in.</p>
- *
- * <p>{@code ownPartyEntry} takes a single {@link #chatFormattingForRole} result and derives both
- * halves of the {@code Entry} from it — the outline {@code CustomColor} and the nametag
- * {@link ChatFormatting} — and it is that {@code Entry} which {@link AnniOutlineTicker} and
- * {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} read. Deriving both from one call
- * is what stops those two colours drifting. That guarantee is per-tier and does <em>not</em>
- * extend to the other-vets-party tier, whose two halves are written out separately; they now sit
- * in one expression in {@link AnniOutlineRegistry} so the convention is at least visible.</p>
+ * <p>The boss bar has its own table, {@code VetsBossBarContentBuilder.roleColor}, which differs on
+ * purpose ({@code TANK} is blue and {@code FILL} dark aqua there). Keep the two separate.</p>
  */
 public final class AnniOutlinePalette {
 
     private AnniOutlinePalette() {}
 
-    /** {@link ChatFormatting} chosen for a given role code, for own-party
-     *  members. Exposed so {@link AnniOutlineRegistry#ownPartyEntry} can derive an Entry's outline
-     *  colour and its nametag formatting from this one call — which is what stops the two from
-     *  drifting. {@link org.wynnvets.mixin.client.NametagMixin NametagMixin} reads the resolved
-     *  formatting off the Entry, not from here.
-     *
-     *  <p>Folded with {@link Locale#ROOT}, not with the default locale.
-     *  Under a Turkish or Azeri default, {@code "fill"}, {@code "primary"} and
-     *  {@code "tertiary"} upper-case their {@code i} to the dotted capital
-     *  U+0130, match no arm below, and render an own-party member as an
-     *  outsider while the chat hover — which has always passed
-     *  {@link Locale#ROOT} — shows the right colour. The argument is
-     *  load-bearing; see {@code AnniOutlinePaletteTest}.</p>
-     *
-     *  <p>Recognised role codes (case-insensitive):</p>
+    /** The colour of a role code (case-insensitive):
      *  <ul>
      *    <li>{@code FILL} → {@code §f} white</li>
      *    <li>{@code TANK} → {@code §b} aqua</li>
@@ -67,10 +28,8 @@ public final class AnniOutlinePalette {
      *    <li>{@code SECONDARY} → {@code §e} yellow</li>
      *    <li>{@code PRIMARY} → {@code §c} red</li>
      *  </ul>
-     *  Unknown or null → light grey, the same colour the other-vets-party
-     *  tier gets in {@link AnniOutlineRegistry}, so that a party member we
-     *  can't role-identify still reads as "vets-anni-party but not
-     *  differentiated" rather than as an outsider. */
+     *  Unknown or null → light grey, the colour of the other-vets-party tier, so a party member
+     *  with an unrecognised role still doesn't read as an outsider. */
     public static ChatFormatting chatFormattingForRole(String role) {
         if (role == null) return ChatFormatting.GRAY;
         switch (role.toUpperCase(Locale.ROOT)) {

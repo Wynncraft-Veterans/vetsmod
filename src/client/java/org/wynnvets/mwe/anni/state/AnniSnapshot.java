@@ -6,37 +6,19 @@ import java.util.List;
 import org.wynnvets.util.Json;
 
 /**
- * Immutable Gson-deserialised mirror of the canonical anni snapshot dict.
+ * Immutable Gson-deserialised mirror of the anni snapshot dict.
  *
- * <p>Wire shape is owned by vets-anni's
- * {@code app/domain/snapshot.py::assemble_snapshot} and documented in
- * {@code vets-anni/.claude/snapshot_integration.md}. Field names match the
- * JSON keys verbatim (snake_case) so Gson can hydrate without a custom
- * deserialiser — same convention as {@link org.wynnvets.datamodels.MembershipSnapshot}.</p>
+ * <p>The wire shape is owned by vets-anni's {@code app/domain/snapshot.py::assemble_snapshot} and
+ * documented in {@code vets-anni/.claude/snapshot_integration.md}.</p>
  *
- * <p>Nullable references reflect the wire contract: a sub-object is
- * absent when the underlying state doesn't apply (e.g. {@link #event} is
- * null until an {@code AnniEvent} row exists in the vets-anni DB). Callers
- * MUST null-check at every nested access; accessor methods use the
- * Boolean.TRUE.equals pattern for primitive-Boolean fields so they
- * behave the same as Java {@code boolean} but tolerate JSON nulls.</p>
+ * <p>A sub-object is absent when its state doesn't apply ({@link #event} is null until vets-anni
+ * has an {@code AnniEvent} row, for instance), so callers must null-check every nested access.
+ * Accessors returning a {@code boolean}, a list or an {@code int} map a missing field to
+ * {@code false}, an empty list or {@code 0}.</p>
  *
- * <p>The class is hand-written rather than Lombok/record because vetsmod
- * uses plain Java beans for Gson-shaped data (see
- * {@link org.wynnvets.datamodels.MembershipSnapshot}); records would
- * require a custom {@code TypeAdapter} for snake_case wire fields.</p>
- *
- * <p><b>That field naming is also what makes the debug round-trip work</b>, which
- * is the concrete cost of converting. {@code AnniSnapshotDebugCommands.timeSet}
- * serialises the live snapshot back out with {@code Gson#toJson}, edits the
- * resulting tree, and re-hydrates it through {@link #fromJson}; the same
- * snake_case spellings therefore have to survive in <em>both</em> directions.
- * Record components would serialise as {@code stampEpoch} and fail to match
- * {@code stamp_epoch} on the way back in, so a {@code TypeAdapter} is not an
- * optional nicety here — it is load-bearing for a debug command in another
- * package. Anyone proposing the conversion should price that in; the round-trip
- * is the part that is easy to miss, because it lives in another package tree
- * ({@code org.wynnvets.debug.anni}) and nothing there says it relies on the field naming.</p>
+ * <p>The snake_case fields are the JSON keys, in both directions: {@code /wv debug tree anni time}
+ * serialises the live snapshot, edits the tree and reads it back through {@link #fromJson}. A
+ * record, or renamed fields, would need a {@code TypeAdapter}.</p>
  */
 public final class AnniSnapshot {
 
@@ -87,15 +69,11 @@ public final class AnniSnapshot {
         return organisers != null ? organisers : Collections.emptyList();
     }
 
-    /** S7 — usernames of every organiser (lead + party hosts) in the same
-     *  parallel order as {@link #organisers()}. Used by
-     *  {@link org.wynnvets.listeners.PartyRosterListener#shouldSend PartyRosterListener#shouldSend}
-     *  to gate the {@code anni_party_observation} frame on "is any party member an organiser?",
-     *  and by {@link org.wynnvets.mwe.anni.AnniPartyReporter AnniPartyReporter}, which
-     *  triggers a party recapture when the case-folded set changes (and when the anni window
-     *  opens).
-     *  Names go over the wire (not UUIDs) because Wynncraft exposes party members by username only
-     *  — see {@code Wynntils PartyModel.getPartyMembers()}. */
+    /** Usernames of every organiser (lead and party hosts), in the same order as
+     *  {@link #organisers()}. Names rather than UUIDs, because Wynncraft exposes party members by
+     *  username only and the party report
+     *  ({@link org.wynnvets.listeners.PartyRosterListener PartyRosterListener}) matches against
+     *  them. */
     public List<String> organiserUsernames() {
         return organiser_usernames != null ? organiser_usernames : Collections.emptyList();
     }
@@ -123,19 +101,14 @@ public final class AnniSnapshot {
             return prediction;
         }
 
-        /** Schema v2 — every party for the active event, lightweight
-         *  {@code {ordinal, members:[{uuid,username,role}]}} listing. Empty list on v2 when no
-         *  parties exist; {@code null} on v1 payloads (Gson leaves unknown fields null — caller
-         *  handles both). Used by S4 {@link org.wynnvets.mwe.anni.outline.AnniOutlineRegistry
-         *  AnniOutlineRegistry} to tier nearby players. */
+        /** Schema v2: every party of the active event with its members. Empty when there are none,
+         *  and on a v1 payload, which lacks the field. */
         public List<PartySummary> allParties() {
             return all_parties != null ? all_parties : Collections.emptyList();
         }
     }
 
-    /** Schema v2 {@code event.all_parties[]} entry — one anni party with its
-     *  members. {@link MemberRef} reused from {@link Party#members()}; the
-     *  shape is identical (uuid + username + role). */
+    /** Schema v2 {@code event.all_parties[]} entry: one anni party and its members. */
     public static final class PartySummary {
         private Integer ordinal;
         private List<MemberRef> members;
@@ -277,18 +250,15 @@ public final class AnniSnapshot {
             return members != null ? members : Collections.emptyList();
         }
 
-        /** Schema v3 — the in-game scroll-spot the party host has pinned via
-         *  {@code /wv debug tree anni scrollspot}. Null until set; cleared automatically
-         *  by vets-anni at grace-wipe. */
+        /** Schema v3: the scroll spot the party host has set with
+         *  {@code /wv debug tree anni scrollspot}, or null. vets-anni clears it at grace-wipe. */
         public ScrollSpot scrollSpot() {
             return scroll_spot;
         }
     }
 
-    /** Schema v3 {@code board.party.scroll_spot}. All three coords are
-     *  written/cleared atomically by the
-     *  {@code POST /api/internal/anni-party-scrollspot} endpoint, so any
-     *  non-null instance has all three values populated. */
+    /** Schema v3 {@code board.party.scroll_spot}. vets-anni writes and clears the three
+     *  coordinates together, so an instance always has all of them. */
     public static final class ScrollSpot {
         private Integer x;
         private Integer y;

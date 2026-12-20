@@ -54,20 +54,14 @@ final class RetroHeartFlash {
         lastHalves = halves;
     }
 
-    /**
-     * Whether the hearts draw flashing this tick.
-     *
-     * @param tick the HUD's tick
-     * @return whether a flash is on
-     */
+    /** Whether the hearts draw flashing at this tick of the HUD's. */
     boolean flashing(long tick) {
         return flashEndTick > tick && (flashEndTick - tick) / TICKS_PER_TOGGLE % 2 == 1;
     }
 
     /**
-     * The row from before the last changes, which a flash shows behind the current one.
-     *
-     * @return its filled halves
+     * The filled halves of the row from before the last changes, which a flash shows behind the
+     * current one.
      */
     int shownHalves() {
         return shownHalves;

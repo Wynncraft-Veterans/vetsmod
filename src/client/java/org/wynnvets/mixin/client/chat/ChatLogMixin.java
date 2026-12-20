@@ -23,45 +23,21 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.mode.StreamerModeChatDetector;
 
 /**
- * Intercepts incoming chat messages via {@link ChatComponent#addServerSystemMessage(Component)}
- * and {@link ChatComponent#addClientSystemMessage(Component)}.
+ * The chat pipeline's hook on incoming lines, on the two entry points for system messages:
+ * {@link ChatComponent#addServerSystemMessage(Component)} and
+ * {@link ChatComponent#addClientSystemMessage(Component)}. Wynncraft sends its chat as system
+ * messages. Player-chat packets and disguised chat go to {@code addPlayerMessage}, which is not
+ * hooked.
  *
- * <p>These are the two system-message entry points. Vanilla reaches them from
- * {@code ChatListener.handleSystemMessage} (the server's lines, and the client's own);
- * every player-chat packet, signed or not, and disguised chat go to
- * {@code addPlayerMessage} instead.
- * That is not a guarantee that player chat never arrives here —
- * {@code @Mixin} targets the
- * class, so every {@code ChatComponent} instance carries this hook, and
- * Wynntils' Chat Tabs feature (enabled in its default config profile)
- * replaces {@code minecraft.gui.hud.chat} with a {@code WrappingChatComponent}
- * that hands each message, player chat included, to its
- * chat-tab service, which re-adds it to the receiving tabs' own
- * {@code ChatComponent}s through {@code addClientSystemMessage}. The hook
- * therefore runs once, on the HUD component ({@code minecraft.gui.hud.chat}), and
- * {@link ChatHookGate} skips those per-tab re-adds. A system
- * message Wynntils cancels in its {@code handleSystemMessage} wrapper never
- * reaches it at all.</p>
+ * <p>Every {@link ChatComponent} carries the hook, and Wynntils' Chat Tabs add each line again to
+ * the tabs' own components; {@link ChatHookGate} lets only the HUD component's pass run. A line
+ * Wynntils cancels in its {@code handleSystemMessage} wrapper never gets here.</p>
  *
- * <p>This is the primary chat pipeline hook. It performs, in order:
- * <b>streamer-mode observation</b> ({@code StreamerModeChatDetector.observe},
- * which runs first, before any logging and before the internal-dispatch
- * check), logging to file, mod-initiated guild-check suppression, guild state
- * detection, staff-rank-check suppression, {@code /v} outbound feedback
- * suppression, {@code /find} response suppression, the internal-dispatch early
- * return, and then the six-rewriter chain: encourage-update, staff alerts,
- * staff channel, rank remaps and supporter gradients, emotes, spoilers. Messages
- * generated internally by the mod are passed through unmodified.</p>
- *
- * <p>{@code vetsmod_chat_pipeline.md} §"ChatLogMixin — the system-message
- * hooks" is the owning statement and enumerates the steps
- * individually.</p>
+ * <p>{@code vetsmod_chat_pipeline.md} §2 lists the steps, whose order matters. A line the mod
+ * displays itself ({@link LocalChatDispatch#isInternalDispatch()}) is never rewritten.</p>
  */
 @Mixin(ChatComponent.class)
 public class ChatLogMixin {
-    // 26.4: these two replace 1.21.11's single-argument addMessage(Component). Disguised chat,
-    // which that overload also took, now goes to addPlayerMessage and is not hooked; Wynncraft
-    // sends its chat as system messages.
     @Inject(
             method = {
                 "addServerSystemMessage(Lnet/minecraft/network/chat/Component;)V",
@@ -86,10 +62,6 @@ public class ChatLogMixin {
         // /gu stats, /gu rank and /msg offline checks read only this, so no player can answer them.
         String serverText = isInternalDispatch ? null : ChatChannels.serverText(message);
 
-        // /stream-mode chat-line detector — belt-and-braces backup for
-        // Wynntils' Models.StreamerMode signal (boss-bar.md §3 Option B
-        // mitigation 1). Auto-flips an active anni mode to silent on
-        // detected stream-on.
         StreamerModeChatDetector.observe(serverText);
 
         if (!isInternalDispatch) {

@@ -9,38 +9,25 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * Single-flight client for the {@code anni_query} on-demand pull.
+ * Client for the {@code anni_query} pull: {@link #query()} sends the frame and queues a future,
+ * and {@link #onResponse(JsonObject)} resolves the head of the queue.
  *
- * <p>{@link AnniWsHandler} routes every {@code anni_query_response} frame
- * to {@link #onResponse(JsonObject)}, which pops the head of a FIFO
- * callback queue — the strict-order pattern the staff-action callbacks used before they
- * gained request ids. The frame carries no {@code req} (the protocol's optional request id,
- * which vetsmod sends only on staff-action frames), so nothing correlates a reply with its
- * query. temporary-server answers an inbound socket's frames in send
- * order, so the FIFO pairs correctly while each query gets its reply before its deadline.
- * A query that gets no reply (its frame or its reply lost), a reply that arrives after
- * its future was dropped at the deadline, or two concurrent calls whose frames go out in
- * the opposite order to their enqueues, mis-pairs the replies that follow: each lands on
- * a neighbouring query's future (two concurrent calls swap theirs) until the queue drains
- * or a deadline drops the future left over.
- * Nothing coalesces concurrent calls: each {@link #query()} queues its own future and
- * sends its own frame. Sending a {@code req} here was judged not worth it for a read-only
- * pull at the current scale.</p>
+ * <p>The anni frames carry no request id, so this client, {@link AnniRsvpClient} and
+ * {@link AnniScrollspotClient} pair replies with requests by order alone. temporary-server answers
+ * a socket's frames in the order they were sent, so the pairing holds as long as every reply
+ * arrives before its deadline. A lost or late reply, or two concurrent calls whose frames go out
+ * in the opposite order to their futures, shifts the replies that follow onto a neighbour's
+ * future, until the queue drains or a deadline drops the future left over. Each call sends its own
+ * frame; nothing coalesces them.</p>
  *
- * <p>Query responses are also bounced through
- * {@link AnniSnapshotCache#update(AnniSnapshot)} so the on-demand pull
- * still drives the listener bus (lets S2's renderer hook fire whether
- * the snapshot arrives via push or pull). <b>Only when the parsed snapshot is
- * non-null</b>: a response the server considers successful but whose
- * {@code snapshot} is {@code null} resolves the caller's future with
- * {@code null} and leaves the cache exactly as it was. The cache is never
- * cleared from this path.</p>
+ * <p>A non-null snapshot also goes to {@link AnniSnapshotCache#update(AnniSnapshot)}, so a pull
+ * refreshes the same surfaces as a push. A null one never clears the cache.</p>
  */
 public final class AnniQueryClient {
 
-    /** Hard deadline after which {@link #query()}'s future resolves
-     *  {@code null}. The server's own fetch deadline is 3 s; allow
-     *  generous slack for queue jitter + network. */
+    /** Deadline after which {@link #query()}'s future resolves {@code null}. temporary-server
+     *  gives its own fetch 3 s ({@code ANNI_QUERY_FETCH_TIMEOUT_SECONDS}); the rest is for the
+     *  round trip. */
     private static final long QUERY_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(8);
 
     private static final ConcurrentLinkedDeque<CompletableFuture<AnniSnapshot>> pendingQueries =
@@ -49,38 +36,25 @@ public final class AnniQueryClient {
     private AnniQueryClient() {}
 
     /**
-     * Issue an {@code anni_query} frame for the authenticated session's
-     * own UUID and return a future that completes when the matching
-     * {@code anni_query_response} arrives.
+     * Asks temporary-server for the snapshot of the account this session authenticated.
      *
-     * <p>Completes with {@code null} on:</p>
-     * <ul>
-     *   <li>The connection being down (frame can't be sent).</li>
-     *   <li>A response whose {@code snapshot} is null (server returned
-     *       no data — e.g. the player isn't in vets-anni's DB).</li>
-     *   <li>An 8-second hard deadline.</li>
-     * </ul>
-     *
-     * <p>Callers MUST handle the null. The "stale" flag from the wire is
-     * not surfaced in S1 — vetsmod consumers treat any non-null snapshot
-     * as authoritative; the renderer has since landed without adding a stale
-     * indicator, and nothing in vetsmod reads the flag.</p>
+     * <p>Completes with {@code null} when the socket is down, when the server has no snapshot (an
+     * unauthenticated session, or a player vets-anni doesn't know), and after 8 seconds. The
+     * reply's {@code stale} flag, set when vets-anni didn't answer and the server sent its cached
+     * copy, is ignored: any snapshot counts as current.</p>
      */
     public static CompletableFuture<AnniSnapshot> query() {
         CompletableFuture<AnniSnapshot> future = new CompletableFuture<>();
         pendingQueries.addLast(future);
         boolean dispatched = AnniWsSender.sendAnniQuery();
         if (!dispatched) {
-            // The frame didn't go out — pull this future back off the
-            // queue (so the next real response doesn't misroute) and
-            // resolve it null.
+            // Nothing was sent, so drop the future before the next reply can land on it.
             pendingQueries.remove(future);
             future.complete(null);
             return future;
         }
-        // Deadline guard. orTimeout completes this future exceptionally at the
-        // deadline and returns it unchanged, so hand back the exceptionally
-        // stage: that is what resolves the caller's future with null.
+        // Return the exceptionally stage, not the future: orTimeout fails the future at the
+        // deadline, and the stage turns that into null.
         return future.orTimeout(QUERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .exceptionally(
                         ex -> {
@@ -109,8 +83,7 @@ public final class AnniQueryClient {
             }
         }
         if (snapshot != null) {
-            // Drive the listener bus even on pull (a query that returns a
-            // fresher snapshot than the cache should refresh dependent UIs).
+            // Before completing, so the caller's continuation sees the cache already updated.
             AnniSnapshotCache.update(snapshot);
         }
         head.complete(snapshot);

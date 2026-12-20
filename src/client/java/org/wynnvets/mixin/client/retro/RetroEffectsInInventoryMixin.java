@@ -12,9 +12,8 @@ import org.wynnvets.retro.render.RetroInventoryEffects;
  * Leaves Wynncraft's attack-speed pseudo-effect out of the effect list beside the inventory.
  *
  * <p>{@code EffectsInInventory.extractRenderState} reads the player's effects once and draws them
- * all; {@link RetroInventoryEffects#visibleEffects} filters what it read, which is the same idea
- * as {@code BossHealthOverlayMixin}'s filter on the boss bars. The body is one call into code that
- * returns the effects unchanged while the retro pack is not live on Wynncraft.</p>
+ * all; {@link RetroInventoryEffects#visibleEffects} filters what it read, and returns the effects
+ * unchanged while the retro pack is not live on Wynncraft.</p>
  */
 @Mixin(EffectsInInventory.class)
 public abstract class RetroEffectsInInventoryMixin {

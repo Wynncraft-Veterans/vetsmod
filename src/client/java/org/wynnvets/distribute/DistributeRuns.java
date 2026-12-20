@@ -112,10 +112,9 @@ public final class DistributeRuns {
 
     /**
      * Wraps {@code step} so it runs only if no disconnect has come since the run read
-     * {@code generation} from {@link #generation()}. {@link #reset()} disarms what a run has
-     * armed, but cannot reach a step still in flight: one that lands after it would arm the
-     * searcher or the opener again in a dead or new session, and its stop or finish would free
-     * the gate of whatever run the player starts next.
+     * {@code generation} from {@link #generation()}. {@link #reset()} cannot reach a step still in
+     * flight: unfenced, one that lands after it would arm the searcher or the opener again in a
+     * dead or new session, and could end the next session's run.
      */
     public static Runnable fenced(int generation, Runnable step) {
         return () -> {
@@ -184,13 +183,11 @@ public final class DistributeRuns {
 
     /**
      * Ends everything silently when the client disconnects (called by
-     * {@link org.wynnvets.listeners.ServerConnectionListener ServerConnectionListener}): drops
-     * the queue, disarms the searcher, both walkers, the presser and the opener without running
-     * their callbacks (the opener also drops a {@code /guild manage} still waiting in Wynntils'
-     * queue, which outlives a disconnect), frees the run gate, and bumps the count every
-     * {@link #fenced} step checks, so a step still in flight does nothing when it lands. So
-     * nothing of a run outlives a relog: no stale watchdog or late fetch can stop or drive the
-     * next session's run, and a run that never ended cannot hold the gate.
+     * {@link org.wynnvets.listeners.ServerConnectionListener ServerConnectionListener}), so
+     * nothing of a run outlives a relog. Drops the queue, disarms the searcher, both walkers, the
+     * presser and the opener without running their callbacks (the opener also drops a
+     * {@code /guild manage} still waiting in Wynntils' queue, which outlives a disconnect), frees
+     * the run gate, and turns every {@link #fenced} step still in flight into a no-op.
      */
     public static void reset() {
         if (running || !queued.isEmpty()) {

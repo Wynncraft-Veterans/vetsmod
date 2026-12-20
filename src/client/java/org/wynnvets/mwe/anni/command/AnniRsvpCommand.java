@@ -16,34 +16,14 @@ import org.wynnvets.mwe.anni.network.AnniRsvpClient;
 import org.wynnvets.mwe.anni.render.AnniHoverBuilder;
 
 /**
- * S6 handler for {@code /wv anni rsvp <hard|soft|revoke>}.
+ * {@code /wv anni rsvp <hard|soft|revoke>}: sends the RSVP, waits for the ack and prints the
+ * result. The {@code [Hard]} and {@code [Soft]} buttons of {@code /wv anni}
+ * ({@link org.wynnvets.mwe.anni.render.AnniStatusSections AnniStatusSections}) suggest this
+ * command, and {@code /wv debug tree anni rsvp} runs the same methods.
  *
- * <p>Three subcommands, single shape: shoot the inbound frame, await the
- * ack, render success or error in chat. Lights up the rsvpUpgradePrompt
- * {@code [Hard]} / {@code [Soft]} buttons in
- * {@link org.wynnvets.mwe.anni.render.AnniStatusSections AnniStatusSections} (their
- * {@code suggestCommand} strings target this command verbatim).</p>
- *
- * <p><b>Registered twice.</b> The user-facing node is
- * {@link org.wynnvets.commands.CommandRegistry CommandRegistry}'s {@code /wv anni rsvp}; a second, debug-only
- * mirror hangs off {@code /wv debug tree anni rsvp} in
- * {@link org.wynnvets.debug.anni.AnniDebugCommands AnniDebugCommands}.
- * Both call straight in here. Contrast
- * {@link AnniScrollspotCommand}, the other class in this package, which has
- * <em>only</em> the debug registration — the two are not symmetric and the
- * package's shape should not be inferred from either one alone.</p>
- *
- * <p>Client-side guard: {@link GuildStateManager#isAuthenticatedThisSession()}
- * must be true. It is false until an ok auth ack arrives, and again after an
- * auth failure, a newly stored {@code /unlock} key or leaving the game server.
- * It does not follow the inbound socket, on which temp-server keeps the session
- * it reads the {@code mc_uuid} from, so it stays true across a socket drop.
- * UX-only — the server-side trust chain is the actual gate.</p>
- *
- * <p>Unauthenticated message uses spec wording per the S6 plan:
- * <em>"You aren't authenticated (~vetsmod on vetscord). For now, use the discord \rsvp on discord (or use ~vetsmod)."</em> Surfaces both
- * the Discord fallback and the in-game link path so users who can't or
- * won't run {@code ~vetsmod} still know where to go.</p>
+ * <p>The {@link GuildStateManager#isAuthenticatedThisSession()} check is there for a clear message
+ * and not for security: the server takes the player's identity from its own session. The flag
+ * outlives a dropped socket, so a send can still fail after it passes.</p>
  */
 public final class AnniRsvpCommand {
 
@@ -78,13 +58,8 @@ public final class AnniRsvpCommand {
         return false;
     }
 
-    /**
-     * Render the ack on the main thread.
-     *
-     * <p>The client's future never completes exceptionally: it resolves
-     * {@code null} when its deadline passes with no reply, which the opening
-     * arm reports as a failed request.</p>
-     */
+    /** Renders the ack on the client thread. {@code ack} is {@code null} when no reply came before
+     *  the deadline. */
     private static void renderAck(String notice, AnniRsvpClient.Ack ack) {
         Minecraft mc = McUtils.mc();
         if (mc == null) return;
@@ -97,20 +72,10 @@ public final class AnniRsvpCommand {
                     }
                     if (ack.ok()) {
                         ChatUtils.sendLocalMessage(successComponent(notice, ack));
-                        // A revoke of nothing still pulls: it usually means the cached snapshot
-                        // shows an RSVP the server no longer has (withdrawn on Discord).
-                        // Outside the T-2h hot window the push poller runs at 5-min
-                        // cadence, so without a fire-and-forget refresh here the
-                        // cached snapshot would still report the pre-RSVP state
-                        // (e.g. a yellow "RSVP-NONE") for up to 5 minutes — confusing
-                        // immediately after the user committed. A player whose outbound
-                        // socket is not authenticated gets no anni_state push at all,
-                        // so for them the pre-RSVP state would last until the next
-                        // pull. The query() pull
-                        // hits temp-server's anni_query handler, which serves a
-                        // cached snapshot if <15s old or re-fetches from vets-anni
-                        // synchronously. Either way the new RSVP shows up on the
-                        // very next `/wv anni` / boss bar tick.
+                        // Refresh the cached snapshot, or /wv anni and the boss bar keep showing
+                        // the old state until the push, which a player whose outbound socket
+                        // isn't authenticated never gets. After a revoke of nothing too: it
+                        // usually means the cache shows an RSVP that was withdrawn on Discord.
                         AnniQueryClient.query();
                     } else {
                         String detail = ack.detail() != null ? ack.detail() : "unknown error";
@@ -120,19 +85,11 @@ public final class AnniRsvpCommand {
     }
 
     /**
-     * Build the success line.
-     *
-     * <p>Three shapes, not one. A {@code revoke} whose ack says
-     * {@code nothing_to_withdraw} renders a flat gray "You had no active RSVP to withdraw."
-     * (the Discord cog's own wording); an older server sends no {@code result}, so its
-     * revoke keeps the line below. {@code hard} and {@code soft} render
-     * "You have &lt;TOKEN&gt; RSVP'd for the next anni.", with the token coloured
-     * via {@link AnniHoverBuilder#noticeColor(String)} and the rest of the line
-     * gray. {@code revoke} returns early with a flat gray
-     * "Your RSVP has been withdrawn." and <b>no coloured token at all</b> — so
-     * {@code noticeColor} is never asked about {@code "revoke"}, which is
-     * correct, because {@code revoke} is a verb this command sends and not a
-     * notice state any snapshot reports.</p>
+     * The success line. {@code hard} and {@code soft} give "You have &lt;TOKEN&gt; RSVP'd for the
+     * next anni.", the token coloured by {@link AnniHoverBuilder#noticeColor(String)}. A
+     * {@code revoke} gives "Your RSVP has been withdrawn.", or "You had no active RSVP to
+     * withdraw." (the Discord command's wording) when the ack says so; an older server sends no
+     * {@code result} and gets the first.
      */
     // Package-private for unit tests. See AnniRsvpCommandTest.
     static MutableComponent successComponent(String notice, AnniRsvpClient.Ack ack) {

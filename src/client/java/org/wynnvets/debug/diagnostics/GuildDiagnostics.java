@@ -13,29 +13,17 @@ import org.wynnvets.logging.VetsLogger;
 /**
  * The {@code /wv debug trigger forceChecks} readout: what Wynntils and vetsmod each hold about the
  * player's guild and staff rank, printed to chat, then a fresh staff-rank refresh and a fresh
- * {@code /gu stats} check, each skipped if one is already in flight.
- *
- * <p>It re-requests both checks but clears no cached result. {@code GuildChecker}'s stored result
- * stays in place until the new {@code /gu stats} reply replaces it, unlike after a Wynntils guild
- * event, which clears it, a world join that finds it made by another account or a Returners
- * result Wynntils contradicts, or a post-world-join recheck poll that finds it contradicting
- * Wynntils.</p>
+ * {@code /gu stats} check, each skipped if one is already in flight. It clears no cached result:
+ * {@code GuildChecker}'s stays in place until the new {@code /gu stats} reply replaces it.
  */
 public final class GuildDiagnostics {
 
     private GuildDiagnostics() {}
 
     /**
-     * Reads guild membership and rank from Wynntils' {@code Models.Guild}
-     * and reports them to chat alongside vetsmod's own guild and staff
-     * state.  If Wynntils reports a guild, re-evaluates dependent state
-     * directly; it deliberately does not call {@link
-     * org.wynnvets.guild.GuildLifecycle#onGuildInfoUpdated() GuildLifecycle#onGuildInfoUpdated()},
-     * which would clear {@code GuildChecker}.  Then forces a staff rank
-     * refresh and starts our own {@code /gu stats} guild check, each
-     * skipped if one is already in flight.
-     *
-     * <p>Intended for use from {@code /wv debug trigger forceChecks}.</p>
+     * Prints the readout and starts both checks; before Wynntils is ready it only says so. If
+     * Wynntils reports a guild, it also re-runs what depends on one: the registration frame and,
+     * in Returners, the stamp message.
      */
     public static void forceGuildRecheck() {
         if (!GuildStateManager.isWynntilsReady()) {
@@ -104,14 +92,9 @@ public final class GuildDiagnostics {
                         : GuildStateManager.selfStaffRank(),
                 ChatFormatting.AQUA);
 
-        // Trigger guild info update path without clearing GuildChecker: only
-        // Wynntils' guild events clear it outright (onGuildInfoUpdated()), the world join
-        // only for another account's result or a contradicted Returners one, and the
-        // post-world-join recheck poll only on a contradiction; a forced recheck is none.
+        // Not through GuildLifecycle.onGuildInfoUpdated(), which would clear GuildChecker's result.
         if (inGuild) {
             VetsLogger.info("forceGuildRecheck: Wynntils has guild info, re-evaluating");
-            // Don't call onGuildInfoUpdated() here as it clears GuildChecker.
-            // Just re-evaluate dependent state directly.
             if (GuildStateManager.isReturners()) {
                 WorldJoinAnnouncer.fetchAndDisplayStampMessage();
             }
@@ -126,7 +109,6 @@ public final class GuildDiagnostics {
                 staffRefreshStarted ? ChatFormatting.GREEN : ChatFormatting.YELLOW);
 
         // Run our own /gu stats check whatever moreReliableGuildCheck says
-        // (skipped if one is already in flight)
         boolean guildCheckStarted = GuildChecker.refreshGuildStatus();
         sendDiagLine(
                 "Guild check (/gu stats)",

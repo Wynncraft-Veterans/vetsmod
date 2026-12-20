@@ -26,25 +26,25 @@ import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
- * Hooks the inner {@code setTooltipForNextFrame} overload that component-list
- * tooltips funnel through, and the two item-stack overloads, whose hook also records the
- * stack as the hovered item ({@link LegacyItemHandler#setHoveredItem}). The lines may be
- * unmodifiable. Container slots reach neither:
- * each slot widget builds its own tooltip, which
- * {@link LegacySlotTooltipMixin} rewrites the same way. Not every
- * item tooltip reaches them: one drawn through {@code GuiGraphicsExtractor#tooltip}
- * directly bypasses them, as Wynntils' hold-to-compare view does, and so do vanilla's
- * recipe-book tooltips, which {@code RecipeButton} and {@code GhostSlots} set as widget
- * tooltips.
+ * Rewrites a legacy item's tooltip ({@link LegacyItemHandler#processTooltip}) on its way through
+ * {@code GuiGraphicsExtractor#setTooltipForNextFrame}: in the overload that takes a list of lines,
+ * and in the two that take an item stack, which chat item hovers use. Those two also record the
+ * stack as the hovered item ({@link LegacyItemHandler#setHoveredItem}). Wynntils posts no tooltip
+ * event on these paths, so nothing overwrites the rewrite.
  *
- * <p>Wynntils posts no tooltip event on these paths, so no event handler runs after
- * VetsMod's modifications to overwrite them.</p>
+ * <p>Some item tooltips never come this way:</p>
+ * <ul>
+ *   <li>container slots', which {@link LegacySlotTooltipMixin} rewrites;</li>
+ *   <li>those drawn with {@code GuiGraphicsExtractor#tooltip} directly, as Wynntils'
+ *       hold-to-compare view does, and the widget tooltips of vanilla's recipe book, which are
+ *       not rewritten.</li>
+ * </ul>
  *
- * <p>When {@link LegacyItemHandler#processTooltip} rewrites the tooltip, the call is
- * cancelled and re-invoked with the rewritten copy (and the gold border, once the server's
- * new tooltip styles have been seen); a reentry guard lets that second call through. Every
- * pass is also recorded for the item-dump tool ({@link TooltipCapture}). The item-stack
- * overloads hand the rewritten lines and the border straight on, with no second call.</p>
+ * <p>In the lines overload a rewrite cancels the call and makes it again with the rewritten copy
+ * (the lines given may be unmodifiable) and the gold border, once the server's new tooltip styles
+ * have been seen; {@code vetsmod$processing} lets that second call through. The item-stack
+ * overloads are handed the new lines and border in place. Every pass is recorded for the
+ * item-dump tool ({@link TooltipCapture}).</p>
  */
 @Mixin(GuiGraphicsExtractor.class)
 public class LegacyItemTooltipMixin {
@@ -125,9 +125,8 @@ public class LegacyItemTooltipMixin {
         }
     }
 
-    // 26.4: the item-stack overloads (chat item hovers among them) no longer call the overload
-    // above; they turn the lines into components themselves, so the lines and the border are
-    // rewritten there.
+    // The item-stack overloads don't call the one above: they turn the lines into components
+    // themselves.
     @WrapOperation(
             method = {
                 "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V",

@@ -4,36 +4,12 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * UUID helpers: text spellings and Minecraft's int array. Each method keeps its own contract, and
- * the contracts differ on purpose:
+ * UUID helpers: text spellings, and the int array Minecraft stores a UUID as.
  *
- * <ul>
- *   <li>{@link #parse} is lenient: it trims, re-dashes a 32-character input, and returns what
- *       {@link UUID#fromString} accepts, or {@code null} for {@code null}, blank or rejected
- *       input.</li>
- *   <li>{@link #normalizeUndashed} does not validate. It strips every dash and lowercases, so the
- *       dashed and undashed spellings of one UUID compare equal as text; any other text is changed
- *       the same way, and {@code null} becomes {@code ""}.</li>
- *   <li>{@link #isUndashedLowercase} says whether a string is exactly the form
- *       {@link #normalizeUndashed} gives a UUID.</li>
- *   <li>{@link #toUndashed} spells a {@link UUID} without its dashes.</li>
- *   <li>{@link #fromIntArray} and {@link #toIntArray} convert to and from the int array Minecraft
- *       stores a UUID as, most significant int first. Unlike {@code UUIDUtil.uuidFromIntArray},
- *       {@link #fromIntArray} returns {@code null} for {@code null} or any length but four,
- *       rather than throwing or ignoring the extras.</li>
- *   <li>{@link #parseIntArray} reads the two spellings Minecraft prints for that array,
- *       {@code [I;a,b,c,d]} and {@code [I; a, b, c, d]}, and {@link #toIntArrayString} writes
- *       the first.</li>
- *   <li>{@link #parseAny} reads any spelling above.</li>
- * </ul>
- *
- * <p>The forms are opposite: {@link UUID#toString()} is dashed lowercase, so
- * {@code parse(s).toString()} and {@code normalizeUndashed(s)} never spell one UUID the same
- * way.</p>
- *
- * <p>Formerly {@code fetcher.lookup.Uuids}. {@link #normalizeUndashed} replaces
- * {@code NameResolver.normalizeUuid} and {@code UserInfoFetcher.normalizeUuidText}, and
- * {@link #isUndashedLowercase} replaces {@code UserInfoFetcher.isUuidLike}.</p>
+ * <p>{@link #parse}, {@link #parseIntArray} and {@link #parseAny} read a UUID and answer
+ * {@code null} for what they cannot read. {@link #normalizeUndashed} does not validate: it only
+ * makes two spellings comparable as text. Its form has no dashes and {@link UUID#toString()}'s
+ * has, so compare two strings in one form or the other, never one of each.</p>
  */
 public final class Uuids {
 

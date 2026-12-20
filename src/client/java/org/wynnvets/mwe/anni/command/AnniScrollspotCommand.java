@@ -15,60 +15,17 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.network.AnniScrollspotClient;
 
 /**
- * S5 handler for the scroll-spot host writes — {@code set}, {@code here},
- * {@code clear}.
+ * The three scroll-spot host writes, {@code set <x> <y> <z>}, {@code here} and {@code clear}.
  *
- * <p>⚠️ <b>The command path is {@code /wv debug tree anni scrollspot …}, not
- * {@code /wv anni scrollspot …}</b>, and this class registers nothing. The
- * only {@code "scrollspot"} literal in the tree is in
- * {@link org.wynnvets.debug.anni.AnniDebugCommands AnniDebugCommands},
- * which owns the brigadier node and delegates the three host writes here.
- * {@code vetsmod_mwe_anni.md} §"Aggressive mode" locked decision 6 states
- * this, and states it as a negative — the command is deliberately kept out of
- * the {@code /wv anni} tree because only a few hosts use it, and rarely; that does
- * not hide it from tab-complete. An earlier version
- * of this paragraph called the class an "S5 brigadier handler for
- * {@code /wv anni scrollspot set|here|clear}", which is a path that does not
- * resolve. {@code ensureAuthenticated}'s refusal line names no path at all: the
- * player cannot reach it without already knowing the real one.</p>
+ * <p>They live under {@code /wv debug tree anni scrollspot}, registered by
+ * {@link org.wynnvets.debug.anni.AnniDebugCommands AnniDebugCommands}, and not under
+ * {@code /wv anni}: only a few hosts use them, and rarely (user decision).</p>
  *
- * <ul>
- *   <li><b>set &lt;x&gt; &lt;y&gt; &lt;z&gt;</b> — pin the coord.</li>
- *   <li><b>here</b> — pin the player's current block-position.</li>
- *   <li><b>clear</b> — remove the pinned coord.</li>
- * </ul>
- *
- * <p>Those are the three real host writes. The debug node carries two more
- * leaves, {@code localinject} and {@code localclear}, which paint the marker
- * provider directly and never reach this class.</p>
- *
- * <h2>Three client-side checks, and only one of them is a permission gate</h2>
- *
- * <p>Each delegating wrapper in {@code AnniDebugCommands} applies
- * {@code requireDebug} and then {@code requireStaffOrOrganiser} before calling
- * in here, where {@link GuildStateManager#isAuthenticatedThisSession()} is
- * consulted last. ⚠️ <b>Order is not strength.</b> {@code requireDebug} only
- * tests {@code VetsLogger.isDebugEnabled()}, which any player sets with
- * {@code /wv debug true} — that node carries no permission check of its own —
- * so it is a mode flag that keeps the command out of the way, not an
- * authorization gate, and it is <em>weaker</em> than the auth check here.
- * {@code requireStaffOrOrganiser} is the one that genuinely restricts who may
- * call.</p>
- *
- * <p>The auth check in this class is UX only — without an auth frame the
- * server has no session to read the {@code mc_uuid} from — and the real
- * authority is none of the three: vets-anni's
- * {@code anni-party-scrollspot} endpoint independently verifies the actor is
- * the party host.</p>
- *
- * <p><b>The three entry points do not share a guard order.</b> {@code set} and
- * {@code clear} reach the auth check first; {@code here} reads the player
- * position first and can answer "Can't read your position right now." to a
- * caller who would also have failed the auth check.</p>
- *
- * <p>On failure the {@link AnniScrollspotClient.Ack}'s {@code detail} string is
- * surfaced verbatim, so the user sees vets-anni's own reason ("only the party
- * host can set scroll_spot", "actor is not in a party for the active event").</p>
+ * <p>The debug node has already checked that debug is on and that the player is staff or an
+ * organiser. The check here, {@link GuildStateManager#isAuthenticatedThisSession()}, only gives a
+ * clear message early: without a session the server can't tell who is asking. The decision is
+ * vets-anni's, which accepts the write only from the party's host, and its reason for a refusal is
+ * shown as it came.</p>
  */
 public final class AnniScrollspotCommand {
 
@@ -115,13 +72,8 @@ public final class AnniScrollspotCommand {
         return false;
     }
 
-    /**
-     * Render the ack on the main thread.
-     *
-     * <p>The client's future never completes exceptionally: it resolves
-     * {@code null} when its deadline passes with no reply, which the opening
-     * arm reports as a failed request.</p>
-     */
+    /** Renders the ack on the client thread. {@code ack} is {@code null} when no reply came before
+     *  the deadline. */
     private static void renderAck(AnniScrollspotClient.Ack ack, String coord) {
         Minecraft mc = McUtils.mc();
         if (mc == null) return;

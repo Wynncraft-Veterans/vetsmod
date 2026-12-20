@@ -23,60 +23,35 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * Reports the local player's current Wynncraft party roster to the v1
- * inbound WebSocket as an {@code anni_party_observation} frame (S7) so
- * vets-anni can light up the {@code ONLINE_PARTY} status border for board members whose reported
- * party leader is their assigned host.
+ * Reports the player's Wynncraft party to the v1 inbound WebSocket as an
+ * {@code anni_party_observation} frame, so that vets-anni can show {@code ONLINE_PARTY} for a
+ * board member whose party leader is their assigned host.
  *
- * <p>Subscribes to most Wynntils {@code PartyEvent} variants (the handlers below; invites and
- * priority reorders are skipped) and, on each, captures a snapshot of {@code Models.Party} and
- * schedules a debounced {@link AnniWsSender#sendAnniPartyObservation} send. The debounce coalesces
- * the typical burst (a {@code /party list} response fires multiple events) into a single frame; the
- * send never re-reads {@code Models.Party}. See Threading below for which thread the capture runs
- * on.</p>
+ * <p>Wynntils' {@code PartyEvent}s (all but invites and priority reorders) and every world change
+ * capture a snapshot of {@code Models.Party} and schedule a send {@link #DEBOUNCE_MS} later. The
+ * debounce turns a burst, such as the several events of one {@code /party list} reply, into one
+ * frame.</p>
  *
- * <p>Wynntils has no dedicated event for "you left the party", a disband or a kick. Those chat
- * lines make {@code PartyModel} reset itself, as does any {@link WorldStateEvent} out of
- * {@code WorldState#WORLD} (server/world hop, disconnect, returning to hub); the reset posts
- * {@code PartyEvent.Listed}, which {@link #onListed} catches. The capture that follows is empty,
- * and {@link #shouldSend}'s organiser-overlap rule suppresses an empty capture, so no "not in a
- * party" frame is sent; per vets-anni, its receiver also returns early on an empty leader. Today
- * vetsmod therefore reports no leave. vets-anni keeps a departed member's pairing only until
- * the next observation of that party whose names all resolve (its receiver replaces the
- * leader's roster on such an observation, from any client) or until the member's own entry
- * expires: it stamps every member each observation lists and ages entries out per member after
- * its TTL (90 s), and clears the whole map at the grace-wipe.</p>
+ * <p>{@link #shouldSend} is the gate: the report is turned on, the anni is within
+ * {@link #ACTIVE_WINDOW_SEC} of now, before or after, and someone in the party is an organiser (the
+ * lead organiser or a party host). The last is only a cheap pre-filter: vets-anni does the
+ * matching. The gate can open on a party that is not changing, with no event to notice it, so
+ * {@link org.wynnvets.mwe.anni.AnniPartyReporter AnniPartyReporter} then calls
+ * {@link #requestRecapture()}.</p>
  *
- * <p>So that a quiet static party stays fresh, a flush that passed {@link #shouldSend} re-arms a
- * heartbeat: {@link #HEARTBEAT_MS} later it recaptures and, while the gate still holds, sends
- * again, so vetsmod re-sends every 30 s while in an organiser's party. A real event cancels the
- * pending heartbeat by capturing afresh, and a suppressed flush (left the party, window over, no
- * organiser) does not re-arm, so heartbeats stop by themselves.</p>
+ * <p>While the gate holds, a heartbeat captures and sends again every {@link #HEARTBEAT_MS}, so
+ * that vets-anni does not age out a party that stays the same. An event's capture replaces the
+ * pending heartbeat, and a flush the gate stopped does not arm one.</p>
  *
- * <p>S7 gate: send iff {@link VetsConfigKeys#VETS_ANNI_PARTY_REPORT_ENABLED} is on AND the anni
- * stamp is within {@link
- * #ACTIVE_WINDOW_SEC} of {@code now} AND the snapshot's
- * {@code organiser_usernames} list contains at least one party member's
- * username (case-insensitive). Per vets-anni (8615b67), the snapshot's organisers are the lead
- * organiser and every party host, so "any party member is an organiser" is a cheap pre-filter;
- * vets-anni itself upgrades {@code ONLINE_WORLD → ONLINE_PARTY} only when the reported party
- * leader is that member's assigned host. Snapshot-driven recaptures
- * ({@link #requestRecapture()}) cover the "anni window opens while parked in a party" case,
- * where no {@link PartyEvent} would fire on its own: {@link
- * org.wynnvets.mwe.anni.AnniPartyReporter AnniPartyReporter} requests one when the organiser set
- * changes, and once when a snapshot update first finds the stamp inside the window
- * ({@link #inActiveWindow}). The window is read on snapshot updates, so that recapture comes with
- * the first update after T-2h, at about T-90m unless an earlier pull lands.</p>
+ * <p>Nothing reports a leave. Leaving, a kick and a disband have no event of their own: Wynntils'
+ * {@code PartyModel} resets itself, as it does on leaving {@code WorldState#WORLD}, and posts
+ * {@code PartyEvent.Listed}. The capture is then empty, and an empty party has no organiser.
+ * vets-anni drops the member at the next observation of that party, from any client, whose names
+ * all resolve, or when the member's entry expires.</p>
  *
- * <p>Threading: every capture takes a defensively-copied snapshot on the render thread, where
- * Wynntils events arrive, so the send can't race a concurrent {@code PartyModel} mutation.
- * {@link #requestRecapture()} is called on whichever thread called
- * {@link AnniSnapshotCache#update} (the one delivering WebSocket frames, or the render thread for a
- * debug injection), so it hands the capture to the render thread with {@code Minecraft.execute},
- * which queues it for the next task drain, a command typed on the render thread included. The send
- * then runs on a daemon single-thread scheduler. The scheduler thread sends through
- * {@link AnniWsSender#sendAnniPartyObservation}; {@code WsClient} queues that write behind any
- * other frame on the same socket, so a concurrent send no longer drops it.</p>
+ * <p><b>Threading.</b> A capture runs on the render thread, where Wynntils' events arrive and
+ * {@code PartyModel} changes; {@link #requestRecapture()} hops there from whichever thread calls
+ * it. The send runs on a daemon scheduler thread and uses only the captured copy.</p>
  */
 public final class PartyRosterListener {
 
@@ -152,11 +127,9 @@ public final class PartyRosterListener {
     }
 
     /**
-     * Recaptures on every world transition. In Wynntils v4.1.17 {@code PartyModel} resets itself on
-     * leaving {@code WorldState#WORLD} and requests {@code /party list} on entering it, so the
-     * capture a transition leaves behind is normally empty and {@link #shouldSend} suppresses it.
-     * After a reconnect or world hop, the roster comes back through the {@code /party list} reply's
-     * {@code PartyEvent.Listed}, which {@link #onListed} catches.
+     * Recaptures on every world change. {@code PartyModel} asks for {@code /party list} on entering
+     * {@code WorldState#WORLD}, so after a reconnect or a world hop the roster comes back through
+     * that reply's {@code PartyEvent.Listed} ({@link #onListed}).
      */
     @SubscribeEvent
     public void onWorldState(WorldStateEvent event) {
@@ -164,13 +137,8 @@ public final class PartyRosterListener {
     }
 
     /**
-     * Trigger a synthetic recapture from outside the Wynntils event bus.
-     * Used by {@link org.wynnvets.mwe.anni.AnniPartyReporter AnniPartyReporter} when an
-     * incoming snapshot's {@code organiser_usernames} list changes, and when the first snapshot
-     * update finds the anni stamp inside the window. The second case is for the window
-     * opening, when the local party may have been static for ages and no
-     * {@link PartyEvent} would fire on its own. The capture runs on the
-     * render thread; see Threading in the class doc.
+     * Captures the party again without a Wynntils event, for a change only vetsmod's side can see
+     * (see the class Javadoc). Safe to call from any thread.
      */
     public static void requestRecapture() {
         Minecraft mc = McUtils.mc();
@@ -181,9 +149,7 @@ public final class PartyRosterListener {
     // --- snapshot + send ---------------------------------------------------
 
     private static void captureAndSchedule() {
-        // Capture on the render thread, where PartyModel reads are consistent: Wynntils events
-        // arrive there, and requestRecapture hops there. The send runs from the scheduler
-        // thread off this snapshot.
+        // On the render thread (see Threading in the class Javadoc).
         Snapshot snap;
         if (Models.Party.isInParty()) {
             String leader = Models.Party.getPartyLeader().orElse("");

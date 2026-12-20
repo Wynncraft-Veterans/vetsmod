@@ -18,28 +18,26 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Names the specific vanilla enchantment a legacy item carries: a
- * "LEGACY ENCHANTMENTS" block on page 2 (the powder page) of Wynncraft's
- * new-format tooltips, the level restored to Minecraft's own enchantment line
- * where the tooltip draws one, or else, on a tooltip with no pages at all, a
- * plain text entry.  See {@link #showEnchantment} for which form goes where.
+ * Names the vanilla enchantment a legacy item carries, in the first of these forms that its
+ * tooltip has room for:
  *
- * <h2>Why this data still exists</h2>
- * <p>Wynncraft applies a real {@code minecraft:enchantments} component to
- * legacy enchanted items and, on new-format items, suppresses it from the
- * tooltip via {@code minecraft:tooltip_display}'s {@code hiddenComponents} set
- * (V2-era items leave it visible; see {@link #showEnchantment}).  That
- * suppression is <em>render-time only</em> — the component is still on the
- * stack the client holds, on every page of the item.  Modern items ship the
- * same component with an <em>empty</em> map, so a non-empty map is itself a
- * reliable legacy signal, independent of {@link ItemStack#hasFoil()} (which is
- * also true for items that merely set {@code enchantment_glint_override}).</p>
+ * <ol>
+ *   <li>On the powder page (page 2) of a new-format item, a boxed LEGACY ENCHANTMENTS block.</li>
+ *   <li>On a V2-era item, whose tooltip shows Minecraft's own enchantment line without its
+ *       level, the level added to that line.</li>
+ *   <li>On any other tooltip without pages, which is an unidentified item's, a plain text
+ *       entry.</li>
+ * </ol>
  *
- * <h2>Layout</h2>
- * <p>The block mirrors Wynncraft's own POWDER SOCKETS block so it reads as
- * native: a boxed header with a right-aligned count, a blank line, then one
- * socket-sprite entry.  The count is always {@code 1/1} — only ever one
- * enchantment could be applied to an item.</p>
+ * <p>The enchantment is read from the stack's {@code minecraft:enchantments} component. On
+ * new-format items Wynncraft hides it from the tooltip with {@code minecraft:tooltip_display},
+ * but every page's stack still carries it. Modern items carry the component with an empty map,
+ * so a non-empty one marks a legacy item, unlike {@link ItemStack#hasFoil()}, which
+ * {@code enchantment_glint_override} also sets.</p>
+ *
+ * <h2>The block</h2>
+ * <p>It is laid out like Wynncraft's POWDER SOCKETS block above it. The count is always
+ * {@code 1/1}: an item could only ever have one enchantment.</p>
  *
  * <pre>
  *   POWDER SOCKETS        1/1     &lt;- Wynncraft's
@@ -51,25 +49,16 @@ import org.wynnvets.logging.VetsLogger;
  *   ◈ Knockback I
  * </pre>
  *
- * <h2>PUA encoding</h2>
- * <p>Two glyph alphabets drive the boxed header, the same pair documented on
- * {@link NewFormatRenderer#LEGACY_BOX_BACKGROUND}: a background letter at
- * {@code U+E030 + (c - 'A')} draws the coloured box segment behind each
- * character, and a foreground letter at {@code U+E000 + (c - 'A')} draws the
- * text on top.  A back-kern between the two layers returns the cursor to the
- * box interior.  Horizontal movement uses the signed-advance codepoints of the
- * {@code minecraft:space} font, where the codepoint {@code U+D0000 + n}
- * advances the cursor by {@code n} pixels (negative {@code n} lands below
- * {@code U+D0000} and moves left).  Only the count's padding is drawn in that
- * font; the kerns inside the {@code banner/box} and {@code tooltip/socket} runs
- * rely on those fonts resolving the same codepoints (so does Wynntils'
- * {@code BannerBoxFont}).</p>
+ * <p>The header is two layers of {@code banner/box} glyphs, encoded as
+ * {@link NewFormatRenderer#LEGACY_BOX_BACKGROUND} describes. The back-kern between the layers
+ * and the padding before the count are measured with {@link Font#width}, since each glyph's
+ * width comes from Wynncraft's resource pack.</p>
  *
- * <p>Both the back-kern and the count's right-alignment padding are
- * <em>measured at runtime</em> via {@link Font#width} rather than hardcoded,
- * because each background glyph is exactly as wide as the letter it sits
- * behind — so a label of a different length needs different spacing, and the
- * widths themselves come from Wynncraft's resource pack.</p>
+ * <p>The cursor is moved with the {@code minecraft:space} font's signed advances: the code point
+ * {@code U+D0000 + n} moves it {@code n} pixels, left when {@code n} is negative. Only the
+ * count's padding is drawn in that font; the kerns inside the {@code banner/box} and
+ * {@code tooltip/socket} runs rely on those fonts resolving the same code points, as Wynntils'
+ * {@code BannerBoxFont} does.</p>
  */
 final class LegacyEnchantmentRenderer {
 
@@ -124,11 +113,8 @@ final class LegacyEnchantmentRenderer {
     private static final int BOX_SHADOW = NewFormatRenderer.BOX_SHADOW;
 
     /**
-     * The powder element whose sprite and colour a given enchantment borrows. The sprite is
-     * the element's socket glyph in the {@code tooltip/socket} font.
-     * Wynncraft's skill-to-element mapping is the bridge: strength is Earth,
-     * intelligence is Water, defence is Fire — so an enchantment described as
-     * "the strength colour" renders with the Earth socket sprite.
+     * The powder element whose {@code tooltip/socket} sprite and colour an enchantment borrows,
+     * through Wynncraft's skill elements: strength is Earth, intelligence Water, defence Fire.
      */
     private enum Element {
         EARTH((char) 0xE001, ChatFormatting.DARK_GREEN),
@@ -145,11 +131,8 @@ final class LegacyEnchantmentRenderer {
     }
 
     /**
-     * The six enchantments Wynncraft ever applied to items, mapped to the
-     * element whose colour they are shown in.  Keyed by the enchantment's
-     * registry path so an unexpected enchantment still renders (in Earth's
-     * sprite and colour, see {@link #elementFor}) rather than being silently
-     * dropped.
+     * The six enchantments Wynncraft ever applied to items, by registry path. Any other is shown
+     * in Earth's sprite and colour ({@link #elementFor}) rather than dropped.
      */
     private static final Map<String, Element> ENCHANT_ELEMENTS =
             Map.of(
@@ -165,20 +148,8 @@ final class LegacyEnchantmentRenderer {
     // ── Public entry point ─────────────────────────────────────────────
 
     /**
-     * Surfaces the specific enchantment, whichever tooltip format the item uses.
-     *
-     * <p>New-format items get the LEGACY ENCHANTMENTS block on the powder page.
-     * Older items (the V2 era) have no pages at all, but they also do not hide
-     * {@code minecraft:enchantments} behind {@code tooltip_display} — their
-     * {@code hiddenComponents} covers only attribute modifiers and unbreakable —
-     * so Minecraft already draws a vanilla enchantment line. That line is missing
-     * its numeral, and is corrected in place rather than duplicated.</p>
-     *
-     * <p>Unidentified items fall between the two: they are new-format, so
-     * {@code tooltip_display} hides the component and there is no vanilla line to
-     * correct, but they have no pages either, so there is no powder block to hang
-     * the boxed header off.  Those get a plain text pair instead, matching the
-     * shape of Wynntils' item-guess block above it.</p>
+     * Names the enchantment in {@code lines}, in the first form the tooltip has room for (see the
+     * class Javadoc).
      *
      * @return {@code true} if the tooltip was changed; {@code false} also when the stack
      *     carries no enchantment
@@ -192,8 +163,8 @@ final class LegacyEnchantmentRenderer {
     }
 
     /**
-     * Appends the enchantment as a plain two-line text entry at the end of a
-     * pageless tooltip, styled to match Wynntils' item-guess block:
+     * Appends the enchantment as a plain two-line text entry, styled like Wynntils' item-guess
+     * block:
      *
      * <pre>
      *   - Possibilities:                                    &lt;- Wynntils'
@@ -202,18 +173,12 @@ final class LegacyEnchantmentRenderer {
      *       - Enchantment: Thorns II
      * </pre>
      *
-     * <p>The insertion point is the end of the tooltip's content, before any F3+H
-     * debug lines, which on an unidentified item is normally just below the
-     * item-guess block, since Wynntils appends that block at the end of the
-     * content.  Anchoring on position rather than on the word "Possibilities"
-     * keeps this working when Wynntils is absent, when its item-guess feature is
-     * off, and in every locale.</p>
+     * <p>It goes at the end of the tooltip's content, above any F3+H debug lines, which on an
+     * unidentified item is normally just below the item-guess block. Going by position rather
+     * than by the word "Possibilities" works in every locale, and with that block off.</p>
      *
-     * <p>Restricted to pageless tooltips.  Pages 1 and 3 of a paged item reach
-     * here as well — no socket line, and no vanilla line either — and must not be
-     * given the entry, or a three-page item would name its enchantment on all
-     * three pages instead of only in the powder block.  Every page of a paged item
-     * carries the page-indicator font; a pageless tooltip carries none.</p>
+     * <p>A tooltip with the page indicator's font is left alone: pages 1 and 3 of a paged item
+     * reach here too, and only its powder page names the enchantment.</p>
      *
      * @return {@code true} if the entry was appended
      */
@@ -251,13 +216,8 @@ final class LegacyEnchantmentRenderer {
     }
 
     /**
-     * Rewrites Minecraft's own enchantment line to include the level.
-     *
-     * <p>Vanilla builds that line with {@link Enchantment#getFullname}, which
-     * appends the level through the {@code enchantment.level.N} translation keys.
-     * Wynncraft's resource pack blanks those, so a Sharpness II item renders as
-     * {@code "Sharpness "} — trailing space, no numeral. The level is still on the
-     * stack, so the line is replaced with a correctly numbered one.</p>
+     * Adds the level to Minecraft's own enchantment line, which Wynncraft's resource pack leaves
+     * without one (see {@link #enchantmentLabel(ItemStack, Holder)}).
      *
      * @return {@code true} if a matching line was found and replaced
      */
@@ -418,11 +378,9 @@ final class LegacyEnchantmentRenderer {
     /**
      * Formats the stack's level of {@code holder} as "Sharpness I".
      *
-     * <p>Deliberately not {@link Enchantment#getFullname} — that appends the
-     * level via the {@code enchantment.level.N} translation keys, which
-     * Wynncraft's resource pack blanks out.  Through it, a level-1 Sharpness
-     * comes back as {@code "Sharpness "}: trailing space, no numeral.  The
-     * numeral is built here instead so it survives the pack.</p>
+     * <p>Not with {@link Enchantment#getFullname}, which takes the numeral from the
+     * {@code enchantment.level.N} translation keys: Wynncraft's resource pack blanks those, so it
+     * gives {@code "Sharpness "}, with a trailing space and no numeral.</p>
      */
     private static String enchantmentLabel(ItemStack stack, Holder<Enchantment> holder) {
         int level =
@@ -469,13 +427,10 @@ final class LegacyEnchantmentRenderer {
         int backgroundWidth = font.width(styled(background, BANNER_BOX_FONT));
         int foregroundWidth = font.width(styled(foreground, BANNER_BOX_FONT));
 
-        // The back-kern is one pixel longer than the measured background because the
-        // background run opens with its own 1px back-kern (see boxBackground): its first
-        // segment is drawn one pixel left of where the run starts, and the foreground
-        // must start there too. Without it the foreground lands 1px right of the
-        // background; both layers are the same atlas, so the letters overdraw themselves
-        // offset by one and read as bold. Confirmed against Wynncraft's POWDER SOCKETS
-        // (-84 where we measure 83) and Wynntils' WYNNPOOL box (-50 for 8 letters).
+        // The background run opens with a 1px back-kern of its own (see boxBackground), so its
+        // first segment is drawn a pixel left of where the run starts. The lettering has to start
+        // there too: drawn 1px off the background, the letters read as bold. Wynncraft's POWDER
+        // SOCKETS box has the same extra pixel (-84, where we measure 83).
         int backKern = -(backgroundWidth + 1);
         int boxAdvance = startWidth + backgroundWidth + backKern + foregroundWidth;
 
@@ -563,16 +518,9 @@ final class LegacyEnchantmentRenderer {
      * Encodes the foreground layer: the label's letters, drawn on top of the box
      * once the back-kern has returned the cursor to the bracket's interior.
      *
-     * <p>Wynncraft emits these as a nested child carrying only {@code color=black}
-     * and a zero-alpha white {@code shadowColor} ({@link #BOX_SHADOW}), inheriting
-     * {@code banner/box} from the run above.  The font inheritance is
-     * load-bearing: setting {@code minecraft:default} on the child instead picks
-     * up that font's unrelated {@code U+E000} block rather than the letter
-     * alphabet.  Keeping the lettering a child rather than inlining a {@code §0}
-     * colour code also matches Wynncraft's shape; the shadow is not the reason,
-     * since vanilla's {@code Style.applyLegacyFormat} carries the run's shadow
-     * colour across an inlined colour code (Wynntils' {@code StyledText} parser,
-     * by contrast, drops it).</p>
+     * <p>The letters must be drawn in {@code banner/box}, which they inherit from the run they are
+     * appended to. In {@code minecraft:default} the same code points (U+E000 and up) are an
+     * unrelated block of glyphs.</p>
      */
     private static String boxForeground(String label) {
         StringBuilder foreground = new StringBuilder();

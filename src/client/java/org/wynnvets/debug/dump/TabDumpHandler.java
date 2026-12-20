@@ -8,8 +8,9 @@ import org.wynnvets.fetcher.ondemand.TabListGuildParser;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * {@code /wv debug trigger tabDump} — prints every tab list entry to chat,
- * grouped into columns of 20, so the raw layout can be inspected.
+ * {@code /wv debug trigger tabDump}: prints every tab list entry to chat in columns of 20, so the
+ * raw layout can be inspected, then the online guild members {@link TabListGuildParser} reads out
+ * of it.
  */
 public final class TabDumpHandler {
 
@@ -17,9 +18,7 @@ public final class TabDumpHandler {
 
     private TabDumpHandler() {}
 
-    /**
-     * Dumps the full sorted tab list to chat, split into labelled columns.
-     */
+    /** Prints the dump. */
     public static void execute() {
         List<String> entries = TabListGuildParser.dumpAllEntries();
 

@@ -21,10 +21,7 @@ final class AnniStatusSections {
 
     private AnniStatusSections() {}
 
-    /** "Assigned Role: TANK" — used in {@link AnniCommandRenderer#renderFarOut} when the
-     *  user is in a party. Replaces the registration line; the same
-     *  role chip rendering as elsewhere (so the style/colour/click
-     *  semantics match the role chips on the dashboard). */
+    /** "Assigned Role: TANK", which replaces the registration line for a player in a party. */
     static MutableComponent assignedRoleSection(AnniSnapshot snapshot) {
         AnniSnapshot.Board board = snapshot.board();
         String roleCode = board != null ? board.role() : null;
@@ -72,14 +69,9 @@ final class AnniStatusSections {
         return AnniHoverBuilder.eligibleRolesLine(reg.roles());
     }
 
-    /** RSVP badge + (when far-out + un-RSVP'd) a parenthetical with
-     *  click-to-suggest [Hard] [Soft] upgrade buttons.
-     *
-     *  <p>The upgrade prompt is gated on {@code secondsUntil > 2h}, the
-     *  user-facing rule: "the prompt only shows up after RSVP type if
-     *  it is t-2h+". vets-anni refuses a hard or soft RSVP only inside
-     *  T-90m ({@code RSVP_CUTOFF_SECONDS}), so from T-2h to T-90m the
-     *  prompt is hidden while an RSVP would still be accepted.</p> */
+    /** The RSVP badge and, for a player without an RSVP more than 2 hours before the anni, the
+     *  {@code [Hard]} {@code [Soft]} prompt. vets-anni accepts an RSVP until T-90m, so between
+     *  T-2h and T-90m one is still possible but no longer suggested. */
     static MutableComponent rsvpSection(AnniSnapshot snapshot, long secondsUntil) {
         MutableComponent line =
                 AnniHoverBuilder.label("RSVP Type", ChatFormatting.GRAY)
@@ -97,11 +89,8 @@ final class AnniStatusSections {
         return line;
     }
 
-    /** Build the parenthetical upgrade prompt:
-     *  {@code &7(Change? &3[&bHard&3] &2[&aSoft&2]&7)}.
-     *
-     *  <p>Each button's bracket+label is its own click-to-suggest
-     *  surface.</p> */
+    /** The upgrade prompt, {@code &7(Change? &3[&bHard&3] &2[&aSoft&2]&7)}. Each button, brackets
+     *  included, suggests its command. */
     // Package-private for unit tests. See AnniStatusSectionsTest.
     static MutableComponent rsvpUpgradePrompt() {
         Style gray = Style.EMPTY.withColor(ChatFormatting.GRAY);
@@ -133,10 +122,8 @@ final class AnniStatusSections {
         return out;
     }
 
-    /** One {@code [Label]} button — bracket colour, label colour, shared
-     *  click + hover. Built as a parent literal with the click/hover on
-     *  the parent so the click fires whether the user lands on the
-     *  bracket or the label. */
+    /** One {@code [Label]} button. Click and hover sit on the parent, so they work on the brackets
+     *  as well as on the label. */
     private static MutableComponent rsvpUpgradeButton(
             String label,
             ChatFormatting bracketColor,
@@ -157,12 +144,9 @@ final class AnniStatusSections {
         return btn;
     }
 
-    /** Attendance chance line — only meaningful when the user is in
-     *  the unassigned bucket (where their attendance is genuinely
-     *  uncertain). Two special cases substitute a definitive label:
-     *  party → "ASSIGNED" (light purple), wont_assign → "COULD NOT
-     *  ASSIGN" (red). Other states (unplaced, unknown) return
-     *  {@code null} so the caller drops the line entirely. */
+    /** The attendance chance. Only an unassigned player has a real one; {@code party} shows
+     *  "ASSIGNED" and {@code wont_assign} "COULD NOT ASSIGN". {@code null} for any other state, so
+     *  the caller drops the line. */
     static MutableComponent attendanceSection(AnniSnapshot snapshot) {
         AnniSnapshot.Board board = snapshot.board();
         String state =
@@ -219,9 +203,7 @@ final class AnniStatusSections {
                 }
                 return wont;
             case "unassigned":
-                // Don't restate the RSVP — the RSVP Type line above
-                // (past Attendance Chance, when that shows) already shows
-                // it. Just say what board state means for placement.
+                // The RSVP has its own line above.
                 return AnniHoverBuilder.label("Party Assignment", ChatFormatting.GRAY)
                         .append(Component.literal("unassigned").withStyle(ChatFormatting.GOLD))
                         .append(Component.literal(" - ").withStyle(ChatFormatting.DARK_GRAY))
@@ -246,8 +228,7 @@ final class AnniStatusSections {
                             Component.literal("party (details pending)")
                                     .withStyle(ChatFormatting.GRAY));
         }
-        // Role lives on the "Assigned Role" line above this block —
-        // see AnniCommandRenderer.renderFarOut. Don't repeat it here.
+        // The role is on the "Assigned Role" line above this block.
         MutableComponent line =
                 AnniHoverBuilder.label("Party", ChatFormatting.GRAY)
                         .append(AnniHoverBuilder.partyOrdinalChip(party))
@@ -266,8 +247,8 @@ final class AnniStatusSections {
         return line;
     }
 
-    /** Resolve the role-code for the local player from the party member
-     *  list when {@code board.role} is missing. */
+    /** The local player's role from the party's member list, for when {@code board.role} is
+     *  missing. {@code null} if they aren't listed. */
     // Package-private for unit tests. See AnniStatusSectionsTest.
     static String findOwnRole(AnniSnapshot.Party party, String mcUuid) {
         if (mcUuid == null || party.members() == null) return null;
@@ -279,10 +260,8 @@ final class AnniStatusSections {
         return null;
     }
 
-    /** Build a role chip for a given role-code, preferring the snapshot's
-     *  registration entry (which carries the docs URL + hover title) when
-     *  available; otherwise falls back to the role code + generic
-     *  event-gameplay anchor. */
+    /** The chip for a role code, with the registration entry's docs link and tooltip when the
+     *  snapshot has one for that role. */
     private static MutableComponent roleChipFor(AnniSnapshot snapshot, String roleCode) {
         AnniSnapshot.Registration reg = snapshot.registration();
         if (reg != null) {

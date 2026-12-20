@@ -11,8 +11,8 @@ import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Processes PUA-encoded spoiler blocks ({@code \uF600…\uF601}) in chat
- * messages, replacing them with hoverable "[Spoiler]" labels.
+ * Draws the spoiler blocks {@link SpoilerCodec} encodes as hoverable "[Spoiler]" labels, in the
+ * message bodies vetsmod builds.
  */
 public final class SpoilerFormatter {
 
@@ -21,16 +21,11 @@ public final class SpoilerFormatter {
     private SpoilerFormatter() {}
 
     /**
-     * Appends text to the parent component, replacing PUA-encoded spoiler
-     * blocks with hoverable spoiler labels.  Non-spoiler segments are
-     * appended as plain literals with the given style, with their emotes when
+     * Appends {@code text} to {@code parent}, each encoded spoiler as a label that shows its
+     * content on hover. The text between them is plain, in {@code textStyle}, with its emotes when
      * {@code emotes} is set ({@link org.wynnvets.chat.emote.EmoteFormatter#append
-     * EmoteFormatter.append}); a spoiler's hover text never gets them.
-     *
-     * @param parent    the component to append to
-     * @param text      the raw text that may contain PUA-encoded spoiler blocks
-     * @param textStyle the style applied to non-spoiler text
-     * @param emotes    whether to draw the non-spoiler text's emotes
+     * EmoteFormatter.append}); a spoiler's hover text never gets them. With {@code handleSpoilers}
+     * off, the blocks stay encoded.
      */
     public static void appendWithSpoilers(
             MutableComponent parent, String text, Style textStyle, boolean emotes) {

@@ -12,23 +12,15 @@ base {
 }
 
 repositories {
-	// Add repositories to retrieve artifacts from in here.
-	// You should only use this when depending on other mods because
-	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
-	// for more information about repositories.
-	
-	// Modrinth Maven for Wynntils
+	// Wynntils comes from Modrinth's Maven.
 	maven {
 		name = 'Modrinth'
 		url = 'https://api.modrinth.com/maven'
 	}
 
-	// Spotless resolves google-java-format from the *project* repositories at
-	// task time, not from settings.gradle's pluginManagement block (which only
-	// resolves the plugin itself). Loom injects mavenCentral today — junit-bom
-	// resolves and is on no other declared repo — but loom_version is a
-	// SNAPSHOT, so don't depend on that staying true.
+	// Spotless resolves google-java-format from these repositories, not from
+	// settings.gradle's pluginManagement block. Loom adds mavenCentral too, but loom_version is a
+	// SNAPSHOT, so that may change.
 	mavenCentral()
 }
 
@@ -57,16 +49,15 @@ loom {
 }
 
 dependencies {
-	// To change the versions see the gradle.properties file
+	// Versions are in gradle.properties.
 	// Minecraft ships unobfuscated from 26.1, so there are no mappings and nothing is remapped.
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// Wynntils dependency (compile only - users must have Wynntils installed separately).
-	// localRuntime also puts it in Loom's dev runs, and never in the jar.
+	// Players install Wynntils themselves, so it never goes in the jar. localRuntime puts it on the
+	// classpath of Loom's dev runs and of the tests.
 	def wynntils = "maven.modrinth:wynntils:v5.0.0-beta.4-fabric"
 	compileOnly wynntils
 	localRuntime wynntils
@@ -77,7 +68,7 @@ dependencies {
 	implementation "org.yaml:snakeyaml:${project.snakeyaml_version}"
 	include "org.yaml:snakeyaml:${project.snakeyaml_version}"
 
-	// Test harness (pure-logic unit tests, no Minecraft boot)
+	// JUnit tests: Minecraft and Wynntils are on their classpath, but neither is started.
 	testImplementation platform('org.junit:junit-bom:5.11.4')
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -94,35 +85,24 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
 
-	// Several files carry raw UTF-8 bytes inside string and char literals: PUA
-	// glyphs in chat/, items/ and listeners/, a raw '§' in chat/, distribute/,
-	// items/ and listeners/, and both in tests. That
-	// compiles today only because JEP 400 pins javac's default charset to
-	// UTF-8; native.encoding on a Windows box is still Cp1252. Pin it.
+	// String and char literals hold raw private-use glyphs and '§', so the encoding is pinned
+	// rather than left to javac's default.
 	it.options.encoding = 'UTF-8'
 
-	// Javadoc reference gate — a mechanical gate alongside the Spotless format gate below.
-	// `reference` checks {@link}, @see, {@value} and @throws targets plus
-	// @param name matching. Deliberately not `all` and not `html`: PillCodec's
-	// class Javadoc has a hand-built <table border="1"> that -Xdoclint:html
-	// rejects, and `missing` would light up most of the repo. /private sets
-	// the access level explicitly rather than inheriting javac's default.
+	// Javadoc reference gate: the targets of {@link}, @see, {@value} and @throws, and @param
+	// names, at every access level. `html` would reject the hand-built table in PillCodec's
+	// Javadoc, and `missing` would flag most of the repo.
 	it.options.compilerArgs.add('-Xdoclint:reference/private')
 }
 
 java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-// Make the unified `test` source set see both main + client outputs so
-// pure-logic tests can reference SpoilerCodec / RankChangeListener (client) and
-// VetsLogger (main) from a single src/test/java/ tree.
+// One src/test/java tree tests both main and client classes.
 sourceSets {
 	test {
 		compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
@@ -144,47 +124,34 @@ def generateConfigYml = tasks.register('generateConfigYml', JavaExec) {
 }
 sourceSets.client.resources.srcDir(files(configYmlDir).builtBy(generateConfigYml))
 
-// Format gate. `./gradlew spotlessApply` rewrites; `spotlessCheck` is wired
-// into `check` — and so into `build` — by the plugin itself.
+// Format gate: `./gradlew spotlessApply` rewrites, and `check` (so `build`) runs `spotlessCheck`.
 spotless {
 	encoding 'UTF-8'
 
-	// The default is LineEnding.GIT_ATTRIBUTES_FAST_ALLSAME, which resolves
-	// through core.autocrlf=true to CRLF on Windows and LF on the ubuntu
-	// runner. This and the `*.java text eol=lf` rule in .gitattributes solve
-	// different halves: that one stops git handing Spotless a CRLF worktree,
-	// this one stops Spotless caring what git said.
+	// The default follows git's settings, so core.autocrlf=true would make it CRLF on Windows and
+	// LF in CI. The `*.java text eol=lf` rule in .gitattributes does the same for the checkout.
 	lineEndings = com.diffplug.spotless.LineEnding.UNIX
 
 	java {
-		// Explicit, so the target never drifts with Loom's source-set setup
-		// and never picks up generated sources under build/.
+		// Listed, so generated sources under build/ are never picked up.
 		target 'src/main/java/**/*.java',
 				'src/client/java/**/*.java',
 				'src/test/java/**/*.java'
 
 		// AOSP: 4-space block indent, 8-space continuation, 100 columns.
 		//
-		// formatJavadoc(false) — the default is TRUE. Left on it reflows 1,153
-		// Javadoc blocks across 162 of 167 files inside a commit whose whole
-		// value is being mechanical, and rewrites PillCodec's hand-built
-		// <table>/<pre> diagrams. Blocks still re-indent with their
-		// declaration; only the prose is spared.
+		// formatJavadoc is true by default. It would reflow every Javadoc block and break
+		// PillCodec's hand-built <table> and <pre> diagrams. Blocks still indent with their
+		// declaration.
 		//
-		// reflowLongStrings stays false (the default): it splits long literals
-		// into concatenations, which is a token change, not formatting.
+		// reflowLongStrings would split long literals into concatenations, which changes tokens,
+		// not formatting.
 		//
-		// reorderImports is left at its default, and it is counter-intuitive:
-		// it does not decide *whether* gjf's ImportOrderer runs — it always
-		// runs — it decides which style. false => Style.GOOGLE => one
-		// ASCII-sorted block, statics first. We want AOSP code style with
-		// Google import order, which is exactly the default.
+		// reorderImports is left at its default, false, which still sorts the imports, in
+		// Google's order: one ASCII-sorted block, statics first. true would mean AOSP's order.
 		//
-		// google-java-format also removes unused imports unconditionally, with
-		// no opt-out on this step. An import referenced only from a Javadoc
-		// {@link} survives, because gjf's remover is DocTree-aware - though
-		// house style is to write such a reference fully qualified instead (see
-		// .claude/CLAUDE.md, Mechanical gates).
+		// Unused imports are always removed. One used only in a Javadoc {@link} is kept, but house
+		// style is to write that reference fully qualified (.claude/CLAUDE.md, Mechanical gates).
 		googleJavaFormat("${google_java_format_version}")
 				.aosp()
 				.formatJavadoc(false)
@@ -247,7 +214,6 @@ if (file('local.gradle').exists()) {
 	apply from: 'local.gradle'
 }
 
-// configure the maven publication
 publishing {
 	publications {
 		create("mavenJava", MavenPublication) {
@@ -256,11 +222,7 @@ publishing {
 		}
 	}
 
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+	// Where `publish` uploads to: nowhere.
 	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
 	}
 }

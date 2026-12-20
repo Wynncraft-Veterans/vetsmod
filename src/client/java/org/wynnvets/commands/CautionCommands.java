@@ -17,26 +17,17 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.Json;
 
 /**
- * Handlers for the in-game caution / warning / eject commands. These
- * are NOT registered with Brigadier (they share the {@code /v}-style
- * intercept path in {@link GuildChatDispatcher}, which catches the
- * raw chat-command before it reaches the server) -- so this class
- * only owns the body of each command, not the parsing or dispatch.
+ * The {@code /caution}, {@code /caution-go}, {@code /warn} and {@code /eject} commands, and the
+ * caution history under {@code /wv check}. The first four are not in the Brigadier tree:
+ * {@link GuildChatDispatcher#intercept} catches them and calls the handlers here.
  *
- * <p>Wire shape and threshold logic live server-side in
- * {@code app.chat.inbound._handle_staff_commit} (preflight) and
- * {@code dazebot.lib.staff.staff_actions.record_action} (commit). This
- * client only sends frames, displays results, and on a successful
- * eject dispatches the right {@code /gu kick} or
- * {@code /gu rank ... recruit} command.</p>
+ * <p>temporary-server and dazebot own the points, the thresholds, the DM to the target and the
+ * blocklist. The client sends a staff-action frame, shows the reply, and when the reply reports
+ * {@code triggered="eject"} sends the guild command it suggests. Any of the four can end that
+ * way, since a caution or a warning can cross the ban threshold.</p>
  *
- * <p>The staff gate everywhere here is
- * {@link GuildStateManager#isConfirmedStaff()} -- the server-confirmed
- * roster check resolved at WS auth time. The local {@code /gu rank}
- * cache is NOT consulted, because any commit whose ack reports
- * {@code triggered="eject"} -- an /eject, or a caution or warning whose
- * commit crosses the ban threshold -- dispatches real in-game commands, and a
- * spoofed staff bit must not be load-bearing.</p>
+ * <p>So everything here is gated on {@link GuildStateManager#isConfirmedStaff()}, the server's own
+ * answer, and never on the local {@code /gu rank} cache, which can be stale or spoofed.</p>
  */
 public final class CautionCommands {
 
@@ -45,21 +36,11 @@ public final class CautionCommands {
     // ── Top-level command bodies ────────────────────────────────────────
 
     /**
-     * {@code /caution <username> [message]} -- preflight + commit. The
-     * server checks the target's running point total; if a +1 caution
-     * would push them over the warning (or eject) threshold and the
-     * staff member did not supply an explicit confirmation, the response
-     * is {@code "would_trigger"} and we render a clickable prompt
-     * instead of committing -- with any typed {@code message} prefilled
-     * so the staff can confirm with one click.
+     * {@code /caution <username> [message]}. The server commits it, unless one more caution would
+     * cross the warning or eject threshold: then it commits nothing and replies
+     * {@code would_trigger}, which prints a confirm prompt carrying the message.
      *
-     * <p>If the staff supplies a {@code message} and the caution does
-     * NOT cross a threshold, the server commits cleanly with the message
-     * attached -- same shape as a direct {@code /caution-go}.</p>
-     *
-     * @param args the raw argument string after the command literal
-     *             (e.g. {@code "Wenweia"} or
-     *             {@code "Wenweia harassed someone in #general"})
+     * @param args the text after the command word
      */
     public static void runCaution(String args) {
         ParsedArgs parsed = parseTwoPart(args);
@@ -72,10 +53,7 @@ public final class CautionCommands {
 
         JsonObject fields = new JsonObject();
         fields.addProperty("target_username", parsed.target);
-        // No `confirm` -> server preflights. If a message was typed we
-        // forward it; the server commits with it on the clean-threshold
-        // path or returns would_trigger and the renderer below carries
-        // the message into the prompt.
+        // No `confirm` field, which is what asks the server to check first.
         if (!parsed.rest.isEmpty()) fields.addProperty("message", parsed.rest);
         V1ApiManager.sendStaffActionFrame(
                 "caution_add",
@@ -89,12 +67,8 @@ public final class CautionCommands {
     }
 
     /**
-     * {@code /caution-go <username> [message]} -- explicit confirm path.
-     * Always commits (no preflight). Used by the confirmation buttons that
-     * {@link #renderCautionPreflightOrCommit} prints when the preflight returns
-     * {@code would_trigger} (they fill the chat box and staff press Enter, so the
-     * command reaches the dispatcher's intercept), and whenever staff want to skip the
-     * preflight.
+     * {@code /caution-go <username> [message]}: commits a caution without asking. The confirm
+     * prompt's buttons fill it in, and staff may type it.
      */
     public static void runCautionGo(String args) {
         ParsedArgs parsed = parseTwoPart(args);
@@ -124,10 +98,7 @@ public final class CautionCommands {
                                                         ack)));
     }
 
-    /**
-     * {@code /warn <username> [message]} -- formal warning. Always
-     * commits, always DMs the target.
-     */
+    /** {@code /warn <username> [message]}: a formal warning, which always DMs the target. */
     public static void runWarn(String args) {
         ParsedArgs parsed = parseTwoPart(args);
         if (parsed.target.isEmpty()) {
@@ -156,23 +127,13 @@ public final class CautionCommands {
     }
 
     /**
-     * {@code /eject <username> <message>} -- ban-threshold trip. Sends the
-     * {@code eject_add} staff-action frame; the server is what adds the 6
-     * caution points, DMs the target and blocklists. When the ack reports
-     * {@code triggered="eject"}, {@link #dispatchEjectAction} sends
-     * whichever of {@code /gu kick} or {@code /gu rank ... recruit} the
-     * ack's {@code suggested_dispatch} field names, over the local game
-     * connection. The client never evaluates the actor's rank -- that
-     * choice is made server-side. The target is the typed name: an ack
-     * that names another is put to the player instead ({@link NameMismatch}).
+     * {@code /eject <username> <message>}: the server adds six points, DMs the target and
+     * blocklists them, then suggests {@code /gu kick} or {@code /gu rank ... recruit} by the
+     * staff member's own rank, which the client never judges. The message is required: an eject
+     * always carries a formal reason.
      *
-     * <p>That dispatch is not exclusive to this command: it lives in the
-     * shared {@code renderCommitResult}, so a {@code /caution} or
-     * {@code /warn} whose commit crosses the ban threshold reports
-     * {@code triggered="eject"} too and dispatches identically.</p>
-     *
-     * <p>Message is required (the user said so: ejects always carry a
-     * formal reason).</p>
+     * <p>The guild command goes to the name that was typed. A reply that names another player is
+     * put to the staff member instead ({@link NameMismatch}).</p>
      */
     public static void runEject(String args) {
         ParsedArgs parsed = parseTwoPart(args);
@@ -199,22 +160,12 @@ public final class CautionCommands {
     }
 
     /**
-     * {@code /wv check <username>} addendum. The legacy implementation
-     * (in {@link GuildChatDispatcher#handleWvCheck} and
-     * {@link CommandRegistry#check}) runs a {@link
-     * org.wynnvets.fetcher.ondemand.UserInfoFetcher} lookup. This method
-     * piggybacks a caution-history fetch onto the same command so
-     * {@code /wv check Foo} now also displays Foo's running point total
-     * and recent staff-action entries -- the same data the Discord
-     * {@code ~warnings} command shows.
+     * Prints a player's caution points and recent staff actions, the data Discord's
+     * {@code ~warnings} shows, under {@code /wv check}'s other output. Silent when the player isn't
+     * confirmed staff, since both entry points have refused them already.
      */
     public static void runCheckCautions(String username) {
         if (username == null || username.isBlank()) return;
-        // Silent gate: both /wv check entry points (CommandRegistry.check and
-        // GuildChatDispatcher.intercept) already refuse non-confirmed staff
-        // with their own message before calling this, using the same
-        // isConfirmedStaff() flag, so this re-check is defensive and
-        // deliberately prints nothing.
         if (!GuildStateManager.isConfirmedStaff()) return;
 
         JsonObject fields = new JsonObject();
@@ -251,12 +202,9 @@ public final class CautionCommands {
                                             .withStyle(ChatFormatting.GRAY));
             ChatUtils.sendLocalMessage(line);
 
-            // Every button only fills the chat box (SuggestCommand); staff press Enter.
-            // A RunCommand click would skip GuildChatDispatcher.intercept, which is
-            // the only handler for /caution-go (bug caution-confirm-click-bypasses-
-            // intercept). If staff already typed a reason, the single green button
-            // carries it: the server dropped the message when it returned
-            // would_trigger, so the only place it still lives is here.
+            // The buttons fill the chat box rather than run the command: a click that ran it
+            // would skip GuildChatDispatcher.intercept, the only handler of /caution-go. They
+            // carry the reason because the server dropped it with the would_trigger reply.
             boolean haveReason = !requestedMessage.isEmpty();
             MutableComponent prompt = Component.literal("  ").withStyle(ChatFormatting.GRAY);
             if (haveReason) {
@@ -284,10 +232,6 @@ public final class CautionCommands {
             ChatUtils.sendLocalMessage(prompt);
             return;
         }
-        // No threshold crossed -> server committed the caution. Render
-        // the same way as an explicit /caution-go, including the message
-        // the staff actually typed (if any) so the local readout matches
-        // what landed in the audit row.
         renderCommitResult("caution", target, requestedMessage, ack);
     }
 
@@ -379,8 +323,6 @@ public final class CautionCommands {
     }
 
     private static void renderCautionHistory(String requestedUsername, JsonObject ack) {
-        // Mark the start of a new render block so the first line re-extends
-        // the badge (compact-indicator dedup resumes from line 2).
         ChatUtils.beginNewBlock();
 
         String status = Json.optString(ack, "status", "error");
@@ -449,8 +391,6 @@ public final class CautionCommands {
                                     Component.literal(" by " + actor)
                                             .withStyle(ChatFormatting.AQUA));
             if (!created.isEmpty()) {
-                // Server already sends ISO-8601; show the date prefix only to
-                // keep the line compact.
                 String shortDate = created.length() >= 10 ? created.substring(0, 10) : created;
                 row.append(Component.literal(" " + shortDate).withStyle(ChatFormatting.DARK_GRAY));
             }
@@ -512,9 +452,7 @@ public final class CautionCommands {
 
     private record ParsedArgs(String target, String rest) {}
 
-    /** Splits an argument string into {@code (firstWord, rest)}. The
-     *  first word is the player name; the rest is the optional message.
-     *  Handles leading/trailing whitespace. */
+    /** The first word, a player name, and the rest, the message. Either may be empty. */
     private static ParsedArgs parseTwoPart(String args) {
         if (args == null) return new ParsedArgs("", "");
         String trimmed = args.trim();

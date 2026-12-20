@@ -35,14 +35,13 @@ import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
 
 /**
- * On-demand fetcher for {@code /wv list world}.
+ * Fetcher for {@code /wv list world}: asks {@code /find} for the world of every online member
+ * {@link OnlineMemberService} knows of, and lists them by region and server, the fullest first.
+ * Staff are underlined.
  *
- * <p>Combines the same data sources as {@link ListFetcher} to determine online
- * members, then fans out {@code /find <username>} commands through
- * {@link FindDispatcher}, on the single-threaded dispatch executor that
- * {@code /find} shares with the {@code /v} fan-out, to discover each player's
- * current Wynncraft server.  Results are grouped by region and server, sorted by
- * member count (descending).</p>
+ * <p>{@link FindDispatcher} sends the lookups one at a time, on the thread it shares with the
+ * {@code /v} fan-out, so a long list takes a while. The staff names are fetched too; without them
+ * the list still prints, with nobody underlined.</p>
  */
 public final class WorldListFetcher {
 
@@ -154,25 +153,12 @@ public final class WorldListFetcher {
     // ── Straggler retry under canonical names ───────────────────────
 
     /**
-     * Re-queries the {@code /find} dispatcher for any players the initial batch
-     * could not place, using each player's canonical current name (resolved via
-     * {@link PlayerLookup}).
+     * Asks {@code /find} again for the players the first batch could not place, under the current
+     * name {@link PlayerLookup} gives. A renamed player can be listed under their old name, for
+     * example from a stale roster, and {@code /find} calls that one "not currently online".
      *
-     * <p>Motivation: a player whose Mojang name has changed may still appear in
-     * the merged online list under their *old* name (e.g. because temp-server's
-     * Mojang-resolved roster is stale). Wynncraft's {@code /find <oldname>}
-     * returns "not currently online", and the player buckets into "Offline /
-     * Not Found" even though they are in fact online under their new name.
-     * This pass detects those cases and re-queries under the canonical name.</p>
-     *
-     * <p>Strictly additive: only inspects players the first batch could not
-     * place. A retry success moves the player from {@code notFound} into the
-     * correct server bucket; a retry miss / timeout leaves the original
-     * {@code worldMap} entry untouched (= original behaviour).</p>
-     *
-     * <p>Returns {@code worldMap} itself when there is nothing to re-query (no unplaced player,
-     * or none whose canonical name differs), otherwise an augmented copy; never mutates the
-     * input.</p>
+     * <p>It only adds: a player it finds gets their server, and a second miss changes nothing.
+     * Returns {@code worldMap} itself when no name differs, otherwise an augmented copy.</p>
      */
     private static CompletableFuture<Map<String, String>> retryStragglersUnderCanonicalNames(
             List<OnlineMemberService.OnlinePlayer> players, Map<String, String> worldMap) {
@@ -188,9 +174,8 @@ public final class WorldListFetcher {
             return CompletableFuture.completedFuture(worldMap);
         }
 
-        // originalUsername (case preserved) -> canonicalCurrentName.
-        // ConcurrentHashMap because the resolve futures complete on arbitrary
-        // pool threads.
+        // Original username to canonical name. Concurrent, since the lookups complete on pool
+        // threads.
         Map<String, String> renameMap = new ConcurrentHashMap<>();
         List<CompletableFuture<Void>> resolves = new ArrayList<>(stragglers.size());
         for (var p : stragglers) {
@@ -222,11 +207,8 @@ public final class WorldListFetcher {
                             FindDispatcher.enqueueFindBatch(canonicalNames, retryFuture);
                             return retryFuture.thenApply(
                                     retryMap -> {
-                                        // Defensive copy: worldMap can be an immutable
-                                        // Map.of() (enqueueFindBatch completes its future
-                                        // with one in some edge paths), and we don't want
-                                        // to surprise downstream readers by mutating the
-                                        // input.
+                                        // worldMap can be an immutable Map.of() (see
+                                        // enqueueFindBatch), so add to a copy.
                                         Map<String, String> augmented =
                                                 new LinkedHashMap<>(worldMap);
                                         for (var e : renameMap.entrySet()) {
@@ -438,10 +420,7 @@ public final class WorldListFetcher {
         return msg;
     }
 
-    /**
-     * Returns a styled, clickable player name.  Colour is determined by tier,
-     * and staff members receive an underline overlay.
-     */
+    /** A clickable player name, coloured by tier and underlined for staff. */
     private static MutableComponent styledPlayerName(
             OnlineMemberService.OnlinePlayer player, Set<String> staffNames) {
         Style base;

@@ -7,46 +7,19 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * WebSocket frame router for the MWE/anni subsystem.
- *
- * <p>Subscribes to {@link V1ApiManager#addOutboundListener(java.util.function.Consumer)}
- * and to the inbound channel, and demultiplexes one outbound and three
- * inbound frame types plus a fourth it only logs — every other type is
- * left for other listeners to handle (the V1 API outbound channel is a
- * fan-out, not an exclusive consumer model):</p>
+ * Routes the anni frames that arrive on the two v1 sockets. Other frame types are left for other
+ * listeners.
  *
  * <ul>
- *   <li>{@code anni_state} (outbound channel): server-initiated push, sent only to an
- *       authenticated outbound socket, so it arrives for a confirmed member tier and never
- *       for a player with no key or tier {@code other}. Snapshot is dropped into
- *       {@link AnniSnapshotCache#update(AnniSnapshot)} so all subscribed
- *       surfaces re-render.</li>
- *   <li>{@code anni_query_response} (inbound channel): ack for an
- *       {@link AnniQueryClient#query()} call. Routed to the next pending
- *       future in the query client's single-flight queue. Lives on the
- *       inbound channel because it's a request/response pair on the
- *       same WS the request went out on.</li>
- *   <li>{@code anni_scrollspot_response} and {@code anni_rsvp_response}
- *       (inbound channel): the same request/response shape, routed to
- *       {@link AnniScrollspotClient#onResponse} and
- *       {@link AnniRsvpClient#onResponse}.</li>
- *   <li>{@code anni_party_observation_response} (inbound channel):
- *       debug-logged inline. The report is fire-and-forget, so there is
- *       no single-flight queue and no consumer state.</li>
+ *   <li>{@code anni_state} (outbound socket): a pushed snapshot, stored in
+ *       {@link AnniSnapshotCache}. The server sends it only to an authenticated outbound socket,
+ *       so never to a player with no key or tier {@code other}.</li>
+ *   <li>{@code anni_query_response}, {@code anni_scrollspot_response} and
+ *       {@code anni_rsvp_response} (inbound socket): handed to {@link AnniQueryClient},
+ *       {@link AnniScrollspotClient} and {@link AnniRsvpClient}.</li>
+ *   <li>{@code anni_party_observation_response} (inbound socket): logged only; nothing waits for
+ *       it.</li>
  * </ul>
- *
- * <p>{@link #register()} additionally installs a post-connect
- * {@link AnniQueryClient#query()} re-pull. It runs on the first inbound
- * connect as well as on every reconnect, so each connection asks for a
- * fresh snapshot.</p>
- *
- * <p>Idempotent registration via the static {@link #register()} method —
- * call from {@link org.wynnvets.VetsmodClient#onInitializeClient()}, before any
- * Wynncraft join can call {@link org.wynnvets.api.V1ApiManager#connect()
- * V1ApiManager#connect()}. Calling twice is a no-op. Subscribes
- * to both inbound and outbound channels via
- * {@link org.wynnvets.api.V1ApiManager#addInboundListener(java.util.function.Consumer)}
- * and {@code addOutboundListener(...)}.</p>
  */
 public final class AnniWsHandler {
 
@@ -54,7 +27,8 @@ public final class AnniWsHandler {
 
     private AnniWsHandler() {}
 
-    /** Wire up the inbound + outbound listeners. Safe to call repeatedly. */
+    /** Wires the listeners and a snapshot pull on every inbound (re)connect. Idempotent. Call it
+     *  before {@link V1ApiManager#connect()} can run. */
     public static void register() {
         if (registered) {
             return;
@@ -62,15 +36,9 @@ public final class AnniWsHandler {
         registered = true;
         V1ApiManager.addInboundListener(AnniWsHandler::onInbound);
         V1ApiManager.addOutboundListener(AnniWsHandler::onOutbound);
-        // Re-pull a fresh snapshot on every inbound (re)connect — the
-        // server pushes anni_state only on certain events (and not at all to an
-        // unauthenticated outbound socket), so a socket drop
-        // would otherwise leave the cache frozen on whatever was current at the
-        // previous connect until another pull refreshes it (AnniSnapshotPoller only
-        // runs inside the anni window; a push may never come for the user's own
-        // RSVP/role edits, and none comes without outbound auth). Cheap on cold start: one small
-        // frame, possibly alongside StampFetcher's world-join pull (queries are
-        // queued FIFO, not coalesced). Correct on reconnect.
+        // Without this pull the cache would stay as it was before a dropped socket: the server
+        // pushes only changes, and only to an authenticated outbound socket, and
+        // AnniSnapshotPoller runs only inside the anni window.
         V1ApiManager.addInboundPostConnectListener(AnniQueryClient::query);
         VetsLogger.debug("AnniWsHandler registered");
     }
@@ -96,10 +64,7 @@ public final class AnniWsHandler {
         } else if ("anni_rsvp_response".equals(type)) {
             AnniRsvpClient.onResponse(json);
         } else if ("anni_party_observation_response".equals(type)) {
-            // S7 ack — debug-logged only; no client-side single-flight queue.
-            // The frame fires fire-and-forget from PartyRosterListener; if a
-            // future debug surface needs ack diagnostics, mirror S6's
-            // AnniRsvpClient.debugDump().
+            // PartyRosterListener sends and forgets, so there is no future to resolve.
             String status = json.has("status") ? json.get("status").getAsString() : "?";
             String detail =
                     json.has("detail") && !json.get("detail").isJsonNull()

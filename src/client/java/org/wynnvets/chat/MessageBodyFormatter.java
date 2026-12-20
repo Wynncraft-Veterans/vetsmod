@@ -15,10 +15,10 @@ import org.wynnvets.chat.spoiler.SpoilerFormatter;
 /**
  * Formats a chat message body: drops {@link BannedChars}' hard set, joins the lines the server
  * wrapped by stripping its continuation markers, draws an inline prefix marker as the separator
- * glyph, renders encoded spoilers, makes URLs clickable and, when its caller asks, draws the
- * emotes of the plain text. It also holds the prefix-marker
- * glyphs, the {@code chat/prefix} style the separator and continuation markers are drawn in, and
- * the test for a fragment that is only wrap structure.
+ * glyph, renders encoded spoilers (unless {@code handleSpoilers} is off), makes URLs clickable and,
+ * when its caller asks, draws the emotes of the plain text. It also holds the prefix-marker glyphs,
+ * the {@code chat/prefix} style the separator and continuation markers are drawn in, and the test
+ * for a fragment that is only wrap structure.
  */
 public final class MessageBodyFormatter {
 
@@ -45,11 +45,9 @@ public final class MessageBodyFormatter {
     private MessageBodyFormatter() {}
 
     /**
-     * Returns {@code true} when {@code text} is purely server wrap-continuation
-     * structure: a lone newline or a known prefix marker glyph.  Interactive
-     * fragments matching this predicate should be accumulated rather than passed
-     * through directly so that {@link #formatMessageBody} can strip redundant
-     * server-injected continuation markers.
+     * Whether {@code text} is only the server's wrap structure: a lone newline or one of its marker
+     * glyphs. Join such a fragment to the body's text even when it is interactive, so that
+     * {@link #formatMessageBody} can strip the marker.
      */
     public static boolean isWrapStructure(String text) {
         return text.equals("\n")
@@ -60,17 +58,7 @@ public final class MessageBodyFormatter {
 
     // ── Message-body formatting ────────────────────────────────────────
 
-    /**
-     * Formats a raw message body into a styled component: drops {@link BannedChars}' hard
-     * set, strips server wrap continuations, replaces inline prefix markers, renders encoded
-     * spoilers (unless spoiler handling is off) and converts URLs into clickable links. The
-     * hard-set strip covers chat bodies only; names, pills and other server text don't pass
-     * through here.
-     *
-     * @param message   the raw message text (may be {@code null})
-     * @param textStyle the default style applied to non-marker text
-     * @return a fully formatted component ready for display
-     */
+    /** Formats {@code message}, which may be {@code null}, in {@code textStyle}, without emotes. */
     public static MutableComponent formatMessageBody(String message, Style textStyle) {
         return formatMessageBody(message, textStyle, false);
     }
@@ -81,11 +69,6 @@ public final class MessageBodyFormatter {
      * ({@link org.wynnvets.chat.emote.EmoteFormatter#append EmoteFormatter.append}). The caller
      * decides: {@link org.wynnvets.extras.emotes.ExtrasEmotes#applies() ExtrasEmotes.applies()} on
      * a vets line.
-     *
-     * @param message   the raw message text (may be {@code null})
-     * @param textStyle the default style applied to non-marker text
-     * @param emotes    whether to draw the plain text's emotes
-     * @return a fully formatted component ready for display
      */
     public static MutableComponent formatMessageBody(
             String message, Style textStyle, boolean emotes) {

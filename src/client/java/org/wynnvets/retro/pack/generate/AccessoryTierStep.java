@@ -14,8 +14,8 @@ import org.wynnvets.retro.rules.RetroAssetIds;
 /**
  * {@code accessory_tiers}: Wynncraft's art for each type in each tier's ramp, as a
  * {@link GeneratedItemWriter generated item} at {@link RetroAssetIds#accessoryPath}, and likewise
- * the art's edge and inner lines for the type's empty slot. Ingredient rows parent these items, so it runs before
- * the stubs.
+ * the art's edge and inner lines for the type's empty slot. Ingredient rows parent these items, so
+ * it runs before the stubs.
  */
 final class AccessoryTierStep implements GenerationStep {
 

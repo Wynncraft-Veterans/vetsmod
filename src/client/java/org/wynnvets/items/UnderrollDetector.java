@@ -31,13 +31,16 @@ import org.wynnvets.logging.VetsLogger;
  * reroll badge ending in {@code U+F005}. Wynntils' {@code WynnItemParser} decodes it, so the
  * count is taken from {@link WynnItemParser#parseItemStackStatsPage} on the current stack.</p>
  *
- * <p>Wynntils' own {@code GearItem.getRerollCount()} is not used: Wynntils reads the count only
- * from page 1 and keeps one {@code GearItem} across same-named stacks in a slot, so another item
- * first shown on page 2 or 3 reads the previous one's count (see Caching). Wynntils' stats-page parse no longer
- * checks the page itself, so it runs only while {@link WynnItemParser#parseTooltipPage(ItemStack)}
- * reads 0, as Wynntils' own page annotator does, and page 1 is then told by content: a parse
- * that found the counter or any identification. An item never seen on page 1 stays
- * {@link Verdict#UNKNOWN}, which is never flagged.</p>
+ * <p>{@code WynnItemParser} does not check which page it is given, so it is asked only while
+ * {@link WynnItemParser#parseTooltipPage(ItemStack)} reads 0. That is page 1, but also any
+ * tooltip without a page indicator, so page 1 is confirmed by content: a parse that found the
+ * counter or any identification. An item never seen on page 1 stays {@link Verdict#UNKNOWN},
+ * which is never flagged.</p>
+ *
+ * <p>Wynntils' own {@code GearItem.getRerollCount()} is not used. Wynntils can hand a stack's
+ * {@code GearItem} on to another item with the same name: in the player's inventory it compares
+ * no lore when a slot's new stack shows a different page. First shown on page 2 or 3, that item
+ * would read the previous one's count.</p>
  *
  * <h2>Caching</h2>
  * <p>Two identity-keyed {@link WeakHashMap}s ({@link ItemStack} and Wynntils' {@link GearItem}
@@ -46,14 +49,8 @@ import org.wynnvets.logging.VetsLogger;
  * carries to pages 2 and 3. Wynntils' own per-item data store cannot hold this: Wynntils clears
  * it on every flip. No value references its key, so nothing leaks.</p>
  *
- * <p>Wynntils hands the old {@code GearItem} to any same-named stack in the slot whose page
- * differs, without comparing lore ({@code ItemHandler.isLoreSoftMatching}): turn a trade-market
- * results page while a listing shows page 2, and the next listing inherits it. So each entry
- * also keeps the item's {@link #header}, and an entry whose header no longer matches is
- * dropped.</p>
- *
- * <p>No unit test covers this class: it needs Wynntils, which is {@code modCompileOnly} and
- * absent at test runtime.</p>
+ * <p>Because a {@code GearItem} can change hands, each entry also keeps the item's
+ * {@link #header}, and an entry whose header no longer matches is dropped.</p>
  */
 final class UnderrollDetector {
 
@@ -179,7 +176,7 @@ final class UnderrollDetector {
             ITEM_ENTRIES.put(item, entry);
         }
 
-        // 26.4: Wynntils' parser lost its own page check; gate on the page as its annotator does.
+        // The parser does not check which page it is given (see the class Javadoc).
         WynnItemStatsParseResult parsed =
                 WynnItemParser.parseTooltipPage(stack) == 0
                         ? WynnItemParser.parseItemStackStatsPage(stack, info.getVariableStatsMap())

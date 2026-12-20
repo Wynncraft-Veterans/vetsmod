@@ -7,12 +7,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
  * Reads the protected {@code CommandBox#dispatcher}: the client's copy of the server's command
- * tree, which the chat box completes and highlights from. In 26.4 that copy lives in the packet
- * listener's {@code SuggestionBox} ({@code ClientCommonPacketListenerImpl#commandSuggestions()}),
- * and nothing public returns its dispatcher any more ({@code ClientPacketListener#getCommands()},
- * which {@link org.wynnvets.commands.CommandCompletionSync CommandCompletionSync} read on 1.21.11,
- * is gone). Fabric has an accessor for the same field, but in its internal mixin package, which is
- * not API.
+ * tree, which the chat box completes and highlights from. The box is the packet listener's
+ * {@code ClientCommonPacketListenerImpl#commandSuggestions()}, and nothing public returns its
+ * dispatcher. Fabric has an accessor for the same field, but in its internal mixin package, which
+ * is not API.
  */
 @Mixin(CommandBox.class)
 public interface CommandBoxAccessor {

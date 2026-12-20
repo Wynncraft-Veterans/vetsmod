@@ -14,13 +14,10 @@ import org.wynnvets.retro.render.RetroContainerTitles;
  * Draws a container that keeps Wynncraft's label on Wynncraft's own background.
  *
  * <p>The retro pack copies vanilla's container textures over the ones Wynncraft repaints (the
- * chest, hopper and horse screens), which suits a container retro relabels; under a container
- * whose label keeps Wynncraft's art, the vanilla texture would show through that art.
- * {@link RetroContainerTitles#background} answers, for the texture {@code extractBackground}
- * draws, the live pack's copy of Wynncraft's own texture on such a screen, and the texture
- * unchanged otherwise. {@code extractBackground} runs before {@code extractLabels}, so the
- * screen's decision is made here first.
- * The body is one call into code that changes nothing while the pack is not live on Wynncraft.</p>
+ * chest, hopper and horse screens), and under a label that keeps Wynncraft's art the vanilla
+ * texture would show through. {@link RetroContainerTitles#background} answers with the live pack's
+ * copy of Wynncraft's own texture on such a screen, and with the texture unchanged otherwise, as
+ * always while the pack is not live on Wynncraft.</p>
  */
 @Mixin({ContainerScreen.class, HopperScreen.class, AbstractMountInventoryScreen.class})
 public abstract class RetroContainerBackgroundMixin {

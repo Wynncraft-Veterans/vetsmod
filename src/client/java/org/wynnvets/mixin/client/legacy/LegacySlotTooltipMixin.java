@@ -35,7 +35,6 @@ import org.wynnvets.mixin.client.accessors.TooltipAccessor;
  * <p>{@code priority = 1100} applies it after Wynntils' hook at the same call (default 1000), so
  * it runs after Wynntils has set its tooltip, and not at all when Wynntils cancels the draw.</p>
  */
-// 26.4: added with the slot widgets, whose tooltips no longer reach LegacyItemTooltipMixin.
 @Mixin(value = SlotWidget.class, priority = 1100)
 public abstract class LegacySlotTooltipMixin {
 

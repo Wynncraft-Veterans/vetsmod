@@ -92,16 +92,12 @@ public final class NickResolver {
     }
 
     /**
-     * Recursively flattens a {@link Component} tree into (text, resolved-style)
-     * pairs.  Each leaf's resolved style is the child style with the inherited
-     * parent style filling in gaps — matching Minecraft's own
-     * {@link Style#applyTo} semantics (this overrides, parent fills).
+     * Flattens a {@link Component} tree into its text leaves, each with its resolved style: the
+     * child's own fields win and the inherited style fills the gaps, as in {@link Style#applyTo}.
      *
-     * <p>This is the only copy. {@code SpoilerRewriter}, {@code ServerGuildChatRewriter} and
-     * {@code EncourageUpdateRewriter} each kept a private one; the third had receiver and
-     * argument swapped, so parent fields won there and compounded downward with depth. The
-     * first two now call this directly and the third reaches it through
-     * {@link #realUsernameOrFallback}.</p>
+     * <p>Both halves matter, and {@code NickResolverTest} pins them. A hover on an ancestor must
+     * not hide a descendant's real-name hover, and a span with no font of its own must inherit one,
+     * or {@code ServerGuildChatRewriter} finds no pill.</p>
      */
     public static void flattenComponent(Component component, Style inherited, List<FlatPart> out) {
         Style resolved = component.getStyle().applyTo(inherited);

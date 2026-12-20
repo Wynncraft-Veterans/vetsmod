@@ -26,10 +26,8 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * for the tooltip pipeline and the hovered slot for the item-dump tool, and
  * clears all three when nothing is hovered.</p>
  *
- * <p>Highlight drawing for legacy items is handled by
- * {@link org.wynnvets.listeners.LegacyHighlightEventListener} via the Wynntils
- * event bus, which draws OVER any Wynntils rarity highlight at
- * {@code EventPriority.LOWEST}.</p>
+ * <p>The highlight itself is drawn by
+ * {@link org.wynnvets.listeners.LegacyHighlightEventListener LegacyHighlightEventListener}.</p>
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class LegacyHighlightMixin {
@@ -37,8 +35,7 @@ public abstract class LegacyHighlightMixin {
     @Shadow
     protected abstract SlotWidget getHoveredSlot();
 
-    // 26.4: renderSlot moved into SlotWidget. extractSlots calls updateQuickCrafting once for
-    // each active slot every frame, as renderSlots called renderSlot.
+    // extractSlots calls updateQuickCrafting once for each active slot every frame.
     @Inject(
             method =
                     "updateQuickCrafting(Lnet/minecraft/client/gui/components/inventory/SlotWidget;)V",
@@ -55,8 +52,8 @@ public abstract class LegacyHighlightMixin {
         // END PATCH(old-server-compat)
     }
 
-    // 26.4: renderTooltip is gone; each slot widget extracts its own tooltip inside
-    // extractContents, so the hovered item is captured at its head, before any of them.
+    // Each slot widget extracts its own tooltip inside extractContents, so the hovered item is
+    // captured at its head, before any of them.
     @Inject(
             method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At("HEAD"))

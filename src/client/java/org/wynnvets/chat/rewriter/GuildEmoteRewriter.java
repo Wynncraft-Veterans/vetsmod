@@ -17,17 +17,14 @@ import org.wynnvets.guild.GuildStateManager;
  * {@link ServerGuildChatRewriter} left as the server sent it: a Recruit's, an unknown rank's, a
  * supporter's while glints are off, the player's own {@code /g} echo, and a line with a spoiler.
  *
- * <p>The line is cut where {@link GuildChatLine#parseServerLine} says its body starts. The header
- * before it is kept fragment by fragment, so the name keeps its nick hover and Wynntils still
- * reads the line as guild chat. The body is rebuilt as {@link ServerGuildChatRewriter} rebuilds
- * one ({@link GuildLineBody}): interactive fragments such as an item share kept, the server's
- * continuations stripped, spoilers decoded, so a line with both never reaches
- * {@link SpoilerRewriter}, whose path across fragments drops an item's hover. Its text keeps the
- * server's colour when its plain fragments share one ({@link GuildLineBody#baseStyle}). It is
- * dispatched with the guild badge's style for its wrap markers and no badge of its own, since it
- * already has the server's. As with {@link ServerGuildChatRewriter}'s lines, the dispatch passes
- * Wynntils again, so a mention in it chimes twice, and from inside a packet's task it is queued,
- * so it can land after a later line of the same batch.</p>
+ * <p>The header is kept fragment by fragment, so the name keeps its nick hover and Wynntils still
+ * reads the line as guild chat. The body is rebuilt ({@link GuildLineBody}) with interactive
+ * fragments kept, the server's text colour and spoilers decoded. The line goes out with no badge
+ * added, since it already has the server's.</p>
+ *
+ * <p>Two costs, shared with {@link ServerGuildChatRewriter}: the new line passes Wynntils again, so
+ * a mention in it chimes twice, and from inside a packet's task it is queued, so it can land after
+ * a later line of the same batch.</p>
  */
 public final class GuildEmoteRewriter {
 

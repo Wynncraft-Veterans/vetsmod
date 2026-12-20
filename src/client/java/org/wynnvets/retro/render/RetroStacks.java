@@ -33,12 +33,7 @@ final class RetroStacks {
 
     private RetroStacks() {}
 
-    /**
-     * An id a row names, parsed once.
-     *
-     * @param id the id's text
-     * @return the id
-     */
+    /** An id a row names, parsed once. */
     static Identifier id(String id) {
         return IDS.computeIfAbsent(id, Identifier::parse);
     }
@@ -73,9 +68,8 @@ final class RetroStacks {
     }
 
     /**
-     * Vanilla's enchanted book, which Wynncraft does not redefine, with its glint.
-     *
-     * @return the shared stack
+     * Vanilla's enchanted book, which Wynncraft does not redefine, with its glint; one shared
+     * stack.
      */
     static ItemStack glintingBook() {
         if (glintingBook == null) {
@@ -85,13 +79,7 @@ final class RetroStacks {
         return glintingBook;
     }
 
-    /**
-     * A stack drawn as another item model.
-     *
-     * @param item the stack's item
-     * @param modelId the item model it draws
-     * @return a new stack
-     */
+    /** A new stack of {@code item} drawn as another item model. */
     static ItemStack withModel(Item item, String modelId) {
         ItemStack stack = new ItemStack(item);
         stack.set(DataComponents.ITEM_MODEL, id(modelId));
@@ -120,10 +108,8 @@ final class RetroStacks {
     }
 
     /**
-     * An icon the pack generated, which draws on any item, since its model is named outright.
-     *
-     * @param itemId the generated item definition's id
-     * @return a new stack; empty when the live generation did not write it
+     * A new stack of an icon the pack generated, which draws on any item, since its model is named
+     * outright; empty when the live generation did not write it.
      */
     static ItemStack generatedIcon(String itemId) {
         return LivePack.isGeneratedItem(itemId) ? withModel(Items.PAPER, itemId) : ItemStack.EMPTY;

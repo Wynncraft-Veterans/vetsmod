@@ -11,43 +11,17 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
 
 /**
- * S5 — the "is aggressive mode currently active" flag, computed each tick.
+ * Computes, once per client tick, whether aggressive-mode features are on: on Wynncraft, mode
+ * {@link AnniMode#AGGRESSIVE}, and the stamp between T-2h and T+30m
+ * ({@link AnniWindows#inHotWindow(long)}). Each feature reads {@link #isAggressiveActive()} at the
+ * top of its hot path and then its own config key.
  *
- * <p>Parallel to S4's {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker}'s
- * {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker#isOutlineSuppressionActive()}
- * — a cheap volatile read consumers test at the top of their hot path so the
- * heavy work (line render, marker poll, snapshot diff) short-circuits when
- * aggressive mode is off. See {@link #isAggressiveActive()} for the reader
- * census.</p>
+ * <p>There is no zone condition: aggressive features follow the time window, not the player's
+ * position (user decision).</p>
  *
- * <p>⚠️ <b>The parallel stops at the failure mode, and the two tickers are
- * opposites there.</b> This one fails <em>closed</em>: its catch assigns
- * {@code aggressiveActive = false}, so a tick that throws turns aggressive
- * surfaces off. {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker AnniOutlineTicker}'s catch assigns nothing, so it fails
- * <em>stale</em> — a throw with the gate open leaves its two behavioural
- * readers, {@code EntityOutlineColorMixin} and {@code NametagMixin},
- * believing anni rendering is still on. Do not reason from one to the other.
- * {@code vetsmod_rendering.md} §6 owns the contrast.</p>
- *
- * <p><b>Gate (locked-in this session):</b> {@code mode == AGGRESSIVE ∧
- * window}. Window is the same T-2h..T+30m as S4, via
- * {@link org.wynnvets.mwe.anni.state.AnniWindows#inHotWindow(long)}.
- * <i>No zone gate</i> — per user, aggressive features are window-scoped, not
- * location-scoped. ⚠️ That does <b>not</b> mean the zone lines are visible
- * from Lutho: {@link org.wynnvets.mwe.anni.zone.AnniZoneLineRenderer AnniZoneLineRenderer} culls any disc centre more than 200
- * blocks away horizontally, so with the 48-block disc radius a ring's near
- * edge appears at roughly 152 blocks — on final approach, not on the flight
- * in. The window gate is what was decided; the draw distance is a separate
- * limit that survives it. Per-feature toggles
- * ({@link org.wynnvets.config.VetsConfigKeys#VETS_ANNI_ZONE_LINES
- * VetsConfigKeys#VETS_ANNI_ZONE_LINES} etc.) gate
- * individual consumers — this ticker doesn't aggregate them; consumers
- * check their own toggle in addition to {@link #isAggressiveActive()}.</p>
- *
- * <p>Computed strictly from the latest cached snapshot — no live
- * server pull, no I/O. Tick frequency is the client tick (~50ms);
- * boundary transitions are at most one tick late, which is well within
- * the slack the alerts and renderers need.</p>
+ * <p>Fails closed: a tick that throws turns the features off.
+ * {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker AnniOutlineTicker} keeps its last value
+ * instead.</p>
  */
 public final class AnniAggressiveTicker {
 
@@ -63,20 +37,8 @@ public final class AnniAggressiveTicker {
         VetsLogger.debug("AnniAggressiveTicker registered");
     }
 
-    /**
-     * Cheap public flag: {@code true} iff aggressive mode is on AND the
-     * snapshot's stamp is in the T-2h..T+30m window. Safe to call from any
-     * thread (volatile read).
-     *
-     * <p><b>Four behavioural readers</b> —
-     * {@link org.wynnvets.mwe.anni.zone.AnniZoneLineRenderer AnniZoneLineRenderer},
-     * {@link org.wynnvets.mwe.anni.ScrollSpotMarkerProvider ScrollSpotMarkerProvider},
-     * {@link AggressiveAlertDispatcher} and {@link GhostsPromptHandler} — each
-     * testing it at the top of its hot path. <b>Two diagnostic reads</b> also
-     * report it: {@link org.wynnvets.debug.DebugCommands DebugCommands}'
-     * zone-lines dump ({@code /wv debug trigger zoneLinesDump}) and
-     * {@link GhostsPromptHandler}'s own prompt dump. Six call sites in all.</p>
-     */
+    /** {@code true} while aggressive-mode features should run, as of the last tick. A volatile
+     *  read, safe from any thread. */
     public static boolean isAggressiveActive() {
         return aggressiveActive;
     }

@@ -22,10 +22,6 @@ public final class GuildLineBody {
      * The fragments before the body, each in its own resolved style, so the badge, pill and name
      * keep their fonts, colours and hovers. It always ends in a space: when the server wrapped the
      * line right after the name, the wrap stood for that space, and {@link #extract} strips it.
-     *
-     * @param root the original chat Component
-     * @param bodyCharStart char offset in the flattened string where the body begins
-     * @return the header
      */
     public static MutableComponent header(Component root, int bodyCharStart) {
         MutableComponent result = Component.empty();
@@ -39,14 +35,9 @@ public final class GuildLineBody {
     /**
      * The style the body's text is drawn in: the one style its fragments that are neither
      * interactive nor wrap structure share, so the server's body colour is kept. When they don't
-     * share one it is {@code fallback}. Wynntils' mention highlighting, for one, has already split
-     * the player's name out of a native line in its own colour by the time a rewriter sees it;
-     * the rebuilt line passes Wynntils again, which highlights the name anew.
-     *
-     * @param root the original chat Component
-     * @param bodyCharStart char offset in the flattened string where the body begins
-     * @param fallback the style for a body with no such fragment, or whose fragments differ
-     * @return the style
+     * share one, or there are none, it is {@code fallback}. Wynntils' mention highlighting, for
+     * one, has already split the player's name out of a native line in its own colour by the time a
+     * rewriter sees it; the rebuilt line passes Wynntils again, which highlights the name anew.
      */
     public static Style baseStyle(Component root, int bodyCharStart, Style fallback) {
         Style shared = null;
@@ -66,16 +57,9 @@ public final class GuildLineBody {
     }
 
     /**
-     * Extracts the message body from the original component tree, preserving
-     * click and hover events from interactive elements (links, items).
-     * Non-interactive text is processed through {@link MessageBodyFormatter#formatMessageBody}
-     * for marker stripping and URL detection, and for its emotes when {@code emotes} is set.
-     *
-     * @param root           the original chat Component
-     * @param bodyCharStart  char offset in the flattened string where the body begins
-     * @param defaultStyle   style for non-interactive body text
-     * @param emotes         whether non-interactive body text gets its emotes
-     * @return a component containing the message body with preserved interactivity
+     * The body. An interactive fragment, a link or an item, is kept as it is, and the text between
+     * is formatted by {@link MessageBodyFormatter#formatMessageBody} in {@code defaultStyle}, with
+     * its emotes when {@code emotes} is set.
      */
     public static MutableComponent extract(
             Component root, int bodyCharStart, Style defaultStyle, boolean emotes) {

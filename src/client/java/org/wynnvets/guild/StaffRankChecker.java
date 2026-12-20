@@ -7,42 +7,28 @@ import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Detects and tracks the player's staff rank by issuing {@code /gu rank}
- * to the Wynncraft server and parsing the response.
+ * Finds out whether the player is Captain or above in their guild by sending {@code /gu rank},
+ * whose refusal differs for those who may use it.
  *
- * <p>Staff status is persisted across sessions via {@link VetsConfig} and
- * refreshed once per day (controlled by {@link #STAFF_CHECK_COOLDOWN_MS}).
- * The check queues {@code /gu rank} through Wynntils' command queue and completes when
- * {@link #processMessage(String)} sees the reply in chat, or times out. A timed-out check
- * keeps the cached flag and still stamps the daily check, so a slow command queue does not
- * demote a real staff member, and a reply nothing recognises is not re-requested at every
- * world join. A guildless player's reply ({@code You must be in a guild to use this.}) is
- * recognised and clears the flag like the unauthorized one. The flag is also dropped, and the
- * daily stamp reset so the next refresh rechecks, when the player leaves the guild or a guild
- * check finds them guildless ({@link #clearForGuildChange()}). It is not tracked per guild: a
- * player now in another guild keeps it until a check answers, so consumers that must not trust
- * it for a non-Returner also test the guild, as {@code /wv list world} does.</p>
+ * <p>The answer is stored and refreshed once a day. A check that times out keeps the stored flag
+ * but still counts as the day's check, so a slow command queue does not demote a real staff member
+ * and an unreadable reply is not asked for again at every world join.</p>
  *
- * <p>This class is package-private. Outside the package it is reached through
- * {@link GuildStateManager}'s facade methods; {@link GuildLifecycle} also calls
- * {@link #reset()} directly.</p>
+ * <p>The flag does not say which guild it was for: a player who has changed guild keeps it until
+ * the next check, so a caller that must not trust a non-Returner also tests the guild. It is a
+ * local file the user can edit; {@link GuildStateManager#isConfirmedStaff()} is the server's
+ * word.</p>
  */
 final class StaffRankChecker {
 
     // ── Constants ──────────────────────────────────────────────────────
 
-    /** Timeout for a single /gu rank response (generous to account for
-     *  Wynntils command queue depth). */
+    /** How long to wait for the reply, counting the time the command waits in Wynntils' queue. */
     private static final long STAFF_RANK_TIMEOUT_MS = 10_000L;
 
-    /** Minimum interval between automatic staff rank checks (24 hours). */
     private static final long STAFF_CHECK_COOLDOWN_MS = 24 * 60 * 60 * 1_000L;
 
-    /**
-     * Grace period after a check completes during which duplicate
-     * chat lines are still suppressed by
-     * {@link #isProcessingModStaffRankCheck()}.
-     */
+    /** How long after the reply a repeat of it is still hidden. */
     private static final long SUPPRESSION_GRACE_MS = 500L;
 
     // ── State ──────────────────────────────────────────────────────────
@@ -58,25 +44,16 @@ final class StaffRankChecker {
 
     // ── Queries ────────────────────────────────────────────────────────
 
-    /**
-     * @return {@code true} when the player holds a staff rank (Captain+)
-     */
     static boolean isStaff() {
         return isStaff;
     }
 
-    /**
-     * @return {@code true} while a mod-initiated {@code /gu rank} check is
-     *         in progress
-     */
     static boolean isCheckingStaffStatus() {
         return waitingForStaffRankCheck;
     }
 
-    /**
-     * @return {@code true} during a mod-initiated rank check <em>or</em> the
-     *         brief suppression grace period after one completes
-     */
+    /** Whether a check is running, or ended so recently that a repeat of its reply is still
+     *  hidden. */
     static boolean isProcessingModStaffRankCheck() {
         if (isModInitiatedStaffRankCheck) return true;
         return staffRankSuppressUntil > 0 && System.currentTimeMillis() < staffRankSuppressUntil;
@@ -84,10 +61,6 @@ final class StaffRankChecker {
 
     // ── Lifecycle ──────────────────────────────────────────────────────
 
-    /**
-     * Restores persisted staff status and last-check timestamp from
-     * {@link VetsConfig}.
-     */
     static void loadPersistedState() {
         isStaff = VetsConfig.get(VetsConfigKeys.VETS_IS_STAFF);
         long persistedCheckTime = VetsConfig.getLong(VetsConfigKeys.VETS_LAST_STAFF_CHECK);
@@ -96,10 +69,7 @@ final class StaffRankChecker {
                 (persistedCheckTime >= 0 && persistedCheckTime <= now) ? persistedCheckTime : 0;
     }
 
-    /**
-     * Resets transient state on server disconnect, reloading the persisted
-     * staff flag so the next world join starts with accurate state.
-     */
+    /** Drops a check that a disconnect cut short, keeping the stored flag. */
     static void reset() {
         staffRankSuppressUntil = 0;
         isStaff = VetsConfig.get(VetsConfigKeys.VETS_IS_STAFF);
@@ -114,17 +84,15 @@ final class StaffRankChecker {
 
     // ── Refresh logic ──────────────────────────────────────────────────
 
-    /** Whether a staff-rank check finished within the last {@code ms} milliseconds. */
     static boolean checkedWithin(long ms) {
         return lastStaffCheckTime > 0 && System.currentTimeMillis() - lastStaffCheckTime < ms;
     }
 
     /**
-     * Starts a staff-rank refresh if the daily cooldown has elapsed (or if
-     * {@code forceRefresh} is {@code true}).
+     * Starts a check if the last one is over {@link #STAFF_CHECK_COOLDOWN_MS} old.
      *
-     * @param forceRefresh bypass the daily cooldown
-     * @return {@code true} if a refresh was started
+     * @param forceRefresh starts one whatever its age
+     * @return whether a check was started; {@code false} while one is running
      */
     static synchronized boolean refreshStaffStatusIfNeeded(boolean forceRefresh) {
         if (waitingForStaffRankCheck) {
@@ -144,16 +112,11 @@ final class StaffRankChecker {
 
     // ── Response processing ────────────────────────────────────────────
 
-    /**
-     * Inspects incoming chat messages for {@code /gu rank} responses and
-     * updates staff status accordingly.
-     *
-     * @param message the plain-text chat message
-     */
+    /** Reads one chat line for the running check, if any, and ends a check that has run out of
+     *  time. {@code null} does only the latter. */
     static void processMessage(String message) {
         String safeMessage = message == null ? "" : message;
 
-        // Timeout guard
         if (waitingForStaffRankCheck
                 && System.currentTimeMillis() - staffRankRequestTime > STAFF_RANK_TIMEOUT_MS) {
             waitingForStaffRankCheck = false;
@@ -182,17 +145,8 @@ final class StaffRankChecker {
 
     // ── Guild change ───────────────────────────────────────────────────
 
-    /**
-     * Drops a cached staff flag that cannot hold any more because the player left their guild or a
-     * guild check found them guildless: the flag goes false (through {@link #setStaffStatus} so it
-     * persists) and the last-check stamp resets to 0, field and {@code VETS_LAST_STAFF_CHECK},
-     * so the next {@link #refreshStaffStatusIfNeeded} rechecks instead of waiting out the day.
-     * Does nothing for a player not cached as staff. Not for an {@code OTHER_GUILD} result, which
-     * says nothing about the rank. A wrongly dropped steward is recognised again by the next
-     * check, which {@code GuildChatDispatcher} forces when a non-staff player sends {@code /v}.
-     * Called by {@link GuildLifecycle#onGuildLeft()} and {@link GuildChecker} on a
-     * {@code GUILDLESS} result.
-     */
+    /** Drops the staff flag of a player who left their guild or was found guildless, and makes the
+     *  next refresh check at once instead of waiting out the day. */
     static void clearForGuildChange() {
         if (!shouldClearStaffFlag(isStaff, true)) {
             return;
@@ -203,10 +157,6 @@ final class StaffRankChecker {
         VetsLogger.debug("Staff flag cleared: guild left or guildless; recheck due");
     }
 
-    /**
-     * Whether {@link #clearForGuildChange} has a flag to drop: the player is cached as staff and
-     * the guild-left or guildless signal fired.
-     */
     // Package-private for unit tests. See StaffRankCheckerTest.
     static boolean shouldClearStaffFlag(boolean cachedStaff, boolean guildLeftOrGuildless) {
         return cachedStaff && guildLeftOrGuildless;
@@ -231,11 +181,6 @@ final class StaffRankChecker {
         markStaffCheckCompletedNow();
     }
 
-    /**
-     * Queues {@code /gu rank} through the Wynntils rate-limited command
-     * queue.  The response is processed asynchronously by
-     * {@link #processMessage(String)} as chat messages arrive.
-     */
     private static void sendStaffRankCheckCommand() {
         waitingForStaffRankCheck = true;
         isModInitiatedStaffRankCheck = true;
@@ -261,20 +206,15 @@ final class StaffRankChecker {
         return lower.startsWith("invalid arguments, try:") && lower.contains("rank [name] [rank]");
     }
 
-    /** What Wynncraft answers {@code /gu rank} from a player in no guild: {@code You must be in a
-     *  guild to use this.} (aqua), captured in game. */
+    /** What Wynncraft answers from a player in no guild: {@code You must be in a guild to use
+     *  this.} */
     // Package-private for unit tests. See StaffRankCheckerTest.
     static boolean isNotInGuildResponse(String message) {
         if (message == null) return false;
         return message.toLowerCase(Locale.ROOT).startsWith("you must be in a guild");
     }
 
-    /**
-     * Whether a chat line is any reply to a mod-initiated {@code /gu rank}: the unauthorized one,
-     * the authorized one or the not-in-a-guild one. The one test {@link #processMessage} and
-     * {@code ChatLogMixin}'s hiding of the reply share, through
-     * {@link GuildStateManager#isStaffRankReply}.
-     */
+    /** Whether a chat line is any of the three replies to {@code /gu rank}. */
     // Package-private for unit tests. See StaffRankCheckerTest.
     static boolean isStaffRankReply(String message) {
         return isStaffRankUnauthorizedResponse(message)

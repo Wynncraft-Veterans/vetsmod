@@ -25,82 +25,51 @@ import org.wynnvets.mwe.anni.state.AnniWindows;
 import org.wynnvets.mwe.anni.zone.AnniZone;
 
 /**
- * Singleton driver for the synthetic vets-anni boss bar.
+ * Singleton driver for the synthetic vets-anni boss bar. Each tick it decides whether the bar
+ * should be up and, if so, refreshes its name, progress and colour.
  *
- * <p>Per-tick this manager decides whether the bar should be on and, if so,
- * rebuilds its name component via {@link VetsBossBarContentBuilder}.</p>
- *
- * <p><b>The gate is seven conjuncts, and summarising it as "inside the
- * activation window" drops the one that matters.</b> In {@code tickInner}
- * order: mode != SILENT; {@code vetsAnniBossbarEnabled}; a snapshot with a
- * non-null {@code event.stampEpoch()}; {@code secondsUntilAnni > 20}; not
- * past the 2.5 h {@code FAILSAFE_DEACTIVATE_MS}; <b>{@code secondsUntilAnni
- * <= }{@link AnniWindows#BAR_WINDOW_SECONDS} <em>OR</em> the player is inside
- * {@link AnniZone}</b>; and a non-null build. That sixth conjunct is a
- * disjunction — a player who walks into the zone hours early gets the bar —
- * and the floor under it is the {@code secondsUntilAnni > 20} hard return
- * thirty lines earlier, not the window expression. So the timer path is
- * {@code (T-20s, T-90m]} and zone entry widens only its top.
- * {@code vetsmod_mwe_anni.md} §"Activation gate" is the owning statement.</p>
- *
- * <p>The synthetic {@code LerpingBossEvent} lives in
- * {@code BossHealthOverlay#events} via {@link BossHealthOverlayAccessor}.</p>
- *
- * <p>Coexistence with vanilla / Wynncraft / Wynntils boss bars is
- * handled <b>on the render side</b>:
- * {@link org.wynnvets.mixin.client.BossHealthOverlayMixin} filters the
- * {@code events.values()} iteration in {@code BossHealthOverlay.render}
- * so only our UUID draws while {@link #isActive()} is true. We do
- * <b>not</b> cancel update packets — vanilla's {@code events.get(uuid).setName}
- * pattern would NPE if we had hidden entries for bars the server still
- * thinks exist (this was the cause of the 2026-06-16 testing crash).
- * Leaving the update path alone keeps Wynntils' tracking + the streamer-
- * mode mutex coherent without any let-through hack.</p>
- *
- * <p>T-20s deactivation gates (parent plan §"Risks"):
+ * <p>The gate, in {@code tickInner} order:</p>
  * <ol>
- *   <li>The content builder returns {@code null} at {@code <=20s};
- *       this drives the regular path.</li>
- *   <li>This tick-time watchdog independently force-deactivates when
- *       {@code stamp_epoch - now <= 20} — covers a stale builder or
- *       snapshot-clock skew. Also covers kick-into-queue at T-20
- *       since the watchdog re-checks every client tick (~50 ms).</li>
+ *   <li>the mode is not {@link AnniMode#SILENT}, and the client is on Wynncraft</li>
+ *   <li>{@link VetsConfigKeys#VETS_ANNI_BOSSBAR_ENABLED} is on</li>
+ *   <li>the snapshot has a stamp</li>
+ *   <li>more than {@link #DROP_DEAD_SECONDS_BEFORE_ANNI} to go</li>
+ *   <li>the bar has been up for less than {@link #FAILSAFE_DEACTIVATE_MS}</li>
+ *   <li>at most {@link AnniWindows#BAR_WINDOW_SECONDS} to go, <b>or</b> the player is inside
+ *       {@link AnniZone}, however early</li>
+ *   <li>{@link VetsBossBarContentBuilder#build} returned a name</li>
  * </ol>
- * Plus the existing {@link org.wynnvets.mwe.anni.mode.AnniWindowWatcher AnniWindowWatcher} which
- * at T+30 m restores {@link org.wynnvets.mwe.anni.mode.AnniModeManager#preferredMode()
- * AnniModeManager.preferredMode()} — a slower safety net. That target is not
- * an unconditional reset to silent: it is silent both in the never-set-a-mode,
- * not-enrichment-eligible sub-case, and whenever the user's own remembered
- * pick was silent.</p>
+ *
+ * <p>The bar must be gone at T-20s, when Wynntils' own anni bar needs the space, so two gates
+ * check it independently: item 4 here and {@code T_MINUS_20_GATE_SECONDS} in the content
+ * builder.</p>
+ *
+ * <p>The synthetic {@link LerpingBossEvent} sits in vanilla's {@code BossHealthOverlay#events} next
+ * to the server's bars. While {@link #isActive()},
+ * {@link org.wynnvets.mixin.client.BossHealthOverlayMixin BossHealthOverlayMixin} draws only ours.
+ * Never cancel the update packets or remove the server's entries instead: vanilla applies an
+ * update with {@code events.get(uuid).setName(...)}, which throws on a missing bar and crashes the
+ * client, and Wynntils tracks the same bars.</p>
  */
 public final class VetsBossBarManager {
 
-    /** Progress nominally fills to 100% at T-100m and drains linearly
-     *  to 0% at T-20s — a 100-minute progress window. Decoupled from
-     *  {@link AnniWindows#BAR_WINDOW_SECONDS} (the activation gate) so the
-     *  {@link BossEvent.BossBarOverlay#NOTCHED_10} overlay's ten segment
-     *  dividers land exactly every 10 minutes of wall-clock time. When
-     *  the T-90m window is what activates it, the bar already reads
-     *  {@code 90% ≈ 9-of-10 sections filled} — the spec-requested
-     *  "90 mins = 9 notches" mapping. Each subsequent 10-minute step
-     *  drops one section, giving a reliable readout of how much time
-     *  is left without the user having to read the countdown text. */
+    /** Progress is 100% at T-100m and drains linearly to 0% at T-20s. Wider than the activation
+     *  window ({@link AnniWindows#BAR_WINDOW_SECONDS}) so that the ten segments of
+     *  {@link BossEvent.BossBarOverlay#NOTCHED_10} are ten minutes each: at T-90m the bar shows
+     *  nine, and the notches can be read as a clock. */
     private static final long PROGRESS_FULL_AT_SECONDS = 100L * 60L; // 100 min
 
-    /** Hard T-20s gate — independent of the content builder, whose
-     *  {@code VetsBossBarContentBuilder.T_MINUS_20_GATE_SECONDS} is the
-     *  other T-20s gate and holds the same 20. Neither constant reads the
-     *  other, on purpose; change both together. If they differ, the larger
-     *  alone decides when the bar goes, silently shadowing the other gate,
-     *  and this constant's progress ramp no longer ends where the builder's
-     *  scroll countdown does. */
+    /** T-20s gate, checked before the content builder's own
+     *  ({@code VetsBossBarContentBuilder.T_MINUS_20_GATE_SECONDS}, also 20). Change both together:
+     *  if they differ, the larger decides when the bar goes, and the progress ramp and the scroll
+     *  countdown no longer end at the same moment. */
     private static final long DROP_DEAD_SECONDS_BEFORE_ANNI = 20L;
 
-    /** Failsafe: deactivate after this many ms regardless of mode. */
+    /** Failsafe: deactivate after this many ms, so a stuck snapshot can't keep the bar up. The
+     *  next tick may activate it again if the gate still holds. */
     private static final long FAILSAFE_DEACTIVATE_MS = (long) (2.5 * 60L * 60L * 1000L);
 
-    /** Deterministic UUID so collisions across mod reloads or
-     *  hot-restarts replace cleanly rather than accumulating. */
+    /** Deterministic, so re-adding the bar replaces it rather than adding a second one. */
     private static final UUID BAR_UUID =
             UUID.nameUUIDFromBytes(
                     "vetsmod-anni-bossbar".getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -115,12 +84,7 @@ public final class VetsBossBarManager {
                     Component.literal(""),
                     1.0f,
                     BossEvent.BossBarColor.PURPLE,
-                    // NOTCHED_10 paired with the 100-minute progress window above:
-                    // 10 segments × 10 minutes each = a notch every 10 minutes of
-                    // real time. At activation (T-90m) the bar reads 90% ≈ 9
-                    // notches filled, matching the user-asked "90 mins = 9 notches"
-                    // readability target. Closest vanilla offers — there is no
-                    // NOTCHED_9.
+                    // One segment per ten minutes; see PROGRESS_FULL_AT_SECONDS.
                     BossEvent.BossBarOverlay.NOTCHED_10,
                     false,
                     false,
@@ -128,9 +92,8 @@ public final class VetsBossBarManager {
 
     private VetsBossBarManager() {}
 
-    /** Idempotent registration. Wires the per-tick driver +
-     *  {@link FlashTracker#register()} (so there's exactly one anni
-     *  snapshot listener for the boss-bar subsystem). */
+    /** Registers the tick handler, and {@link FlashTracker}, whose tick runs from this one.
+     *  Idempotent. */
     public static void register() {
         if (registered) return;
         registered = true;
@@ -139,25 +102,14 @@ public final class VetsBossBarManager {
         VetsLogger.debug("VetsBossBarManager registered");
     }
 
-    /** Whether the synthetic bar is currently rendered. <b>Three</b>
-     *  readers: {@link org.wynnvets.mixin.client.BossHealthOverlayMixin}
-     *  gates packet swallowing on it — when false, vanilla boss bars
-     *  pass through unmolested — {@link FlashTracker} queues a
-     *  snapshot-change ping only while it holds, and {@code DebugCommands}'
-     *  boss-bar dump reports it. The first two are behavioural; change the
-     *  semantics and the dump's line needs re-reading too. */
+    /** Whether the synthetic bar is up, as of the last tick. While true,
+     *  {@link org.wynnvets.mixin.client.BossHealthOverlayMixin BossHealthOverlayMixin} hides every
+     *  other bar, and {@link FlashTracker} plays a ping for a snapshot change. */
     public static boolean isActive() {
         return active;
     }
 
-    /** The synthetic bar's UUID. <b>Two</b> readers:
-     *  {@link org.wynnvets.mixin.client.BossHealthOverlayMixin} uses it
-     *  to identify which entry in {@code BossHealthOverlay#events} to
-     *  let through the render filter, and {@code DebugCommands}' boss-bar
-     *  dump compares each tracked event's key against it to mark one
-     *  {@code ← OURS}. The dump never prints this value itself, so when
-     *  our bar is missing from {@code events} the output simply carries
-     *  no marker. */
+    /** The synthetic bar's key in {@code BossHealthOverlay#events}. */
     public static UUID barUuid() {
         return BAR_UUID;
     }
@@ -169,22 +121,21 @@ public final class VetsBossBarManager {
             tickInner();
             FlashTracker.tick();
         } catch (Exception e) {
-            // Never let a per-tick exception escape — the boss-bar
-            // pipeline must never break the main render loop.
+            // The boss bar must never break the client tick.
             VetsLogger.debug("VetsBossBarManager.tick failed: {}", e.getMessage());
         }
     }
 
     private static void tickInner() {
-        // Mode gate. SILENT is a strict no-op (per spec), as is any other server. It also stops the
-        // snapshot pings, since FlashTracker queues one only while the bar is up.
+        // Deactivating also stops the snapshot pings: FlashTracker queues one only while the bar
+        // is up.
         AnniMode mode = AnniModeManager.current();
         if (mode == AnniMode.SILENT || !ServerConnectionListener.onWynncraft()) {
             if (active) deactivate();
             return;
         }
 
-        // Master kill-switch — even passive/aggressive respects this.
+        // Config toggle, for passive and aggressive alike.
         if (!VetsConfig.get(VetsConfigKeys.VETS_ANNI_BOSSBAR_ENABLED)) {
             if (active) deactivate();
             return;
@@ -203,15 +154,13 @@ public final class VetsBossBarManager {
         }
         long secondsUntilAnni = stampEpoch - Instant.now().getEpochSecond();
 
-        // Gate 2 of 2: hard wall-clock T-20 watchdog, independent of
-        // the content builder.
+        // T-20s gate, independent of the content builder's.
         if (secondsUntilAnni <= DROP_DEAD_SECONDS_BEFORE_ANNI) {
             if (active) deactivate();
             return;
         }
 
-        // Failsafe — protects against a stuck snapshot keeping the bar
-        // up indefinitely.
+        // Failsafe against a stuck snapshot.
         if (active && System.currentTimeMillis() - activatedAtMs > FAILSAFE_DEACTIVATE_MS) {
             VetsLogger.debug("VetsBossBarManager: 2.5h failsafe → deactivate");
             deactivate();
@@ -226,11 +175,8 @@ public final class VetsBossBarManager {
             playerZ = player.getZ();
         }
 
-        // Activation gate — the bar shows when secondsUntilAnni <= 90 m OR the
-        // player is inside the anni zone. Outside both, the bar stays hidden even
-        // in passive/aggressive mode so users going about their day hours before
-        // anni aren't ambushed by a perpetual boss bar. The window's real floor is
-        // the DROP_DEAD_SECONDS_BEFORE_ANNI hard return above, not this line.
+        // Outside both the window and the zone the bar stays hidden in every mode, so players
+        // going about their day hours before an anni don't get a permanent boss bar.
         boolean inWindow = secondsUntilAnni <= AnniWindows.BAR_WINDOW_SECONDS;
         boolean inZone = player != null && AnniZone.isInZone(playerX, playerZ);
         if (!inWindow && !inZone) {
@@ -240,20 +186,15 @@ public final class VetsBossBarManager {
         MutableComponent name =
                 VetsBossBarContentBuilder.build(snapshot, secondsUntilAnni, playerX, playerZ);
 
-        // Gate 1 of 2, observed here: builder said null → deactivate.
+        // The content builder's T-20s gate.
         if (name == null) {
             if (active) deactivate();
             return;
         }
 
-        // Re-put on every tick: vanilla clears BossHealthOverlay#events
-        // on world transfer / disconnect, but our static `active` flag
-        // survives. Without the unconditional re-put the synthetic bar
-        // silently vanishes after a world handoff, the render filter
-        // short-circuits to emptyList, and the user sees no bars at all
-        // until something flips `active` to false (e.g. config toggle)
-        // and the next tick takes the activate branch. Re-putting is
-        // self-healing against every external removal vector.
+        // Re-put on every tick: vanilla clears BossHealthOverlay#events on a world transfer or
+        // disconnect while `active` survives. Without the re-put our bar is gone, the render
+        // filter still hides the rest, and the player sees no bars at all.
         activate();
         bossEvent.setName(name);
         bossEvent.setProgress(progressFor(secondsUntilAnni));
@@ -265,18 +206,10 @@ public final class VetsBossBarManager {
     private static void activate() {
         Map<UUID, LerpingBossEvent> events = events();
         if (events == null) return;
-        // Insert our synthetic bar; do NOT clear pre-existing entries.
-        // Vanilla's render is filtered by BossHealthOverlayMixin to draw
-        // only our UUID while active, so Wynncraft's bars stay alive in
-        // the map (and stay consistent with the server's view) for the
-        // duration. This avoids the NPE crash the earlier "events.clear()
-        // at activate" design caused — vanilla's update path does
-        // `events.get(uuid).setName(...)` and dereferences null on bars
-        // we had wiped.
+        // Leave the server's entries in place; see the class Javadoc.
         events.put(BAR_UUID, bossEvent);
-        // First-activation-only bookkeeping. Re-puts on subsequent ticks
-        // must NOT bump activatedAtMs or the 2.5h failsafe would never
-        // fire.
+        // Only on the first put: bumping activatedAtMs on every re-put would stop the failsafe
+        // from ever firing.
         if (!active) {
             active = true;
             activatedAtMs = System.currentTimeMillis();
@@ -308,21 +241,10 @@ public final class VetsBossBarManager {
         }
     }
 
-    /** One linear ramp across {@link #PROGRESS_FULL_AT_SECONDS} less
-     *  {@link #DROP_DEAD_SECONDS_BEFORE_ANNI} — 100% at T-100m, draining
-     *  linearly to 0% at the T-20s deactivation wall. No plateau, and
-     *  {@link AnniWindows#BAR_WINDOW_SECONDS} plays no part here. Activation is
-     *  gated separately on T-90m <em>or</em> zone entry, so on the timer
-     *  path the bar first appears at {@code 89.97%} and never reads 100%;
-     *  the {@code p > 1f} clamp is reachable only by standing in the zone
-     *  before T-100m, where the bar does appear full.
-     *
-     *  <p>The 89.97% is derived, not observed, so it is re-checkable:
-     *  {@code (5400 - 20) / (6000 - 20) = 0.89967}. It moves if either
-     *  constant does. Only the upper clamp is needed: {@code usable} is
-     *  floored with {@code Math.max(0L, …)} and {@code window} is positive
-     *  past its guard, so {@code p} cannot go negative. Keep that floor —
-     *  it is the lower clamp.</p> */
+    /** Linear from 100% at {@link #PROGRESS_FULL_AT_SECONDS} to 0% at
+     *  {@link #DROP_DEAD_SECONDS_BEFORE_ANNI}. A bar that comes up with the T-90m window starts at
+     *  {@code (5400 - 20) / (6000 - 20)}, about 90%; only a player standing in the zone before
+     *  T-100m sees it full. */
     private static float progressFor(long secondsUntilAnni) {
         long window = PROGRESS_FULL_AT_SECONDS - DROP_DEAD_SECONDS_BEFORE_ANNI;
         long usable = Math.max(0L, secondsUntilAnni - DROP_DEAD_SECONDS_BEFORE_ANNI);

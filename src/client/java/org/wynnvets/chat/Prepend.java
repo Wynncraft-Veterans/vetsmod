@@ -8,20 +8,15 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 
 /**
- * Manages badge/prepend components for chat messages.
- * Heavily inspired by pixlze's guild-api
+ * The badges a chat line can open with. Heavily inspired by pixlze's guild-api.
  *
- * <p>Each enum value represents a distinct badge that can be prepended to messages.
- * When the same badge is used for consecutive messages (within {@value #MAX_LINES_BEFORE_REBADGE}
- * chat lines), a compact block indicator is shown instead of the full badge to reduce visual
- * clutter — mirroring Wynncraft's native guild chat behavior.</p>
+ * <p>A badge used again within {@value #MAX_LINES_BEFORE_REBADGE} chat lines is drawn as a compact
+ * block indicator, as Wynncraft does for its own guild chat.</p>
  *
- * <p>{@link #get()} advances that dedup state, so it is only for a badge that is drawn;
- * {@link #blockIndicatorStyle()} reads a badge's style without touching it.</p>
- *
- * <p>The dedup state is plain static state, so it is for the render thread only: senders pass the
- * {@code Prepend} to {@link LocalChatDispatch#dispatchBadged}, which chooses the badge inside its
- * {@code minecraft.execute} task. See {@link LocalChatDispatch}.</p>
+ * <p>That state is static and for the render thread only: pass the {@code Prepend} to
+ * {@link LocalChatDispatch#dispatchBadged}, which picks the badge there. {@link #get()} advances
+ * the state, so call it only for a badge that is drawn; {@link #blockIndicatorStyle()} reads a
+ * badge's style without touching it.</p>
  */
 public enum Prepend {
     DEFAULT(
@@ -119,16 +114,11 @@ public enum Prepend {
     }
 
     /**
-     * Returns the appropriate badge component.
+     * This badge, or its compact block indicator when the same badge was drawn within the last
+     * {@value #MAX_LINES_BEFORE_REBADGE} lines. Every call counts as a drawn badge; for the style
+     * alone, use {@link #blockIndicatorStyle()}.
      *
-     * <p>If this prepend was used recently (within the last {@value #MAX_LINES_BEFORE_REBADGE}
-     * lines), returns the compact block indicator instead of the full badge.</p>
-     *
-     * <p>Every call counts as a drawn badge: the next call on this prepend within that many lines
-     * returns the indicator. Call it only for a badge that is appended to a line; for the style
-     * alone, use {@link #blockIndicatorStyle()}.</p>
-     *
-     * @return a fresh copy of the badge or block indicator component
+     * @return a fresh copy
      */
     public MutableComponent get() {
         if (this == lastPrepend && linesSinceBadge < MAX_LINES_BEFORE_REBADGE) {
@@ -150,26 +140,14 @@ public enum Prepend {
         return blockIndicator.getStyle();
     }
 
-    /**
-     * Increments the line counter used for badge deduplication.
-     * Should be called each time a new line is rendered in chat.
-     *
-     * @param lines number of rendered lines to add
-     */
+    /** Counts {@code lines} newly rendered chat lines toward the deduplication. */
     public static void addRenderedLines(int lines) {
         linesSinceBadge += lines;
     }
 
     /**
-     * Forces the next call to {@link #get()} on any prepend to return the
-     * full badge regardless of recent dedup state. Use at the boundary
-     * between temporally-distinct render blocks (e.g. the start of a new
-     * {@code /wv check} response) so the player gets a clear visual separator
-     * between back-to-back command outputs instead of one long undivided
-     * compact-indicator wall.
-     *
-     * <p>Dedup within the new block continues to work normally — this
-     * only re-extends the *first* line of the next block.</p>
+     * Makes the next {@link #get()} on any badge return the full one, whatever was drawn recently.
+     * Call it at the start of a command response, to set it apart from the one before it.
      */
     public static void resetDedup() {
         lastPrepend = null;

@@ -17,14 +17,11 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * Wynncraft server. Off Wynncraft the command is left to the server it was typed on, except
  * that one carrying a vetsmod key is stopped, so the key reaches no other server either.
  *
- * <p>The key is a bearer token issued by dazebot's {@code /vetsmod} Discord
- * command. Storing it sends an {@code auth} frame immediately — dropped
- * silently if the inbound v1 WebSocket is not up — and vetsmod re-sends it
- * on every (re)connect of that socket thereafter; the server's response
- * asynchronously confirms (or rejects) the user's tier. See
- * {@link org.wynnvets.guild.UnlockManager} and
- * {@link org.wynnvets.api.V1ApiManager} for the surrounding flow, and
- * {@link org.wynnvets.api.InboundAckRouter InboundAckRouter} for the reply.</p>
+ * <p>The key is a bearer token issued by dazebot's {@code /vetsmod} Discord command.
+ * {@link org.wynnvets.guild.UnlockManager UnlockManager} stores it and sends it in an
+ * {@code auth} frame, now and on every (re)connect of the inbound v1 WebSocket; the server's
+ * verdict comes back later, through
+ * {@link org.wynnvets.api.InboundAckRouter InboundAckRouter}.</p>
  */
 @Mixin(ClientPacketListener.class)
 public class UnlockCommandMixin {

@@ -4,15 +4,12 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Static cooldown gate for the legacy {@code api.mojang.com} provider.
+ * Cooldown gate for the legacy {@code api.mojang.com} provider.
  *
- * <p>Mojang's username → UUID endpoint shares an aggressive rate-limit
- * bucket across the entire client IP. When it 429s, we record a cooldown
- * and {@link org.wynnvets.fetcher.lookup.providers.MojangLegacyProvider
- * MojangLegacyProvider} self-skips for its duration so the
- * cascade can move on instead of repeatedly burning Mojang quota. The
- * cooldown is scoped to the legacy host only — Mojang Services is a
- * separate bucket.</p>
+ * <p>Mojang rate-limits that endpoint hard, per client IP. After a 429,
+ * {@link org.wynnvets.fetcher.lookup.providers.MojangLegacyProvider MojangLegacyProvider} skips
+ * itself until the cooldown ends, so the cascade does not keep spending the quota. Mojang Services
+ * has its own rate limit and no cooldown here.</p>
  */
 public final class MojangCooldown {
 
@@ -41,8 +38,7 @@ public final class MojangCooldown {
         cooldownUntilEpochMs.accumulateAndGet(candidate, Math::max);
     }
 
-    /** ⚠️ No production caller &mdash; {@code MojangCooldownTest} only.
-     *  Written for diagnostics / debug commands; none was ever wired up. */
+    /** Ends the cooldown. For tests only. */
     public static void clear() {
         cooldownUntilEpochMs.set(0L);
     }

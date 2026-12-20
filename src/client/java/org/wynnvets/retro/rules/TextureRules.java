@@ -15,33 +15,28 @@ import org.wynnvets.retro.manifest.TintFactor;
 /**
  * The retro pack's decisions about textures: whether a texture is replaced, how and from which
  * source. Every answer comes from the {@link TextureSections} plus what the caller says the live
- * packs hold ({@link PackFacts}), so the class is pure: it reads no Minecraft or Wynntils state and
- * keeps nothing beyond the sections. Ids are written in full, {@code minecraft:block/stone}, as in
- * {@code retro.yml}.
+ * packs hold ({@link PackFacts}), so the class is pure. Ids are written in full,
+ * {@code minecraft:block/stone}, as in {@code retro.yml}.
  *
  * <p>A texture is decided by the first of these that applies. Each rule applies whether or not
  * Wynncraft ships the texture, so 2013 art also replaces vanilla art Wynncraft leaves alone.</p>
  * <ol>
  *   <li>{@code keep_wynncraft}: Wynncraft's texture stays.</li>
- *   <li>{@code tints}: the row's source texture is tinted in from the first of its sources that
- *       has it. When none has it, or none of a {@code match} texture's sources has that, or, for
- *       a {@code like}, the row it names could not tint the texture it names, Wynncraft's texture
- *       stays and the tint is a gap ({@link KeepReason#NO_SOURCE}); the rules below are not
- *       tried.</li>
- *   <li>{@code aliases}: the target texture is copied in from the first of its sources that has
- *       it. When none has it, Wynncraft's texture stays and the alias is a gap
- *       ({@link KeepReason#NO_SOURCE}); {@code same_name} is not tried.</li>
+ *   <li>{@code tints}: the row's source texture is tinted in from the first of its sources that has
+ *       it. When what the tint reads is missing, Wynncraft's texture stays and the tint is a gap
+ *       ({@link KeepReason#NO_SOURCE}); the rules below are not tried.</li>
+ *   <li>{@code aliases}: the target texture is copied in from the first of its sources that has it.
+ *       When none has it, the alias is a gap too.</li>
  *   <li>{@code same_name}: the texture of the same id is copied in from the first of its sources
- *       that has it. When none has it the rule does not apply, which is how most of Wynncraft's
- *       own textures fall through.</li>
- *   <li>Wynncraft ships the texture fully transparent: it stays, as a deliberate blank. This
- *       ranks below the rules above because Wynncraft blanks the very sprites retro
- *       restores.</li>
+ *       that has it. When none has it the rule does not apply, which is how most of Wynncraft's own
+ *       textures fall through.</li>
+ *   <li>Wynncraft ships the texture fully transparent: it stays, as a deliberate blank. This ranks
+ *       below the rules above because Wynncraft blanks the very sprites retro restores.</li>
  *   <li>Otherwise Wynncraft's texture stays, or the lower packs' when Wynncraft ships none.</li>
  * </ol>
  *
- * <p>A texture's sources are the first {@code sources} row matching the texture that is read:
- * for an alias, its target; for a tint, its source and its {@code match} texture, and for a
+ * <p>A texture's sources are the first {@code sources} row matching the texture that is read: for
+ * an alias, its target; for a tint, its source and its {@code match} texture, and for a
  * {@code like}, also those of the row it names. {@link #decideAll} then applies
  * {@code layer_groups}, which only ever turn copies and tints back into keeps.</p>
  */
@@ -59,11 +54,7 @@ public final class TextureRules {
 
     private final TextureSections sections;
 
-    /**
-     * Decides with these sections' rules.
-     *
-     * @param sections the parsed sections
-     */
+    /** Decides with these sections' rules. */
     public TextureRules(TextureSections sections) {
         this.sections = sections;
     }

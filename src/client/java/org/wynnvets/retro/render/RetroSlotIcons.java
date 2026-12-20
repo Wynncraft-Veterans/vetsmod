@@ -24,28 +24,23 @@ import org.wynnvets.retro.rules.RetroAssetIds;
 /**
  * What retro draws over a slot's item while its pack is live: the gear type over an unidentified
  * gear box, the tome type over a mastery tome ({@code gear_box_icons} and {@code outlined_icons} in
- * {@code retro.yml}), and the glint on the compass menu's Ability Tree button.
+ * {@code retro.yml}), and the glint on the compass menu's Ability Tree button. {@link
+ * org.wynnvets.listeners.RetroSlotIconListener RetroSlotIconListener} calls it for every container,
+ * inventory and hotbar slot.
  *
- * <p>Every gear box is one chest in the retro pack, whatever its type, since Wynncraft gives every
- * box one model per tier ({@code item_models}). So the GUI draws the type's vanilla item over the
- * box, at the share of the slot its row's group gives and centred on it, after the slot's item, as
- * Wynntils' own {@code UnidentifiedItemIconFeature} draws its icon (which {@code wynntils_config}
- * turns off while retro is on). Every mastery tome is one enchanted book the same way, drawn again
- * here for its glint, which a model's stub cannot give, so that the glint lies on the book and
- * under the icon. A weapon's and a tome's icon come with an outline of their own
- * ({@code outlined_icons}), the size their rows give, so they read over the art they are drawn on.
- * The Ability Tree's button, the same book, is drawn again for its glint alone, on a screen retro
- * relabelled: the tree's own screen keeps Wynncraft's art, and Wynntils' item class there is its
- * Ability Points button. The boxes and tomes are the {@code gear_boxes} part's; the button's glint
- * needs only a relabelled screen, which {@code screens} being on decides.
- * {@link org.wynnvets.listeners.RetroSlotIconListener RetroSlotIconListener} calls it for every
- * container and inventory slot and every hotbar slot.</p>
+ * <p>Wynncraft gives every gear box of a tier one model, so in the retro pack every box is one
+ * chest, and its type is drawn over it here, as Wynntils' own {@code UnidentifiedItemIconFeature}
+ * does (which {@code wynntils_config} turns off while retro is on). Every mastery tome, and the
+ * Ability Tree's button, is one enchanted book. The book is drawn again here for its glint, which a
+ * model's stub cannot give, so that the glint lies on the book and under the icon. The button
+ * glints only on a screen retro relabelled: the tree's own screen keeps Wynncraft's art, and
+ * Wynntils' item class there is its Ability Points button. The boxes and tomes are the
+ * {@code gear_boxes} part's.</p>
  *
- * <p>The item is drawn from vanilla's item definition of it, which the pack copies under
- * vetsmod's namespace ({@link RetroStacks#vanillaIcon}). The icon stacks are made once per
- * generation. A failure is logged once and stops the icons until the game restarts. Render thread
- * only. The placement maths ({@link #iconOffset}) and the row lookup ({@link #itemFor}) are pure
- * and unit-tested; loading the class builds no Minecraft or Wynntils object.</p>
+ * <p>An icon is a vanilla item, or one the pack outlined so that it reads over the art under it.
+ * The icon stacks are made once per generation ({@link RetroStacks}). A failure is logged once and
+ * stops the icons until the game restarts. Render thread only; loading the class builds no
+ * Minecraft or Wynntils object.</p>
  */
 public final class RetroSlotIcons {
 

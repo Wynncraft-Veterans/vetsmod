@@ -87,12 +87,7 @@ public class MembershipSnapshot {
         return last_seen_observed;
     }
 
-    /**
-     * Best-guess last-online signal: dazebot's
-     * {@code MinecraftAccount.last_online}, kept current by several dazebot
-     * paths (among them its periodic guild-activity check and its
-     * {@code server_watcher}), not only a server-change observation.
-     */
+    /** dazebot's {@code last_seen_observed} object; see {@link #getLastSeenObserved()}. */
     public static class LastSeenObserved {
         private Long ts;
         private String server_at_observation;

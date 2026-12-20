@@ -3,10 +3,9 @@ package org.wynnvets.items;
 import java.util.regex.Pattern;
 
 /**
- * String-level rules the legacy-item code applies to tooltip and lore text, kept apart from
- * {@link LegacyItemHandler} and {@link LegacyEnchantmentRenderer} because both of those load
- * {@code ItemStack} in their static initialisers, which the unit-test runtime cannot do.
- * Nothing here touches Minecraft, so {@code LegacyLoreTextTest} drives it directly.
+ * String-level rules the legacy-item code applies to tooltip and lore text. They are kept out of
+ * {@link LegacyItemHandler} so that unit tests can run them: that class loads {@code ItemStack}
+ * in its static initialiser, which needs the Minecraft bootstrap.
  *
  * <p>Wynncraft's banner fonts spell their labels with a 26-glyph letter alphabet: the glyph for
  * a letter is the alphabet's origin plus {@code (letter - 'A')}. The end caps, fill glyphs and

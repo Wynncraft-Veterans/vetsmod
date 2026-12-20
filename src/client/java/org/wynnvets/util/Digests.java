@@ -9,22 +9,12 @@ public final class Digests {
 
     private Digests() {}
 
-    /**
-     * The SHA-1 of some bytes.
-     *
-     * @param bytes the bytes
-     * @return 40 lower-case hex digits
-     */
+    /** The SHA-1 of {@code bytes}, as 40 lower-case hex digits. */
     public static String sha1(byte[] bytes) {
         return hex("SHA-1", bytes);
     }
 
-    /**
-     * The SHA-256 of some bytes.
-     *
-     * @param bytes the bytes
-     * @return 64 lower-case hex digits
-     */
+    /** The SHA-256 of {@code bytes}, as 64 lower-case hex digits. */
     public static String sha256(byte[] bytes) {
         return hex("SHA-256", bytes);
     }

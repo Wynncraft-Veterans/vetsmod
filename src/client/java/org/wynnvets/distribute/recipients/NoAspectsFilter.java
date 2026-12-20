@@ -18,36 +18,16 @@ import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
 /**
- * Fetches the NoAspects opt-out list from
- * {@link VetsApi#NO_ASPECTS} and translates the UUID payload into a
- * set of legacy (= Members GUI tile) names that {@code /wv distribute}
- * checks on every path of an aspects run: the selectors drop them from their
- * pools ({@code @split} through its three phases), and the literal-name path
- * refuses a send to one. Tomes and emeralds are not gated: for those runs the
- * set is empty and nothing is fetched.
+ * Fetches the members who opted out of aspects, as tile names for {@code /wv distribute} to filter
+ * on. Staff keep the list with nazbot's {@code !noaspects}, mostly for members who already own
+ * every aspect they can get.
  *
- * <p>The endpoint is server-curated by staff via {@code !noaspects} in
- * nazbot. The primary use case is members who already own every aspect
- * available to them &mdash; any aspect dispatched to them is wasted.</p>
+ * <p>{@link VetsApi#NO_ASPECTS} serves {@code {uuid, username}} pairs. The UUID is the key, because
+ * it survives renames, and {@link NameResolver#fetchUuidToLegacyName()} turns it into the member's
+ * tile name.</p>
  *
- * <h2>Why translate UUID &rarr; legacyName</h2>
- * <p>The endpoint returns {@code {uuid, username}} pairs. {@code uuid} is
- * the load-bearing key (survives renames), but the distributors operate
- * on tile-displayed legacy names &mdash; that's the form
- * {@link org.wynnvets.distribute.walker.MembersListSearcher} matches
- * against in the Members GUI. We translate by combining the opt-out
- * payload with the wapi guild response (which has both UUID and
- * legacyName per member) via
- * {@link NameResolver#fetchUuidToLegacyName()}.</p>
- *
- * <h2>Fail-open semantics</h2>
- * <p>Any failure &mdash; HTTP error, parse error, missing wapi response
- * &mdash; returns an empty set. An empty exclude set means no one is
- * filtered (the behaviour before the opt-out list existed), so a flaky
- * list fetch never blocks {@code /wv distribute} from proceeding. A
- * transport failure of the opt-out fetch logs at warn; most other failure
- * paths log at debug (silent unless debug logging is on) or not at all
- * &mdash; {@code vetsmod_distribute.md} §9 has the detail.</p>
+ * <p>Fails open: any failure gives an empty set, which filters nobody, so a flaky list never blocks
+ * the command.</p>
  */
 public final class NoAspectsFilter {
 
@@ -56,17 +36,12 @@ public final class NoAspectsFilter {
     private NoAspectsFilter() {}
 
     /**
-     * Fetches the opt-out list and returns the set of legacy names to
-     * exclude. The no-aspects HTTP call and the wapi guild fetch run in
-     * parallel (independent futures combined via {@code thenCombine}).
+     * Fetches the opted-out members' tile names. Never completes exceptionally.
      *
-     * <p>{@code gated} is the run's {@code MemberSlotPresser.Resource#gatedByNoAspects()}.
-     * When it is {@code false} this makes no request and returns an
-     * already-completed empty set, so a caller's {@code thenCombine} or
-     * {@code thenAcceptBoth} on it completes with the other future, on that
-     * future's thread.</p>
-     *
-     * <p>Returns an empty set on any failure path (see class javadoc).</p>
+     * @param gated whether the run's resource honours the list
+     *     ({@code MemberSlotPresser.Resource#gatedByNoAspects()}). If not, this makes no request
+     *     and returns a completed empty set, so a caller combining it with another future runs on
+     *     that future's thread
      */
     public static CompletableFuture<Set<String>> fetchExcludedLegacyNames(boolean gated) {
         if (!gated) {
@@ -87,13 +62,8 @@ public final class NoAspectsFilter {
         Set<String> excludedNames = new HashSet<>();
         for (String uuid : excludedUuids) {
             String legacy = uuidToLegacy.get(uuid);
-            // No-op for opted-out members not in the current guild — they
-            // can't appear in any selector anyway. Logging would be noise
-            // because the list legitimately retains entries for members
-            // who left the guild. The same miss covers an in-guild member
-            // whose wapi entry has no usable uuid (extractUuidToLegacyName
-            // skips it), and such a member is not filtered even while on
-            // the list.
+            // No name: the member has left the guild, which the list allows, or
+            // their wapi entry has no usable uuid, and then they are not filtered.
             if (legacy != null) {
                 excludedNames.add(legacy);
             }
@@ -140,8 +110,7 @@ public final class NoAspectsFilter {
                 if (!obj.has("uuid") || obj.get("uuid").isJsonNull()) continue;
                 String uuid = obj.get("uuid").getAsString();
                 if (uuid != null && !uuid.isEmpty()) {
-                    // The no-aspects endpoint emits dashed UUIDs; this gives the same undashed
-                    // key NameResolver.extractUuidToLegacyName gives wapi's, so the two compare.
+                    // Undashed, to compare with extractUuidToLegacyName's keys.
                     uuids.add(Uuids.normalizeUndashed(uuid));
                 }
             }

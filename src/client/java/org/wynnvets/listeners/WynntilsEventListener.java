@@ -69,19 +69,17 @@ public final class WynntilsEventListener {
     private WynntilsEventListener() {}
 
     /**
-     * Registers this listener, {@link LegacyTooltipEventListener} and
-     * {@link LegacyHighlightEventListener} with the Wynntils event bus, marks Wynntils ready
-     * ({@link GuildStateManager#setWynntilsReady() GuildStateManager.setWynntilsReady()}), then
-     * registers {@link RetroContainerTitleListener}, {@link RetroSlotListener},
-     * {@link RetroSlotIconListener} and {@link RetroActionBarListener}. The bus reflects over a
+     * Registers this listener and the others that need the Wynntils event bus, and marks Wynntils
+     * ready ({@link GuildStateManager#setWynntilsReady() GuildStateManager.setWynntilsReady()}).
+     *
+     * <p>The retro listeners come last, in their own {@code try}: the bus reflects over a
      * listener's event classes, which a Wynntils older than the one vetsmod builds against may
-     * lack, so a failure there costs retro alone, on or off: it stops for the session
-     * ({@link RetroModeManager#latch}), as a retro with some of its listeners would draw half its
-     * screens. Call it once, from
-     * {@link org.wynnvets.VetsmodClient#onClientStarted() VetsmodClient.onClientStarted()}, the
-     * {@code CLIENT_STARTED} phase, not from {@code onInitializeClient}'s body:
-     * {@code WynntilsMod.registerEventListener} needs the event bus that
-     * Wynntils' own init creates.
+     * lack. A failure there stops retro for the session ({@link RetroModeManager#latch}), since
+     * with some of its listeners missing it would draw half its screens, and nothing else.</p>
+     *
+     * <p>Call it once, from {@link org.wynnvets.VetsmodClient#onClientStarted()
+     * VetsmodClient.onClientStarted()}, not from {@code onInitializeClient}: the event bus is
+     * created by Wynntils' own init.</p>
      */
     public static void register() {
         WynntilsMod.registerEventListener(INSTANCE);
@@ -100,13 +98,8 @@ public final class WynntilsEventListener {
     }
 
     /**
-     * Handles world state transitions from Wynntils.
-     *
-     * <p>When the player enters a {@link WorldState#WORLD}, triggers
-     * {@link GuildLifecycle#onEnteredWorld()} to begin guild and staff
-     * rank resolution.
-     *
-     * @param event the world state change event
+     * Starts guild and staff rank resolution when the player enters a world
+     * ({@link GuildLifecycle#onEnteredWorld()}).
      */
     @SubscribeEvent
     public void onWorldStateChanged(WorldStateEvent event) {
@@ -123,12 +116,8 @@ public final class WynntilsEventListener {
     }
 
     /**
-     * Handles the player joining a guild.
-     *
-     * <p>Delegates to {@link GuildLifecycle#onGuildJoined()}, which re-evaluates guild
-     * membership and feature gates and, for a Returners join, re-sends the auth frame.
-     *
-     * @param event the guild joined event
+     * Re-evaluates guild membership and the feature gates and, for a Returners join, re-sends the
+     * auth frame ({@link GuildLifecycle#onGuildJoined()}).
      */
     @SubscribeEvent
     public void onGuildJoined(GuildEvent.Joined event) {
@@ -137,13 +126,9 @@ public final class WynntilsEventListener {
     }
 
     /**
-     * Handles the player leaving a guild.
-     *
-     * <p>Delegates to {@link GuildLifecycle#onGuildLeft()}, which re-evaluates guild
-     * membership and feature gates one tick later (Wynntils clears its guild name after posting
-     * this event) and retracts the presence registration.
-     *
-     * @param event the guild left event
+     * Re-evaluates guild membership and the feature gates, one tick later because Wynntils clears
+     * its guild name after posting this event, and retracts the presence registration
+     * ({@link GuildLifecycle#onGuildLeft()}).
      */
     @SubscribeEvent
     public void onGuildLeft(GuildEvent.Left event) {
@@ -160,8 +145,6 @@ public final class WynntilsEventListener {
      * org.wynnvets.chat.dispatcher.GuildChatDispatcher GuildChatDispatcher} when the command is
      * sent (reached through {@link org.wynnvets.mixin.client.chat.GuildChatCommandMixin
      * GuildChatCommandMixin}), not from here.</p>
-     *
-     * @param event the chat message match event
      */
     @SubscribeEvent
     public void onGuildChat(ChatMessageEvent.Match event) {
@@ -189,10 +172,9 @@ public final class WynntilsEventListener {
 
         StyledText styledMessage = event.getMessage();
 
-        // The line as it arrives, before unwrap folds hard breaks inside a URL and typed spaces
-        // together. UrlWrapJoiner reads these breaks below; the debug line stays so an in-game
-        // check can compare it with what was sent
-        // (url-repair-merges-following-non-lowercase-token). Only for lines with a URL, to keep
+        // The line as it arrives. After unwrap a hard break inside a URL and a typed space look
+        // the same, and UrlWrapJoiner, below, needs to tell them apart. It is logged so that an
+        // in-game check can compare it with what was sent, and only for lines with a URL, to keep
         // the log quiet.
         String rawPlain = styledMessage.getStringWithoutFormatting();
         if (rawPlain.contains("://")) {
@@ -264,16 +246,9 @@ public final class WynntilsEventListener {
     }
 
     /**
-     * Resolves the true username for a chat sender by inspecting hover events on the message
-     * parts for Wynncraft's nickname hover (parsed by Wynntils'
-     * {@code StyledTextUtils.extractNameAndNick}).
-     *
-     * <p>If a nickname pattern is found, the real username from the hover text
-     * is returned. Otherwise falls back to the display name visible in chat.</p>
-     *
-     * @param message     the full styled message
-     * @param displayName the name shown in chat (may be a nickname)
-     * @return the real username from the hover, else the name shown in chat
+     * Returns the sender's real username from Wynncraft's nickname hover on the message parts
+     * (parsed by Wynntils' {@code StyledTextUtils.extractNameAndNick}), or {@code displayName},
+     * the name shown in chat, when no part has one.
      */
     private static String extractTrueUsername(StyledText message, String displayName) {
         Pair<String, String> nameAndNick = StyledTextUtils.extractNameAndNick(message);
@@ -284,17 +259,14 @@ public final class WynntilsEventListener {
     }
 
     /**
-     * Resolves the sender's guild rank using multiple strategies:
+     * Resolves the sender's guild rank from the first of these that gives one:
      * <ol>
-     *   <li>Hover text on the message parts (if Wynncraft provides it)</li>
-     *   <li>Pill glyph character decoding from the plain text</li>
-     *   <li>Wynntils {@code Models.Guild.getGuildRank()} for the current player</li>
+     *   <li>the hover text on the message parts, if Wynncraft provides it;</li>
+     *   <li>the rank pill's glyphs in the plain text;</li>
+     *   <li>for the current player, Wynntils' {@code Models.Guild.getGuildRank()}.</li>
      * </ol>
      *
-     * @param message      the styled message to inspect for hover events
-     * @param plainText    the plain-text form of the message (may contain pill PUA glyphs)
-     * @param trueUsername the resolved username of the sender
-     * @return the rank name (e.g. "Chief", "Captain") or empty string
+     * @return the rank name (e.g. "Chief", "Captain") or an empty string
      */
     private static String resolveRank(StyledText message, String plainText, String trueUsername) {
         // Strategy 1: hover text
@@ -325,12 +297,7 @@ public final class WynntilsEventListener {
         return "";
     }
 
-    /**
-     * Attempts to extract the guild rank from hover text on the message parts.
-     *
-     * @param message the styled message to inspect
-     * @return the rank name or empty string
-     */
+    /** The guild rank in the hover text of the message parts, or an empty string. */
     private static String extractRankFromHover(StyledText message) {
         for (StyledTextPart part : message) {
             HoverEvent hover = part.getPartStyle().getStyle().getHoverEvent();
@@ -358,12 +325,10 @@ public final class WynntilsEventListener {
      * <p>In guild chat captured with vetsmod's debug logging in 2026-09, Wynncraft draws the rank
      * pill in the {@code banner/pill} font as two layers: an aqua background layer with one glyph
      * per letter of the rank, keyed {@code \uE030} (A) through {@code \uE049} (Z), and a dark
-     * foreground layer keyed from {@code \uE000} (a). The glyphs are the server's output, so it
-     * does not matter that the capture ran a different Wynntils version from the one this project
-     * builds against. This method decodes the background layer, falling back to the uppercase
-     * block vetsmod's own pills use, and matches the result against known rank names.</p>
+     * foreground layer keyed from {@code \uE000} (a). This method decodes the background layer,
+     * falling back to the uppercase block vetsmod's own pills use, and matches the result against
+     * known rank names.</p>
      *
-     * @param plainText the plain-text form of the guild message
      * @return the rank name or empty string if decoding fails
      */
     private static String decodePillRank(String plainText) {
@@ -408,9 +373,7 @@ public final class WynntilsEventListener {
         return "";
     }
 
-    /**
-     * Extracts letters encoded as PUA characters in a contiguous range.
-     */
+    /** The A-Z letters that {@code text} encodes as PUA characters in the given range. */
     private static String tryDecodeRange(String text, char rangeStart, char rangeEnd) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < text.length(); i++) {
@@ -422,9 +385,7 @@ public final class WynntilsEventListener {
         return sb.toString();
     }
 
-    /**
-     * Formats a string as a space-separated list of U+XXXX codepoints for debug logging.
-     */
+    /** {@code text} as a space-separated list of U+XXXX code points, for debug logging. */
     private static String toCodepoints(String text) {
         if (text == null || text.isEmpty()) return "(empty)";
         StringBuilder sb = new StringBuilder();

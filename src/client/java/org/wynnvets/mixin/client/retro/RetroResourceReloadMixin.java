@@ -14,10 +14,10 @@ import org.wynnvets.retro.pack.RetroPackInjector;
 /**
  * Adds the retro pack to every resource reload, above Wynncraft's pack.
  *
- * <p>{@code createReload} is where a reload's pack list becomes the resource manager, so it is
- * the one place a pack can be put above a server pack, which Minecraft fixes at the top of the
- * list the player sees. Both of Minecraft's reloads pass through it (the first at start-up, and
- * {@code reloadResourcePacks}), and in 1.21.11 Minecraft's client resource manager is the only
+ * <p>{@code createReload} is where a reload's pack list becomes the resource manager, so it is the
+ * one place a pack can be put above a server pack, which Minecraft fixes at the top of the list the
+ * player sees. Both of Minecraft's reloads pass through it (the first at start-up, and
+ * {@code reloadResourcePacks}), and the client's resource manager is the only
  * {@code ReloadableResourceManager}. It runs on the render thread; both handlers are one call into
  * {@link RetroPackInjector}, which does no work there and never throws.</p>
  */

@@ -14,15 +14,11 @@ import org.wynnvets.retro.render.RetroSlots;
 /**
  * Keeps retro's inert slots from showing the highlight or a tooltip.
  *
- * <p>Each slot widget draws its own highlight and tooltip from whether the mouse is over it or
- * the keyboard has selected it, not from {@code getHoveredSlot}, so
- * {@link RetroHoveredSlotMixin} alone would leave an inert slot lit. All four reads ask
- * {@link RetroSlots#hovered} about the widget's slot, as {@link RetroHoveredSlotMixin} does for
- * clicks and keys. Only the slot under the mouse or the selected one is asked, and the call does
- * nothing while the retro pack is not live on Wynncraft.</p>
+ * <p>Each slot widget draws its own highlight and tooltip from whether the mouse is over it or the
+ * keyboard has selected it, not from {@code getHoveredSlot}, so {@link RetroHoveredSlotMixin} alone
+ * would leave an inert slot lit. All four reads ask {@link RetroSlots#hovered} about the widget's
+ * slot, and only once the mouse or the keyboard is on it.</p>
  */
-// 26.4: added with the slot widgets, which took the highlight and the tooltip over from
-// AbstractContainerScreen's hovered slot.
 @Mixin(SlotWidget.class)
 public abstract class RetroSlotWidgetMixin {
 

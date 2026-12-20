@@ -4,14 +4,10 @@ import com.wynntils.utils.render.Texture;
 import java.util.Set;
 
 /**
- * Computes the resolved rendering style for legacy item slot highlights
- * from the user's {@link VetsConfig} settings.
- *
- * <p>Legacy item highlights use a two-layer visual: a colour gradient fill
- * (top + bottom colours with independent opacity) overlaid by a tinted
- * Wynntils highlight sprite.  This class reads the named-colour and
- * sprite config values from {@link VetsConfig} and resolves them to
- * ARGB ints / {@link Texture} constants for the renderer.</p>
+ * The look of a legacy item's slot highlight, resolved from the {@code legacyItem*} settings. A
+ * highlight has two layers: a vertical colour gradient, each end with its own opacity, and a
+ * tinted Wynntils highlight sprite over it. The colour {@code transparent} draws nothing,
+ * whatever the opacity.
  */
 public final class LegacyItemStyle {
 
@@ -33,16 +29,10 @@ public final class LegacyItemStyle {
 
     // ── Colour validation ──────────────────────────────────────────────
 
-    /**
-     * Returns the ordered set of valid colour names.
-     */
     public static Set<String> getColorNames() {
         return NamedColor.getNames();
     }
 
-    /**
-     * Check whether a value is a valid colour name.
-     */
     public static boolean isValidColor(String value) {
         return NamedColor.isValid(value);
     }
@@ -57,13 +47,7 @@ public final class LegacyItemStyle {
 
     // ── Resolved rendering values ─────────────────────────────────────
 
-    /**
-     * Parse {@link VetsConfigKeys#LEGACY_ITEM_BACKGROUND_GRADIENT_TOP} into an ARGB int,
-     * combining the colour name with the top opacity setting.
-     *
-     * @return the computed ARGB colour; an unknown colour name falls back to
-     *         orange at the configured opacity
-     */
+    /** The gradient's top colour as ARGB. An unknown colour name falls back to orange. */
     public static int getBackgroundGradientTopColor() {
         String name = VetsConfig.getString(VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP);
         int rgb = NamedColor.getRgbOrDefault(name, 0xFFA500);
@@ -75,13 +59,7 @@ public final class LegacyItemStyle {
         return NamedColor.withAlpha(rgb, opacity);
     }
 
-    /**
-     * Parse {@link VetsConfigKeys#LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM} into an ARGB int,
-     * combining the colour name with the bottom opacity setting.
-     *
-     * @return the computed ARGB colour; an unknown colour name falls back to
-     *         crimson at the configured opacity
-     */
+    /** The gradient's bottom colour as ARGB. An unknown colour name falls back to crimson. */
     public static int getBackgroundGradientBottomColor() {
         String name = VetsConfig.getString(VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM);
         int rgb = NamedColor.getRgbOrDefault(name, 0xDC143C);
@@ -93,11 +71,7 @@ public final class LegacyItemStyle {
         return NamedColor.withAlpha(rgb, opacity);
     }
 
-    /**
-     * Parse {@link VetsConfigKeys#LEGACY_ITEM_FOREGROUND_COLOR} into a fully-opaque ARGB int.
-     *
-     * @return the parsed colour, or {@code 0xFFFFA500} (orange) on error
-     */
+    /** The sprite's tint as opaque ARGB. An unknown colour name falls back to orange. */
     public static int getForegroundColor() {
         String name = VetsConfig.getString(VetsConfigKeys.LEGACY_ITEM_FOREGROUND_COLOR);
         if (name != null) {
@@ -108,21 +82,12 @@ public final class LegacyItemStyle {
         return 0xFFFFA500;
     }
 
-    /**
-     * Resolve a colour name to its RGB int (no alpha), for display in chat.
-     * Returns 0xFFA500 (orange) on error.
-     */
+    /** A colour name's RGB, with no alpha, for chat. An unknown name falls back to orange. */
     public static int getColorRgb(String name) {
         return NamedColor.getRgbOrDefault(name, 0xFFA500);
     }
 
-    /**
-     * Resolve {@link VetsConfigKeys#LEGACY_ITEM_FOREGROUND_SPRITE} to its
-     * corresponding Wynntils atlas-backed {@link Texture}.
-     *
-     * @return the matching highlight {@link Texture}; falls back to
-     *         {@link Texture#HIGHLIGHT_WYNN} on unknown values
-     */
+    /** The highlight sprite. An unknown name falls back to {@link Texture#HIGHLIGHT_WYNN}. */
     public static Texture getForegroundTexture() {
         String name = VetsConfig.getString(VetsConfigKeys.LEGACY_ITEM_FOREGROUND_SPRITE);
         if (name != null) {

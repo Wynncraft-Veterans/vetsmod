@@ -111,11 +111,7 @@ public final class OldClients {
     }
 
     /**
-     * {@link #open(RetroManifest)} under {@code root}.
-     *
-     * @param root the folder every client's folders are in
-     * @param sections the texture sections
-     * @return each client with a complete folder for its current rows
+     * {@link #open(RetroManifest)} under {@code root}, the folder every client's folders are in.
      */
     // Package-private for unit tests. See OldClientsTest.
     static Map<RetroSource, PackResources> open(Path root, TextureSections sections) {
@@ -131,11 +127,8 @@ public final class OldClients {
     }
 
     /**
-     * The clients that have rows but no folder for them yet.
-     *
-     * @param root the folder every client's folders are in
-     * @param sections the texture sections
-     * @return those clients, in {@link RetroSource} order
+     * The clients that have rows but no folder for them under {@code root} yet, in
+     * {@link RetroSource} order.
      */
     static List<RetroSource> missing(Path root, TextureSections sections) {
         List<RetroSource> missing = new ArrayList<>();
@@ -149,12 +142,8 @@ public final class OldClients {
     }
 
     /**
-     * The folder of a client's files for its current rows.
-     *
-     * @param root the folder every client's folders are in
-     * @param client the client
-     * @param hash its {@link #hash}
-     * @return {@code <root>/<version>/<hash>}
+     * The folder of a client's files for its current rows: {@code <root>/<version>/<hash>}, with
+     * its {@link #hash}.
      */
     static Path folder(Path root, RetroSource client, String hash) {
         return root.resolve(client.yamlName()).resolve(hash);

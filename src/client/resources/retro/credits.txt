@@ -125,7 +125,7 @@ or otherwise to promote the sale, use or other dealings in these Data Files or S
 prior written authorization of the copyright holder.
 
 
-Wynntils: https://wynntils.net/ and https://github.com/Wynntils/Wynntils
+Wynntils: https://wynntils.com/ and https://github.com/Wynntils/Wynntils
 
 Wynntils is licensed under the GNU Lesser General Public License v3.0 and, unless it says otherwise,
 its assets are (c) Wynntils. /wv retro reads and restyles Wynntils' textures from the player's own

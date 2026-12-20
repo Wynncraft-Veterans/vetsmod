@@ -14,66 +14,23 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.ContainerScreens;
 
 /**
- * The shape of Wynncraft's {@code "<guild>: Members"} GUI: its title, its two page buttons,
- * which slots hold player heads, and how a page button is clicked.
+ * The layout of Wynncraft's {@code "<guild>: Members"} GUI: its title, its two page buttons, which
+ * slots hold player heads, and how a page button is clicked. It mirrors Wynntils'
+ * {@code GuildMemberListContainer}; when Wynncraft changes the menu, this is the one file to check
+ * against upstream.
  *
- * <p>This is a description of the <em>layout</em>, mirroring Wynntils'
- * {@code GuildMemberListContainer}, not a bag of constants that happened to be shared. Every
- * field below is here because it says something about the menu, including
- * {@link #PREVIOUS_PAGE_SLOT} and {@link #PREVIOUS_PAGE_PATTERN}, which only
- * {@link org.wynnvets.distribute.walker.MembersListSearcher MembersListSearcher} uses — when
- * Wynncraft changes the menu, this is the one file to check against upstream.</p>
- *
- * <h2>The two screen predicates</h2>
- * <p>"Is the Members menu open?" has two answers in this package and they are not
- * interchangeable. This class supplies the title one ({@link #currentByTitle()}); the id one is
- * {@link ContainerScreens#currentWithId(int)}, called directly with each caller's own bound
- * field. Which job takes which:</p>
- *
- * <table border="1">
- *   <caption>Screen predicate by job</caption>
- *   <tr><th>Caller</th><th>Job</th><th>Predicate</th><th>Why</th></tr>
- *   <tr>
- *     <td>{@link org.wynnvets.distribute.distributor.MemberSlotPresser MemberSlotPresser}</td>
- *     <td>every press in a batch and the refresh-confirmation gate</td>
- *     <td><b>title</b></td>
- *     <td>Wynncraft refreshes the Members menu after every send, and that refresh sometimes
- *         arrives as a reopen under a <em>new</em> container id. Matching on id would
- *         fail on exactly the path this class exists to survive — see its class Javadoc, and
- *         {@code vetsmod_distribute.md} §6 point 2 for the other refresh shape.</td>
- *   </tr>
- *   <tr>
- *     <td>{@link #closeIfOpen()}</td>
- *     <td>the close at the end of a run</td>
- *     <td><b>title</b></td>
- *     <td>The run's last send may have refreshed the menu under a new id. What the close must
- *         rule out is a screen the player has opened since, not a different Members id.</td>
- *   </tr>
- *   <tr>
- *     <td>{@link org.wynnvets.distribute.walker.MembersListSearcher MembersListSearcher},
- *         {@link org.wynnvets.distribute.walker.MembersListWalker MembersListWalker}</td>
- *     <td>the scan that drives pagination</td>
- *     <td><b>id</b></td>
- *     <td>They bound an id when the menu opened, and a mismatch is their <em>signal</em> that
- *         the menu they bound is gone — the searcher rebinds on it, the walker stops the
- *         run.
- *         Matching on title would hide the very event they are testing for.</td>
- *   </tr>
- *   <tr>
- *     <td>{@link org.wynnvets.distribute.walker.MembersListSearcher MembersListSearcher}</td>
- *     <td>the re-arm fast path, and the mid-search rebind</td>
- *     <td><b>title</b></td>
- *     <td>Neither has a <em>usable</em> bound id — none yet in the fast path, and a stale
- *         one in the rebind, which is precisely what made
- *         {@link ContainerScreens#currentWithId(int)} return null and trigger it. Finding the
- *         menu again is the point.</td>
- *   </tr>
- * </table>
- *
- * <p>The tick constants the presser and the searcher own stay on those classes: they are
- * timing, not layout. So do the walker's two: its stall watchdog's, and the copy of the
- * searcher's {@code SCAN_DELAY_TICKS} that the tick-boundary fix ({@code vetsmod_distribute.md}
- * §6 point 3) uses there too.</p>
+ * <h2>Title or container id?</h2>
+ * <p>"Is the Members menu open?" has two predicates, and swapping one for the other breaks the
+ * path it exists for, because Wynncraft refreshes the menu after every send, sometimes under a new
+ * container id:</p>
+ * <ul>
+ *   <li>By title, {@link #currentByTitle()}, for a job that must survive that refresh or has no
+ *       usable id: the presser's presses and refresh check, {@link #closeIfOpen()}, and the
+ *       searcher's re-arm and rebind.</li>
+ *   <li>By id, {@link ContainerScreens#currentWithId(int)}, for the searcher's and the walker's
+ *       scans. They bound an id when the menu opened, and a mismatch is their signal that it is
+ *       gone: the searcher rebinds, the walker stops the run.</li>
+ * </ul>
  */
 public final class MembersGui {
 
@@ -92,33 +49,17 @@ public final class MembersGui {
     /** Mirrors {@code GuildMemberListContainer.PREVIOUS_PAGE_PATTERN}. */
     public static final Pattern PREVIOUS_PAGE_PATTERN = Pattern.compile("§a§lPrevious Page");
 
-    // ContainerBounds(0, 2, 4, 8) on GuildMemberListContainer — the player-head
-    // tiles are rows 0–4 × cols 2–8 of the 9-wide grid.
-    //
-    // Private on purpose. They exist only to express isTileSlot, and three
-    // separately-drifting expressions of that one predicate is the defect this
-    // class was extracted to fix. A caller that wants the area wants the
-    // predicate.
+    // GuildMemberListContainer's ContainerBounds(0, 2, 4, 8). Private because a
+    // caller that wants the area wants isTileSlot.
     private static final int BOUNDS_START_ROW = 0;
     private static final int BOUNDS_END_ROW = 4;
     private static final int BOUNDS_START_COL = 2;
     private static final int BOUNDS_END_COL = 8;
 
     /**
-     * Whether {@code slot} is one of the menu's player-head tiles — rows 0–4 × cols 2–8 of the
-     * 9-wide grid.
-     *
-     * <p>This is both the area the searcher scans for a name and the area the walker collects
-     * from, and the two page buttons are deliberately outside it: {@link #PREVIOUS_PAGE_SLOT}
-     * (10) is in column 1 and {@link #NEXT_PAGE_SLOT} (28) is in column 1 as well, so a caller
-     * that wants to react to either has to name it separately.</p>
-     *
-     * <p>Only the row/column arithmetic is checked, not the menu's size. A slot past the end
-     * of the container that happens to land in-bounds modulo 9 returns {@code true}, and
-     * {@code MembersListSearcher.onSetSlot} passes an event's slot straight through; this
-     * method does not police it. Negative slots fall out through the column check, because
-     * Java's {@code /} and {@code %} truncate toward zero. Neither is a contract — both are
-     * what the arithmetic does, and what the three copies this replaced did.</p>
+     * Whether {@code slot} is one of the menu's player-head tiles: rows 0–4 × cols 2–8 of the
+     * 9-wide grid. Both page buttons sit outside it, in column 1. Only the arithmetic is checked,
+     * not the menu's size; a negative slot is never a tile.
      */
     public static boolean isTileSlot(int slot) {
         int row = slot / 9;
@@ -155,29 +96,18 @@ public final class MembersGui {
     }
 
     /**
-     * The open Members screen by {@link #TITLE_PATTERN}, regardless of container id, or
-     * {@code null} if the screen on top is something else.
-     *
-     * <p>See the table on this class for when this is the right predicate and when
-     * {@link ContainerScreens#currentWithId(int)} is.</p>
+     * The open Members screen, found by title whatever its container id, or {@code null} if the
+     * screen on top is something else. The class Javadoc says when to match on the id instead.
      */
     public static AbstractContainerScreen<?> currentByTitle() {
         return ContainerScreens.currentWithTitle(TITLE_PATTERN);
     }
 
     /**
-     * Closes the Members menu if it is the screen on top, found by {@link #currentByTitle()},
-     * and does nothing otherwise &mdash; so it never closes a screen the player has opened since.
-     * {@code LocalPlayer.closeContainer()} sends the {@code ServerboundContainerClosePacket} for
-     * {@code player.containerMenu}, resets that menu and dismisses the screen, so the server
-     * hears the menu close and a later inventory click is not refused as one in a mismatching
-     * container.
-     *
-     * <p>Called when a single-target send ends or its search gives up
-     * ({@link DistributeCommands}), when the multi-recipient send loop runs dry, on
-     * {@code @objectives}' two early-outs, where its walk has left the menu open, when an
-     * {@code @objectives} walk stops the run with its menu still up, and when the
-     * {@link org.wynnvets.laurels.StreakCrawl StreakCrawl} walk completes.</p>
+     * Closes the Members menu if it is the screen on top ({@link #currentByTitle()}), so it never
+     * closes a screen the player has opened since. {@code LocalPlayer.closeContainer()} also sends
+     * the server a close packet, without which a later inventory click would be refused as one in
+     * a mismatching container.
      */
     public static void closeIfOpen() {
         AbstractContainerScreen<?> screen = currentByTitle();
@@ -191,19 +121,11 @@ public final class MembersGui {
     }
 
     /**
-     * Left-clicks {@code slot} in {@code containerId} iff it currently holds an item whose
-     * hover name matches {@code pattern}; returns whether the click was issued.
+     * Left-clicks {@code slot} in {@code containerId} if it holds an item whose hover name matches
+     * {@code pattern}, and returns whether it did. {@code false} means the button is not there:
+     * the last page for Next, page 1 for Previous.
      *
-     * <p>Returns {@code false} without clicking when the slot is past the end of {@code items}
-     * or when it holds something other than the page button — which is how the callers detect
-     * the end of the pages in the direction they are clicking: the last page for Next, page 1
-     * for Previous. The two cases are not distinguished, because neither caller does anything
-     * different with them. ({@code items} comes from {@code getItems()}, which also covers the
-     * player inventory, so the size check is a defensive guard: a shorter menu than expected
-     * reaches the pattern check against an inventory item instead.)</p>
-     *
-     * @param items the item list from {@code screen.getMenu().getItems()}, passed on to
-     *     {@link ContainerUtils#clickOnSlot} as the click's item context
+     * @param items the item list from {@code screen.getMenu().getItems()}
      * @param slot {@link #NEXT_PAGE_SLOT} or {@link #PREVIOUS_PAGE_SLOT}
      * @param pattern the matching {@link #NEXT_PAGE_PATTERN} or {@link #PREVIOUS_PAGE_PATTERN}
      * @param containerId the caller's bound Members container id

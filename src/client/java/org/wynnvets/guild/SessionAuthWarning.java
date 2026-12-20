@@ -13,74 +13,52 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.TickDelays;
 
 /**
- * Displays a single per-session warning in chat when the player's vetsmod
- * authentication state diverges from what they probably expect.
- *
- * <p>Four cases drive the wording:</p>
+ * Warns the player once per session, {@link #WARNING_DELAY_MS} after the first world join, when
+ * vetsmod is not authenticated and they would probably want to know:
  *
  * <ol>
- *   <li><b>Authenticated</b> — no warning.</li>
- *   <li><b>Has stored key, not verified</b> — if an auth reply rejected it, a red "your key
- *       was rejected, run ~vetsmod" warning regardless of unauth toggle; if the vets API
- *       socket is down, a yellow "couldn't verify your key" line instead; if it is up but no
- *       verdict has arrived, nothing, since the auth reply prints its own line when it
- *       lands.</li>
- *   <li><b>No stored key, in Returners</b> — show one of
- *       two warnings depending on whether unauth chat is currently allowed
- *       (server tells us via a {@code server_info} frame on outbound
- *       connect; default-true assumption while we wait for that frame).</li>
- *   <li><b>No stored key, not in Returners</b> — no warning. They'd just see noise.</li>
+ *   <li><b>Authenticated</b>: no warning.</li>
+ *   <li><b>A stored key, not verified</b>: red if the server rejected it, yellow if the socket is
+ *       down. Nothing while the verdict is still on its way, since the auth reply prints its own
+ *       line.</li>
+ *   <li><b>No key, in Returners</b>: yellow or red, depending on whether the server currently
+ *       allows unauthenticated chat.</li>
+ *   <li><b>No key, not in Returners</b>: no warning, which would only be noise.</li>
  * </ol>
- *
- * <p>The warning fires once per session, after a short delay so the
- * outbound {@code server_info} frame and the inbound auth round-trip have
- * a chance to land first.</p>
  */
 public final class SessionAuthWarning {
 
-    /** Server-reported "unauth chat is currently allowed" toggle. Defaults
-     *  to true so first-session clients (before the server_info frame
-     *  lands) get the gentler "this will be turned off soon" copy rather
-     *  than the more alarming "you can't talk" copy. Updated to the real
-     *  value as soon as the server pushes the frame. */
+    /** Whether the server says it allows unauthenticated chat. True until it has said, so that a
+     *  late frame leads to the gentler of the two texts. */
     private static volatile boolean unauthEnabled = true;
 
-    /** Once-per-session latch. Reset by {@link GuildLifecycle#reset()}. */
     private static final AtomicBoolean firedThisSession = new AtomicBoolean(false);
 
     /** Bumped by every {@link #reset()}, so a warning scheduled before a disconnect cannot
      *  fire into the next session's state. */
     private static final AtomicInteger generation = new AtomicInteger();
 
-    /** Discord URL used in warning copy — same one used elsewhere in the mod. */
     public static final String DISCORD_INVITE_URL = "https://wynnvets.org/discord";
 
-    /** How long after world join we wait before showing the warning, giving
-     *  the auth round-trip + server_info frame a chance to land. */
+    /** Gives the auth round trip and the {@code server_info} frame time to land. */
     private static final long WARNING_DELAY_MS = 5_000L;
 
     private SessionAuthWarning() {}
 
-    /**
-     * Update the cached unauth toggle from a server_info frame.
-     * Called by {@link org.wynnvets.api.V1ApiManager}'s outbound listener.
-     */
+    /** Takes the unauth toggle from a {@code server_info} frame. */
     public static void onServerInfo(boolean unauthEnabled) {
         SessionAuthWarning.unauthEnabled = unauthEnabled;
         VetsLogger.debug("server_info: unauth_enabled={}", unauthEnabled);
     }
 
-    /** Forget all transient session state (called on disconnect). */
+    /** Forgets everything about the session, on disconnect. */
     public static void reset() {
         firedThisSession.set(false);
         unauthEnabled = true;
         generation.incrementAndGet();
     }
 
-    /**
-     * Schedule the once-per-session warning to fire after a short delay.
-     * Safe to call multiple times — only the first call wins.
-     */
+    /** Schedules the warning. Only the first call of a session does anything. */
     public static void scheduleOnceForThisSession() {
         if (!firedThisSession.compareAndSet(false, true)) {
             return;
@@ -100,7 +78,6 @@ public final class SessionAuthWarning {
     }
 
     private static void fireWarningIfApplicable() {
-        // Case 1: authenticated this session — nothing to warn about.
         if (GuildStateManager.isAuthenticatedThisSession()) {
             return;
         }
@@ -108,12 +85,6 @@ public final class SessionAuthWarning {
         boolean hasKey = GuildStateManager.hasStoredAuthKey();
         boolean inReturners = GuildStateManager.isReturners();
 
-        // Case 2: a stored key, not verified. Only an auth reply that rejected it
-        // earns the "rejected" warning, shown regardless of unauth toggle — the user
-        // explicitly tried to authenticate and failed, and the path to fix it is the
-        // same in both modes. With the socket down nothing could verify it, so say
-        // that instead; connected with no verdict yet, the auth reply will print
-        // its own line when it lands.
         if (hasKey) {
             if (UnlockManager.keyRejectedByAuthAck()) {
                 String reason = UnlockManager.lastAuthFailureReason();
@@ -134,8 +105,6 @@ public final class SessionAuthWarning {
             return;
         }
 
-        // Case 3: in Returners, no key. Wording branches on the server's
-        // current unauth toggle.
         if (inReturners) {
             if (unauthEnabled) {
                 ChatUtils.sendLocalMessage(
@@ -154,14 +123,9 @@ public final class SessionAuthWarning {
             }
             return;
         }
-
-        // Case 4: not a VETS user. Stay quiet — the warning would be noise.
     }
 
-    /**
-     * {@code text} in {@code color}, followed by the clickable aqua {@link #DISCORD_INVITE_URL},
-     * so users don't have to copy-paste it. Also used by {@code InviteGate}.
-     */
+    /** {@code text} in {@code color}, followed by a clickable {@link #DISCORD_INVITE_URL}. */
     public static MutableComponent withDiscordLink(String text, ChatFormatting color) {
         MutableComponent body = Component.literal(text).withStyle(color);
         MutableComponent link =

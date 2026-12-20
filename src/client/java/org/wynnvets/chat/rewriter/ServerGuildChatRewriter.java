@@ -25,30 +25,18 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 
 /**
- * Rewrites server-originating guild chat messages: swaps the raw Wynn
- * rank pill to the client-facing display label (Steward/Returner) and,
- * for supporters, applies the animated gradient styling.
+ * Restyles a line of VETS' guild chat from the game server: the rank pill shows the mod's own label
+ * ({@link RankDisplayMap}, Steward or Returner) where that differs from the rank, and a
+ * supporter's pill is animated while this client has {@code showSupporterGlints} on.
  *
- * <p>Server guild chat messages use the {@code banner/pill} font to composite a
- * two-layer badge: <b>background glyphs</b> (aqua-coloured, forming the pill
- * shape) and <b>foreground glyphs</b> (dark-coloured text letters).</p>
+ * <p>The server's pill is two layers in the {@code banner/pill} font: aqua background glyphs and
+ * dark letters. A relabelled pill is built anew in {@link PillCodec}'s local style, which looks the
+ * same. A supporter's pill that keeps its label is the server's own, with the background layer
+ * animated.</p>
  *
- * <p>2026-07 permission restructure: expanded from the supporter-only path to also fire when a
- * decodable rank pill maps to a different display label: Strategist / Chief / Owner now render as
- * "Steward"; Recruiter / Captain render as "Returner". The pill is rebuilt client-side as a local
- * dark-on-light pill carrying the display label ({@link ChatUtils#buildFramedPill(String, Style)},
- * over {@link PillCodec#encodeLocal(String, Style)}): the same visual family as the server-native
- * pill, not the light-on-dark remote pill that WebSocket-relayed chat gets. Supporter gradients
- * still compose on top when the viewing client has {@code showSupporterGlints} on.</p>
- *
- * <p>The whole rewriter is gated on {@link GuildStateManager#isVetsGuildChat()}.
- * Wynn's pill glyphs carry no guild identity, so for an honourary member —
- * a vets community member whose in-game guild is somewhere else — every
- * line of their own guild's chat decodes to a rank this class would happily
- * relabel. Their guild's staff are not our Stewards, and their guildmates
- * don't earn a glint by sharing a channel with a vets supporter. Real vets
- * chat arrives at honourary members over the WebSocket bridge, not this
- * channel, and keeps the full treatment on that path.</p>
+ * <p>Everything is gated on {@link GuildStateManager#isVetsGuildChat()}, because the pill doesn't
+ * say whose guild it is. An honourary member's in-game guild is another one, whose staff are not
+ * our Stewards.</p>
  */
 public final class ServerGuildChatRewriter {
 
@@ -67,21 +55,13 @@ public final class ServerGuildChatRewriter {
     private ServerGuildChatRewriter() {}
 
     /**
-     * Attempts to rewrite a server guild chat message. Requires the channel
-     * to be VETS' own, then fires when either (a) the sender's raw rank maps
-     * to a different display label (Strategist/Chief/Owner → Steward,
-     * Captain/Recruiter → Returner) or (b) the sender is a supporter and this
-     * client has {@code showSupporterGlints} on.
+     * Restyles the line if the pill's label changes or the sender is a supporter.
      *
-     * @param component     the original chat Component (preserves colour info)
-     * @param messageString the plain-text form of the message
-     * @return {@code true} if rewritten (caller should cancel the original)
+     * @param component     the original chat component
+     * @param messageString its plain text
+     * @return {@code true} if it was re-displayed, so the original must be cancelled
      */
     public static boolean tryRewrite(Component component, String messageString) {
-        // Everything below this line restyles VETS' guild chat. The channel
-        // only carries the guild we're actually in, so one check up front
-        // covers the whole rewriter — and skips the component-tree walk
-        // entirely for players whose guild chat isn't ours.
         if (!GuildStateManager.isVetsGuildChat()) {
             return false;
         }
@@ -91,18 +71,12 @@ public final class ServerGuildChatRewriter {
             return false;
         }
 
-        // Decode the raw Wynn rank from the pill's PUA sequence. Only proceed
-        // if we recognise the pill — unknown pill glyphs are left untouched
-        // (they aren't guild chat we're responsible for rewriting).
         String rawRank = decodeRawRank(parsed.rankIndicator());
         if (rawRank == null) {
             return false;
         }
 
-        // Nicked players appear in chat as the nickname alone (no slash form)
-        // when they aren't running a name-revealing client mod, so the visible
-        // username won't match the supporter list.  The real username is
-        // attached as a hover event on the name span.
+        // A nicked player's line shows only the nickname, which no supporter list has.
         String lookupUsername = NickResolver.realUsernameOrFallback(component, parsed.username());
         boolean isSupporter =
                 SupportersPoller.isSupporter(lookupUsername)
@@ -113,22 +87,11 @@ public final class ServerGuildChatRewriter {
         boolean needsRemap = !displayLabel.equalsIgnoreCase(rawRank);
 
         if (!needsRemap && !isSupporter) {
-            // No display remap AND no supporter styling to apply — leave the
-            // original server-rendered message alone.
             return false;
         }
 
         MutableComponent pill;
         if (needsRemap) {
-            // Rebuild the pill in the "local" dark-on-light style — the
-            // same visual family as Wynncraft's native guild pill and
-            // the [Vetsmod] pill in /wv help. Local chat (arriving via
-            // Wynncraft's actual guild channel through the mixin) uses
-            // this style; remote chat lines (the relayed chat
-            // OutboundDisplayHandler renders as ordinary chat) still get
-            // the light-on-dark remote pill via ChatUtils.encodePillIfAscii.
-            // EncourageUpdateRewriter's rewrite of a guild-channel line
-            // takes the remote pill too.
             Style frameStyle =
                     isSupporter
                             ? ChatUtils.RANK_STYLE
@@ -139,9 +102,7 @@ public final class ServerGuildChatRewriter {
                             : ChatUtils.RANK_STYLE.withoutShadow();
             pill = ChatUtils.buildFramedPill(displayLabel, frameStyle);
         } else {
-            // No remap — supporter-only path retains the original pill's
-            // extracted background/foreground fragments so the aqua+dark
-            // two-tone rendering survives the gradient overlay.
+            // Keep the server's own fragments, for their two layers.
             List<NickResolver.FlatPart> pillFragments = extractPillFragments(component);
             if (pillFragments.isEmpty()
                     || pillFragments.stream().noneMatch(f -> isBackground(f.style()))) {
@@ -173,20 +134,9 @@ public final class ServerGuildChatRewriter {
     }
 
     /**
-     * Return the raw Wynn rank name encoded in {@code rankIndicator}, or
-     * {@code null} if it carries no pill we can read.
-     *
-     * <p>Tries the known-sequence table in {@link ChatLogger#rankMap()}
-     * first, then falls back to decoding the pill structurally with
-     * {@link PillCodec#decodeServerPill(String)}. The table is an exact
-     * match on whole sequences and so is both faster and impossible to
-     * fool; the codec covers ranks the table has never seen, which is what
-     * keeps a future Wynncraft rank from silently losing its rewrite.
-     * Anything the codec returns still passes through
-     * {@link RankDisplayMap}, so an unrecognised rank maps to itself: the line
-     * is left as the server sent it, unless the sender is a supporter and this
-     * client shows glints, in which case the supporter path rebuilds the line
-     * around a gradient copy of the original pill.</p>
+     * The raw rank the line's pill spells, or {@code null} if there is no pill we can read: the
+     * table of known pills ({@link ChatLogger#rankMap()}) first, then
+     * {@link PillCodec#decodeServerPill(String)}, so a rank Wynncraft adds later still decodes.
      */
     private static String decodeRawRank(String rankIndicator) {
         for (Map.Entry<String, String> entry : ChatLogger.rankMap().entrySet()) {
@@ -200,11 +150,8 @@ public final class ServerGuildChatRewriter {
     // ── Pill fragment extraction ──────────────────────────────────────
 
     /**
-     * Walks the Component tree depth-first and collects every leaf whose
-     * resolved style uses the {@code banner/pill} font.  This correctly
-     * separates the pill fragments (both background and foreground layers)
-     * from the guild badge ({@code chat/prefix}) and the username/message
-     * (default font).
+     * The leaves in the {@code banner/pill} font, which are the pill's two layers: the badge is in
+     * {@code chat/prefix}, and the name and message are in the default font.
      */
     private static List<NickResolver.FlatPart> extractPillFragments(Component root) {
         List<NickResolver.FlatPart> all = new ArrayList<>();
@@ -233,12 +180,9 @@ public final class ServerGuildChatRewriter {
     }
 
     /**
-     * Builds a pill component from the extracted fragments.
-     *
-     * <p>Background fragments (aqua-coloured) are marked with the animation sentinel colour so that
-     * {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin} can animate them.
-     * Foreground fragments (dark-coloured letters) are kept dark so the text remains legible
-     * against the gradient background.</p>
+     * Rebuilds the server's pill with its background layer in the animation marker colour, which
+     * {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin} animates. The
+     * letters stay dark.
      */
     private static MutableComponent buildGradientPill(List<NickResolver.FlatPart> fragments) {
         if (fragments.isEmpty()) {
@@ -249,9 +193,6 @@ public final class ServerGuildChatRewriter {
 
         for (NickResolver.FlatPart frag : fragments) {
             if (isBackground(frag.style())) {
-                // Mark background fragments with the animation sentinel.
-                // AnimatedChatMixin will replace this with animated gradient
-                // colours at render time.
                 result.append(
                         Component.literal(frag.text())
                                 .setStyle(
@@ -259,7 +200,6 @@ public final class ServerGuildChatRewriter {
                                                 TextColor.fromRgb(
                                                         AnimatedGradientSequence.MARKER_COLOR))));
             } else {
-                // Foreground letters — keep dark
                 result.append(Component.literal(frag.text()).setStyle(DARK_FG_STYLE));
             }
         }

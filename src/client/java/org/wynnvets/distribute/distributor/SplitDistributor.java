@@ -11,58 +11,25 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.distribute.DistributeRuns;
 
 /**
- * Implements {@code /wv distribute @split <resource> <count>}: divides
- * {@code <count>} three ways and chains the existing pool dispatchers
- * &mdash; {@link GraidsDistributor}, {@link ObjectivesDistributor},
- * {@link RandomDistributor} &mdash; one after the other, each with
- * its third of the total.
+ * {@code /wv distribute @split <resource> <count>}: gives each of the three pools a third of
+ * {@code <count>}, the remainder going to random pools, and runs them one after another.
  *
- * <h2>Split arithmetic</h2>
- * <p>Each pool gets {@code count / 3} as a floor. The remainder
- * ({@code count % 3}, either 0, 1, or 2) is distributed by shuffling
- * the three pool indices and bumping the first {@code remainder} by
- * +1, matching the "random modulo" convention used by
- * {@link ObjectivesDistributor} and {@link GraidsDistributor}.</p>
+ * <p>The order is fixed: {@link GraidsDistributor}, {@link ObjectivesDistributor}, then
+ * {@link RandomDistributor}. The graids phase reads the guild log, which keeps only the 100 or so
+ * newest entries, and aspect sends add entries of their own, so a phase run before it would push
+ * graid records out.</p>
  *
- * <h2>Phase ordering</h2>
- * <p>Phases run in a fixed sequence: {@code @graids} &rarr;
- * {@code @objectives} &rarr; {@code @random}. {@code @graids} must
- * run first because it scans the guild log for raid completions, and
- * Wynncraft caps that log at ~100 most-recent entries &mdash;
- * distributing aspects (or anything else that emits log entries) first
- * would push graid records off the back of the window. Which pools
- * receive the {@code count % 3} remainder <em>is</em> randomised via the
- * shuffle above, so the operator can't choose them.</p>
- *
- * <h2>Pool failures</h2>
- * <p>Each underlying dispatcher invokes its {@code onComplete}
- * callback on its own no-recipient and roster-failure exits, so a pool
- * that finds no recipients (empty graid log, no objective completers)
- * doesn't stall the chain. The next phase starts about
- * {@link #PHASE_DELAY_TICKS} after the previous reports done. A phase
- * that stops (it lost its menu or stalled) or is refused (a precondition
- * unmet, such as {@code @graids} without Wynntils' Custom Guild Log Screen)
- * does not report, by design, and the whole chain ends with it. Every phase
- * either reports done, stops or refuses ({@code vetsmod_distribute.md}
- * §7).</p>
- *
- * <h2>Skipping zero-count phases</h2>
- * <p>For very small {@code count} values (e.g. {@code 1} or {@code 2}),
- * some pools end up with 0 rewards. Those phases are skipped entirely
- * &mdash; no menu opens just to send nothing &mdash; by pre-collapsing
- * them at chain-build time.</p>
+ * <p>A pool with nothing to give is skipped without opening a menu, and one that finds nobody to
+ * send to still starts the next. A phase that stops or is refused ends the whole chain
+ * ({@code vetsmod_distribute.md} §7).</p>
  */
 public final class SplitDistributor {
 
     private static final Random RNG = new Random();
 
-    /** Settle gap. Belt-and-braces on top of
-     *  {@code Handlers.Command.queueCommand}'s built-in 7-tick command
-     *  spacing: a short scheduler delay before each objectives or random
-     *  phase starts. A phase that ends on the Members menu closes it
-     *  through {@link org.wynnvets.distribute.MembersGui#closeIfOpen()
-     *  MembersGui.closeIfOpen()}, which sends the server a close packet;
-     *  the gap also gives that packet time to land. */
+    /** Gap before an objectives or random phase starts, on top of Wynntils' own 7-tick command
+     *  spacing: it gives the close packet of a phase that ended on the Members menu time to
+     *  land. */
     private static final int PHASE_DELAY_TICKS = 10;
 
     private SplitDistributor() {}
@@ -85,12 +52,9 @@ public final class SplitDistributor {
                                         + " @random")
                         .withStyle(ChatFormatting.AQUA));
 
-        // Chain backwards so each phase's onComplete closure already
-        // knows the next phase to run. Pools with count == 0 collapse
-        // into their successor's runnable directly, avoiding a wasted
-        // menu open. Each non-empty objectives or random phase is wrapped
-        // in a settle delay (see PHASE_DELAY_TICKS), even when an empty
-        // graids pool makes it the first to run; the graids phase is not.
+        // Chained backwards, so each phase already knows its successor. An empty
+        // pool collapses into its successor's runnable. The gap goes before every
+        // objectives or random phase, even one that runs first.
         final Runnable terminal =
                 () -> {
                     ChatUtils.sendLocalMessage(
@@ -124,11 +88,8 @@ public final class SplitDistributor {
         graidsPhase.run();
     }
 
-    /** Wraps {@code body} in a {@link #PHASE_DELAY_TICKS}-tick scheduler
-     *  call, so the phase starts about that long after it is invoked &mdash;
-     *  normally from the previous phase's {@code onComplete} &mdash; unless a
-     *  disconnect came since the run read {@code generation}
-     *  ({@link DistributeRuns#fenced}). */
+    /** Wraps {@code body} to start {@link #PHASE_DELAY_TICKS} after the wrapper is run, unless a
+     *  disconnect has come since {@code generation} was read. */
     private static Runnable delayed(int generation, Runnable body) {
         return () ->
                 Managers.TickScheduler.scheduleLater(
@@ -136,9 +97,8 @@ public final class SplitDistributor {
     }
 
     /**
-     * Splits {@code count} into three pools — [@graids, @objectives,
-     * @random] — each getting {@code count / 3} as a floor and
-     * the {@code count % 3} remainder awarded to a random subset.
+     * Splits {@code count} over the pools, in the order graids, objectives, random: a third each,
+     * with the remainder going to random pools.
      */
     // Package-private for unit tests. See SplitDistributorTest.
     static int[] splitCount(int count) {

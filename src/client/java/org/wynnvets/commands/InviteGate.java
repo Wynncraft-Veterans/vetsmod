@@ -30,64 +30,46 @@ import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
 
 /**
- * Pre-dispatch gate for {@code /gu invite} and {@code /guild invite}.
+ * Checks a target before a Returners member's {@code /gu invite} or {@code /guild invite} goes out.
  *
- * <p>Only fires for Returners members — vets-mod users in other guilds
- * (waitlist, honourary, etc.) get pass-through behaviour because they
- * have no guild-invite permission server-side.</p>
+ * <p><b>Non-staff</b> are refused a target who is blocklisted, joined Wynncraft in 2020 or later,
+ * or has no readable join date, always with the same {@link #GENERIC_REJECTION} line, so the
+ * refusal doesn't say which. They never learn more than that from temporary-server either: it gives
+ * them only a verdict ({@link MembershipSnapshot#getMayInvite()}), and only to an authenticated
+ * session of tier {@code member}, so {@link #entryVerdict} stops anyone else first. When the
+ * open slots are needed for the waitlist, they are asked to send the target there.</p>
  *
- * <p>For <b>non-staff</b> Returners members the gate blocks with the one
- * {@link #GENERIC_REJECTION} line when the target is dazebot-blocklisted,
- * joined Wynncraft on or after 2020, or has no readable first-join date,
- * and asks them to route the target through the waitlist instead when the
- * guild is so full that the next slot is reserved for the waitlist queue.
- * Without a Wynncraft profile it checks only the blocklist, for staff and
- * non-staff alike: a listed target is refused in red with no bypass button,
- * and anyone else is invited after a yellow warning. A non-staff session gets
- * only an invite verdict from temporary-server
- * ({@link MembershipSnapshot#getMayInvite()}), never the blocklist itself,
- * and every non-staff refusal prints the same line, so the refusal does not
- * say which check failed. temporary-server answers that verdict only to an
- * authenticated session of tier {@code member}, so {@link #entryVerdict} stops
- * anyone else up front: {@link #STILL_CHECKING} while a key, or the member tier after a
- * Returners join, may still be on its way, otherwise {@link #UNAUTHENTICATED}, with a link to
- * the Discord invite.</p>
+ * <p><b>Staff</b>, by {@link GuildStateManager#isConfirmedStaff()}, see the exact reason and an
+ * {@code [Invite anyway]} button, and skip the slot check.</p>
  *
- * <p>For <b>staff</b> (confirmed-staff via the vetsmod token) the gate
- * surfaces the exact reason and, when the target has a Wynncraft profile,
- * offers a clickable {@code /wv invite-force <name>} bypass. The slot-pressure check is
- * skipped for staff entirely — they're trusted to make the call.</p>
- *
- * <p>Name → UUID resolution runs through {@link PlayerLookup}, which
- * tries Wynncraft / temporary-server / PlayerDB / Ashcon / Mojang
- * Services / Mojang legacy in that order. If a Mojang host says no such
- * profile, or no source fails transiently and at least one returns a
- * definite 404, the gate blocks with a "no such player" message; if no
- * source hits otherwise (one failed transiently, or none gave any answer)
- * it fails open (dispatches the invite anyway with a warning).</p>
+ * <p>The gate fails open when nothing could be looked up: if no provider of {@link PlayerLookup}
+ * answers for the name, or Wynncraft gives no profile for it, the invite goes out with a yellow
+ * warning. The blocklist still applies in the second case, to staff too and with no button. It
+ * fails closed on a name that doesn't exist, and when temporary-server gives no snapshot.</p>
  */
 public final class InviteGate {
 
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
 
-    /** Players who joined Wynncraft on or after this date do not qualify
-     *  under the "vet" criterion (legacy account requirement). */
+    /** A player who joined Wynncraft on or after this date is not a veteran. */
     private static final LocalDate VET_JOIN_CUTOFF = LocalDate.of(2020, 1, 1);
 
     /** Every non-staff refusal, whichever check failed, so it does not reveal the blocklist. */
     private static final String GENERIC_REJECTION =
             "This user is not eligible to join the guild, ask a Steward.";
 
-    /** A non-staff player temporary-server will not answer and who is not about to be (no key
-     *  stored, the stored one rejected, or authenticated without the member tier). Printed in red
-     *  with {@link SessionAuthWarning#withDiscordLink}'s link after it. */
+    /**
+     * Shown to a non-staff player whom temporary-server will not answer, with nothing pending that
+     * could change it. {@link SessionAuthWarning#withDiscordLink} adds the link.
+     */
     private static final String UNAUTHENTICATED =
             "Unable to handle /gu invite: vetsmod is running unauthenticated."
                     + " For more details, use ~vetsmod in #bot-commands on vetscord.";
 
-    /** A non-staff player whose stored key has not been confirmed yet (its ack is pending, or the
-     *  last check failed transiently), or an authenticated non-member while a Returners join's
-     *  re-auth is in progress; the same line {@code /wv list world} prints. */
+    /**
+     * Shown to a non-staff player whose key, or member tier, may still be confirmed. The same line
+     * as {@code /wv list world}'s.
+     */
     private static final String STILL_CHECKING =
             "We are still checking your permissions, please retry in a moment.";
 
@@ -102,10 +84,8 @@ public final class InviteGate {
     private InviteGate() {}
 
     /**
-     * Entry point: runs the gate for {@code target}. On allow, dispatches
-     * {@code /gu invite <target>} via the local game connection. On
-     * block, renders an explanation in chat. On staff warn, renders the
-     * reason plus a clickable override.
+     * Runs the gate for {@code target}, then sends {@code /gu invite}, or says in chat why not.
+     * Returns at once; the lookups run in the background.
      */
     public static void checkInvite(String target) {
         if (target == null || target.isBlank()) return;
@@ -142,21 +122,17 @@ public final class InviteGate {
                                                 + "', check spelling?");
                                 return;
                             }
-                            // ALL_PROVIDERS_TRANSIENT / INPUT_INVALID — fail open: every UUID
-                            // source we tried was either down or rate-limited, so we can't
-                            // verify the cutoff but the player almost certainly exists. Let
-                            // the server make the final call.
+                            // Every source was down or rate-limited. The player most likely
+                            // exists, so let the server decide.
                             failOpenInvite(target);
                         });
     }
 
     /**
-     * Sends {@code /gu invite <target>} with every vetsmod-side check
-     * skipped, via {@link GuildChatDispatcher#sendCommandBypassed}, which
-     * makes the dispatcher's intercept pass it through so this won't
-     * re-trigger {@link #checkInvite}. The entry point for
-     * {@code /wv invite-force}, and also this class's own allow and
-     * fail-open paths.
+     * Sends {@code /gu invite <target>} with none of these checks: {@code /wv invite-force}, and
+     * this class's own allowed invites. It goes out through
+     * {@link GuildChatDispatcher#sendCommandBypassed}, so it doesn't come back to
+     * {@link #checkInvite}.
      */
     public static void forceDispatch(String target) {
         GuildChatDispatcher.sendCommandBypassed("gu invite " + target);
@@ -168,9 +144,7 @@ public final class InviteGate {
         UUID uuid = lookup.uuid();
         String canonical = lookup.canonicalName() != null ? lookup.canonicalName() : target;
 
-        // Reuse the cascade's attached Wynncraft profile when the Wynncraft
-        // provider was the one that hit; otherwise issue a secondary fetch
-        // by UUID. Same pattern for the membership snapshot.
+        // The lookup may already hold the profile or the snapshot, if their provider answered it.
         CompletableFuture<User> wynnFuture =
                 lookup.wynnProfile() != null
                         ? CompletableFuture.completedFuture(lookup.wynnProfile())
@@ -211,12 +185,7 @@ public final class InviteGate {
         String displayName =
                 (wynn != null && wynn.getUsername() != null) ? wynn.getUsername() : canonicalName;
 
-        // Snapshot null = internal WS infrastructure failure (temporary-server
-        // unreachable, socket lost or no reply in time, ack drained on
-        // disconnect, etc.). Distinct from the
-        // upstream-UUID-source failure that triggered the failOpenInvite path
-        // above. Keep the existing safety-block here. A staff snapshot must
-        // carry the Discord blob; a member's invite verdict never does.
+        // temporary-server gave no usable answer, so the blocklist can't be checked.
         if (!snapshotUsable(snap, isStaff)) {
             renderError(
                     "Could not get enough info on '"
@@ -226,13 +195,9 @@ public final class InviteGate {
                             + (isStaff ? " Use /wv invite-force to override." : ""));
             return;
         }
-        // Wynncraft profile null after secondary fetch — we got a UUID from a
-        // non-Wynncraft provider but Wynncraft itself didn't reply. The
-        // membership snapshot still gates against the blocklist, checked first;
-        // anyone else is invited with a warning, since the vet-cutoff check
-        // can't run.
+        // Another provider knew the name but Wynncraft didn't answer for it, so the join date
+        // can't be checked.
         if (wynn == null) {
-            // Blocklist is still authoritative even without a Wynn profile.
             if (snap.blocksInvite()) {
                 renderError(
                         isStaff
@@ -258,9 +223,8 @@ public final class InviteGate {
 
         boolean blocked = snap.blocksInvite();
 
-        // firstJoin may be hidden by Wynncraft privacy; treat hidden as a
-        // soft "we can't verify they're a vet" -> staff get warn, non-staff
-        // get blocked. (Non-vets shouldn't be invited blind.)
+        // The player can hide the join date. That counts as not verified: staff get a warning,
+        // non-staff are refused.
         String firstJoinText = wynn.getFirstJoinDate();
         LocalDate firstJoin = null;
         if (firstJoinText != null) {
@@ -303,7 +267,6 @@ public final class InviteGate {
             }
         }
 
-        // All gates passed -> dispatch the original /gu invite to the server.
         dispatchChecked(typed, displayName);
     }
 
@@ -316,14 +279,7 @@ public final class InviteGate {
         }
     }
 
-    /**
-     * Fail-open path: every UUID provider failed transiently (Mojang
-     * rate-limited, Wynncraft 5xx, etc.), so we can't run the gate. Dispatch
-     * the invite anyway with a yellow warning so staff know to verify
-     * manually once sources recover. Per the cascade design, this should be
-     * rare — Wynncraft alone has historically been resilient even when
-     * Mojang isn't.
-     */
+    /** Sends the invite unchecked, with a yellow warning, when no lookup provider answered. */
     private static void failOpenInvite(String target) {
         McUtils.mc()
                 .execute(
@@ -341,14 +297,12 @@ public final class InviteGate {
     // ── Render helpers ──────────────────────────────────────────────────
 
     /**
-     * Whether a Returners player's invite may go to the lookup, and if not, which line they get.
-     * Confirmed staff always proceed. Otherwise temporary-server answers only an authenticated
-     * session of tier {@code member}: an unauthenticated player with a stored, unrejected key is
-     * still being checked ({@link #STILL_CHECKING}), one with no key or a rejected key is
-     * {@link EntryVerdict#UNAUTHENTICATED}, and an authenticated player of another tier (waitlist,
-     * honourary, other) is still being checked while {@code reauthDue} says a Returners join's
-     * re-auth is in progress ({@link GuildStateManager#isReturnersReauthDue()}), else
-     * unauthenticated.
+     * Whether a Returners member's invite may go on to the lookup, or which line they get instead.
+     *
+     * <p>Confirmed staff and an authenticated member proceed. Anyone else waits
+     * ({@link #STILL_CHECKING}) while a stored key has not been rejected, or, when authenticated
+     * under another tier, while {@code reauthDue} says the re-auth after joining Returners is in
+     * progress ({@link GuildStateManager#isReturnersReauthDue()}). Otherwise they need a key.</p>
      */
     // Package-private for unit tests. See InviteGateTest.
     static EntryVerdict entryVerdict(
@@ -368,15 +322,16 @@ public final class InviteGate {
         return reauthDue ? EntryVerdict.STILL_CHECKING : EntryVerdict.UNAUTHENTICATED;
     }
 
-    /** Whether an unauthenticated player's stored key may still be confirmed: one is stored and
-     *  no auth ack has rejected it. Otherwise the player needs a key. */
+    /** Whether a stored key may still be confirmed: no auth ack has rejected it. */
     // Package-private for unit tests. See InviteGateTest.
     static boolean keyStillChecking(boolean hasStoredKey, boolean keyRejected) {
         return hasStoredKey && !keyRejected;
     }
 
-    /** Whether the membership snapshot can drive the gate: present, and for staff carrying the
-     *  Discord blob of a full snapshot. A member's invite verdict has none and is enough. */
+    /**
+     * Whether the snapshot can decide. Staff need the full one, which carries the Discord blob; a
+     * member's invite verdict never does.
+     */
     // Package-private for unit tests. See InviteGateTest.
     static boolean snapshotUsable(MembershipSnapshot snap, boolean isStaff) {
         return snap != null && (!isStaff || snap.getDiscord() != null);

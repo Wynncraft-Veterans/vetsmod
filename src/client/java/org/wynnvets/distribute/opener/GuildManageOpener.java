@@ -19,43 +19,23 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.ContainerScreens;
 
 /**
- * Opens sub-views of the Guild Management GUI by sending
- * {@code /guild manage} and clicking the right tile in the resulting
- * {@code "<guild>: Manage"} menu.
+ * Opens the Guild Management GUI's Members or Guild Log view: sends {@code /guild manage}, then
+ * clicks the right tile in the {@code "<guild>: Manage"} menu.
  *
- * <h2>Members path</h2>
- * <p>{@link #openManageMembers()} intercepts the Manage menu in
- * {@link MenuEvent.MenuOpenedEvent.Pre} (so the Manage GUI never
- * visually flashes), creates a synthetic empty container, and sends a
- * left-click on {@link #MEMBERS_SLOT} (the top-left "Manage Members"
- * key icon). Mirrors Wynntils' {@code GuildBankHotkeyFeature} approach.</p>
+ * <ul>
+ *   <li>{@link #openManageMembers()} cancels the Manage menu in
+ *       {@link MenuEvent.MenuOpenedEvent.Pre}, so it never flashes up, and clicks the fixed
+ *       {@link #MEMBERS_SLOT}, as Wynntils' {@code GuildBankHotkeyFeature} does.</li>
+ *   <li>{@link #openGuildLog()} lets the Manage menu render and finds the Guild Log tile by its
+ *       hover name, because its slot is not fixed: Wynntils hard-codes none, and Wynncraft has
+ *       moved the Manage tiles before. It does not send {@code /guild log}, which Wynncraft drops
+ *       shortly after a menu close ({@code vetsmod_distribute.md} §6 point 1).</li>
+ * </ul>
  *
- * <h2>Log path</h2>
- * <p>{@link #openGuildLog()} can't use the Pre-cancel trick because the
- * Guild Log tile's slot index isn't hardcoded anywhere in Wynntils and
- * Wynncraft has been known to shift the Manage GUI layout. Instead the
- * Manage menu is allowed to render, {@link ContainerSetContentEvent.Post}
- * populates the items, the tile whose hover-name matches Wynntils'
- * {@code "§7§lGuild Log"} pattern is found dynamically, and a
- * left-click is dispatched on its slot.</p>
- *
- * <p>Why not just {@code /guild log}? Empirically Wynncraft drops
- * {@code /guild log} sent shortly after a menu close (even via the
- * chat field): the server requires the player to be in a "clean"
- * session state that {@code /guild manage} doesn't. Going through
- * Manage&rarr;click reuses the only command we know is reliable.</p>
- *
- * <h2>No outcome is reported</h2>
- * <p>Neither open method reports whether it worked: both are
- * {@code void}, with no callback. This class records a failed open at
- * most as a debug line; a Manage menu with no Guild Log tile is closed
- * again. An arm survives other menus opening in between, and
- * expires {@link #ARM_TTL_MS} after the open call if its
- * {@code /guild manage} goes unanswered. A caller
- * learns of failure only downstream &mdash; from the searcher's watchdog,
- * the Members walker's stall watchdog or the log walker's overall cap
- * &mdash; and none of those disarms a live arm here; only a disconnect does, through
- * {@link #cancel()}.</p>
+ * <p>Neither reports whether it worked. A caller learns of a failed open from its own timeout (the
+ * searcher's watchdog, the Members walker's or the log walker's), and none of those disarms the
+ * arm here: it waits, through any other menus, until a Manage menu opens, {@link #ARM_TTL_MS} has
+ * passed or {@link #cancel()} is called on a disconnect.</p>
  */
 public final class GuildManageOpener {
 
@@ -83,12 +63,8 @@ public final class GuildManageOpener {
 
     private static final GuildManageOpener INSTANCE = new GuildManageOpener();
 
-    /** What we're trying to navigate to, or null. {@code MEMBERS} is
-     *  consumed by the next Manage menu's {@code MenuOpenedEvent.Pre}; other
-     *  menus pass through and leave it armed. {@code LOG} is cleared once a
-     *  Manage menu's content has been scanned. Either expires
-     *  {@link #ARM_TTL_MS} after the open call that set it, checked when the
-     *  next menu opens. */
+    /** What we're navigating to, or {@code null}. {@code MEMBERS} is consumed by the next Manage
+     *  menu to open, {@code LOG} once such a menu's content has been scanned. */
     private static volatile Target target = null;
 
     /** {@link System#nanoTime()} when {@link #target} was last set. */
@@ -99,13 +75,8 @@ public final class GuildManageOpener {
 
     private GuildManageOpener() {}
 
-    /**
-     * Registers this opener with the Wynntils event bus. Must be called after Wynntils' entrypoint
-     * has run {@code WynntilsMod.init} &mdash; {@code WynntilsMod.registerEventListener} needs the
-     * event bus that it creates &mdash; so it must stay in
-     * {@link org.wynnvets.VetsmodClient#onClientStarted() VetsmodClient.onClientStarted()}, the
-     * {@code ClientLifecycleEvents.CLIENT_STARTED} phase (or later), where it is registered today.
-     */
+    /** Registers this opener on Wynntils' event bus, which exists from
+     *  {@link org.wynnvets.VetsmodClient#onClientStarted() VetsmodClient.onClientStarted()} on. */
     public static void register() {
         WynntilsMod.registerEventListener(INSTANCE);
         VetsLogger.debug("Registered GuildManageOpener on Wynntils event bus");
@@ -121,17 +92,8 @@ public final class GuildManageOpener {
         OutboundCommand.dropQueued("guild manage");
     }
 
-    /**
-     * Sends {@code /guild manage} and arms the Pre-intercept: the next
-     * Manage menu to open within {@link #ARM_TTL_MS} consumes the arm, is
-     * cancelled and has {@link #MEMBERS_SLOT} auto-clicked, transitioning
-     * straight to the Members GUI.
-     *
-     * <p>Routes through {@link OutboundCommand#queueFront(String)} so the
-     * command sits at the head of Wynntils' rate-limited outbound queue.
-     * It still respects the 7-tick spacing, but runs ahead of anything
-     * already queued there &mdash; see {@link OutboundCommand} for why.</p>
-     */
+    /** Sends {@code /guild manage}, ahead of anything queued ({@link OutboundCommand}), and arms
+     *  the intercept that goes straight on from the Manage menu to the Members menu. */
     public static void openManageMembers() {
         target = Target.MEMBERS;
         armedAtNanos = System.nanoTime();
@@ -139,14 +101,8 @@ public final class GuildManageOpener {
         OutboundCommand.queueFront("guild manage");
     }
 
-    /**
-     * Sends {@code /guild manage} and arms the post-render scan so the
-     * next Manage menu within {@link #ARM_TTL_MS} auto-clicks the Guild Log tile (whichever slot
-     * holds the {@code §7§lGuild Log} item), transitioning to the Log
-     * GUI. Used by {@link org.wynnvets.distribute.distributor.GraidsDistributor GraidsDistributor}.
-     *
-     * <p>Same front-of-queue routing as {@link #openManageMembers()}.</p>
-     */
+    /** Sends {@code /guild manage}, ahead of anything queued ({@link OutboundCommand}), and arms
+     *  the scan that clicks the Manage menu's Guild Log tile. */
     public static void openGuildLog() {
         target = Target.LOG;
         armedAtNanos = System.nanoTime();
@@ -166,8 +122,6 @@ public final class GuildManageOpener {
 
     @SubscribeEvent
     public void onMenuOpenPre(MenuEvent.MenuOpenedEvent.Pre event) {
-        // Only the Members path uses the Pre intercept (hardcoded slot 0).
-        // The Log path can't because the log tile's slot isn't fixed.
         if (!armLive() || target != Target.MEMBERS) return;
 
         StyledText title = StyledText.fromComponent(event.getTitle());

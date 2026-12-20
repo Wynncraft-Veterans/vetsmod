@@ -13,31 +13,17 @@ import org.wynnvets.retro.manifest.RetroPart;
  * The legacy-item slot highlight: a configurable background gradient with a sprite drawn over
  * it, sized to a 16&times;16 slot.
  *
- * <p>Two render paths call it, differing only in where the coordinates come from:
- * {@link org.wynnvets.mixin.client.legacy.LegacyHotbarMixin LegacyHotbarMixin} for the in-game
- * HUD hotbar (raw ints from the mixin's injected parameters), and
- * {@link org.wynnvets.listeners.LegacyHighlightEventListener LegacyHighlightEventListener} for
- * inventory and container screens, through Wynntils' {@code SlotRenderEvent.Pre}
- * ({@code itemX} / {@code itemY}). It takes {@code (int x, int y)} rather than a
- * {@code Slot} because the mixin has only the ints, and a {@code Slot} parameter would pull
- * {@code net.minecraft.world.inventory.Slot} into a {@code Gui} mixin.</p>
- *
- * <p>The guard is part of the method, so callers add none of their own:
- * {@link LegacyItemHandler#isLegacyItem} also covers the config check (it opens on
- * {@code LEGACY_ITEM_HIGHLIGHTING}), and the empty-stack check runs first as the cheaper of
- * the two.</p>
+ * <p>Two render paths call it:
+ * {@link org.wynnvets.mixin.client.legacy.LegacyHotbarMixin LegacyHotbarMixin} for the HUD
+ * hotbar, and {@link org.wynnvets.listeners.LegacyHighlightEventListener
+ * LegacyHighlightEventListener} for inventory and container screens. The guards are in here, so
+ * the callers add none: {@link LegacyItemHandler#isLegacyItem} also covers the
+ * {@code legacyItemHighlighting} setting.</p>
  *
  * <p>While the retro pack is live with its {@code highlights} part on
  * ({@link RetroModeManager#isPartLive}) the highlight is only an
  * outlined circle, in the configured foreground colour: no gradient, and
  * the player's saved style is left alone.</p>
- *
- * <p>There is no unit test, and none is possible: both draw statements need a live
- * {@link GuiGraphicsExtractor}; one of them also needs Wynntils' {@link RenderUtils} and
- * {@link CustomColor}, which are {@code modCompileOnly} and so absent from the test runtime
- * classpath; and the guards take an {@link ItemStack}, which nothing under {@code src/test}
- * can construct without the Minecraft bootstrap. It is checked in game, on a legacy item in
- * the hotbar and the same item in an inventory slot.</p>
  */
 public final class LegacyHighlightPainter {
 

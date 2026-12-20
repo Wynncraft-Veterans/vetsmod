@@ -19,13 +19,7 @@ final class ComponentDumps {
 
     private ComponentDumps() {}
 
-    // ── Component serialization and helpers ──────────────────────────
-    //
-    // componentToJson renders a Component as a JSON tree, and
-    // formatComponentWithCodes/appendFormatted as a string with a §[colour]
-    // marker per coloured node. toCodepointString is a general helper that
-    // also sits here.
-
+    /** A component as a JSON tree: its text, its own contents, its style if any, its siblings. */
     static JsonObject componentToJson(Component comp) {
         JsonObject obj = new JsonObject();
         obj.addProperty("text", comp.getString());
@@ -70,6 +64,10 @@ final class ComponentDumps {
         return obj;
     }
 
+    /**
+     * A component's literal text as one string, with a {@code §[colour]} marker before each node
+     * that sets a colour. Contents that are not a literal are left out.
+     */
     static String formatComponentWithCodes(Component comp) {
         StringBuilder sb = new StringBuilder();
         appendFormatted(sb, comp);
@@ -91,6 +89,7 @@ final class ComponentDumps {
         }
     }
 
+    /** The codepoints of a text, as {@code U+0041 U+0042}. */
     static String toCodepointString(String text) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < text.length(); ) {

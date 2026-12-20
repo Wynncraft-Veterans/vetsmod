@@ -21,22 +21,17 @@ final class AnniOnboardingBlocks {
 
     private AnniOnboardingBlocks() {}
 
-    /** The not-announced vets-user registration block under the prediction — two shapes
-     *  depending on the snapshot's {@code registration} field, and none for a player with
-     *  roles, whose roles ride on the link line ({@link #vetsNotAnnouncedRoles}).
+    /** The registration block under the prediction, for a vets user:
      *
      *  <ul>
-     *    <li><b>Unregistered</b> — no registration, or one not marked
-     *        registered. vets-anni marks a registration registered only
-     *        when the player holds a role capability, so a player with
-     *        none lands here; a player with no AnniPlayer row gets no
-     *        snapshot at all. Red prose nudging them to choose their roles
-     *        on anni.wynnvets.org/me.</li>
-     *    <li><b>Fill-only</b> — registered but no specific role
-     *        capabilities, which vets-anni does not send today.
-     *        Multi-line gold/grey explainer about how fill slots work +
-     *        a click-through to claim a role.</li>
-     *    <li><b>Has roles</b> — {@code null}: nothing under the prediction.</li>
+     *    <li><b>Unregistered</b>: prose that nudges them to choose their roles on
+     *        anni.wynnvets.org/me. vets-anni marks a registration registered only when it holds a
+     *        role, so a player without any lands here too. A player vets-anni doesn't know at all
+     *        gets no snapshot.</li>
+     *    <li><b>Fill-only</b>, registered without a specific role: an explainer about fill slots
+     *        with a link to claim a role. vets-anni does not send this today.</li>
+     *    <li><b>Has roles</b>: {@code null}. They are on the link line
+     *        ({@link #vetsNotAnnouncedRoles}).</li>
      *  </ul> */
     static MutableComponent vetsNotAnnouncedRegistrationBlock(AnniSnapshot snapshot) {
         if (showsUnregisteredNudge(snapshot)) {
@@ -48,18 +43,15 @@ final class AnniOnboardingBlocks {
         return null;
     }
 
-    /** Whether {@link #vetsNotAnnouncedRegistrationBlock} is the unregistered nudge: no
-     *  registration, or one not marked registered. The nudge carries its own
-     *  anni.wynnvets.org/me link, so the not-announced render then leaves out the dashboard link
-     *  line above it. */
+    /** Whether {@link #vetsNotAnnouncedRegistrationBlock} is the unregistered nudge. It has its own
+     *  anni.wynnvets.org/me link, so the render then leaves out the dashboard link line. */
     static boolean showsUnregisteredNudge(AnniSnapshot snapshot) {
         AnniSnapshot.Registration reg = snapshot.registration();
         return reg == null || !reg.registered();
     }
 
-    /** The {@code Eligible Roles} line for a registered vets user with roles, which the
-     *  not-announced render puts beside the dashboard link; {@code null} for anyone else, who
-     *  gets {@link #vetsNotAnnouncedRegistrationBlock} under the prediction instead. */
+    /** The {@code Eligible Roles} line, shown beside the dashboard link, or {@code null} for a
+     *  player without roles. */
     static MutableComponent vetsNotAnnouncedRoles(AnniSnapshot snapshot) {
         AnniSnapshot.Registration reg = snapshot.registration();
         if (reg == null || !reg.registered() || reg.roles().isEmpty()) {
@@ -72,9 +64,7 @@ final class AnniOnboardingBlocks {
     private static MutableComponent fillOnlyExplainerBlock() {
         Style yellowBoldItalic =
                 Style.EMPTY.withColor(ChatFormatting.YELLOW).withBold(true).withItalic(true);
-        // Lines 2 and 3 explicitly clear bold so they don't inherit
-        // the &l from the &e&l&o root line above. Spec is &6&o and
-        // &#7e7e7e&o — italic, NOT bold.
+        // The later lines clear bold, which they would otherwise inherit from the first.
         Style goldItalic =
                 Style.EMPTY.withColor(ChatFormatting.GOLD).withBold(false).withItalic(true);
         Style goldItalicLink =
@@ -122,9 +112,7 @@ final class AnniOnboardingBlocks {
         return out;
     }
 
-    /** Two-line prose for the Unregistered arm: true of every vets-tier user without a role
-     *  capability, whether or not they have opened anni.wynnvets.org/me, since vets-anni
-     *  marks a registration registered only when it holds a role. */
+    /** The prose for a player without a registered role. */
     private static MutableComponent unregisteredNudgeBlock() {
         Style redBold = Style.EMPTY.withColor(ChatFormatting.RED).withBold(true);
         Style yellowBoldUnderlinedLink =
@@ -134,9 +122,7 @@ final class AnniOnboardingBlocks {
                         .withUnderlined(true)
                         .withClickEvent(
                                 new ClickEvent.OpenUrl(URI.create("https://anni.wynnvets.org/me")));
-        // Both styles below explicitly clear bold so they don't inherit
-        // the redBold flag from the root "You have not yet chosen your roles on "
-        // component — the user spec is &c! and &4&o, not &c&l! / &4&l&o.
+        // These clear bold, which they would otherwise inherit from the first component.
         Style redPlain = Style.EMPTY.withColor(ChatFormatting.RED).withBold(false);
         Style darkRedItalic =
                 Style.EMPTY.withColor(ChatFormatting.DARK_RED).withBold(false).withItalic(true);

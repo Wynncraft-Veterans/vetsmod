@@ -10,56 +10,31 @@ import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 
 /**
- * World-join anni-motd line for vets-anni users.
- *
- * <p>Two-line format following a {@code [VETSMOD]} prepend:</p>
- *
- * <pre>
- * Annihilation returns in 7.2h!
- * You aren't yet assigned and are hard RSVP'd!
- * </pre>
- *
- * <p>or, when on a party:</p>
+ * The anni lines printed at world join, for vets-anni users with an announced anni:
  *
  * <pre>
  * Annihilation returns in 7.2h!
  * You have been assigned to TANK with Party 2 on EU5
  * </pre>
  *
- * <p>The short-form RSVP codes (HrdRSVP / SftRSVP / NotRSVP) and
- * compact party chips were the wrong call here — those abbreviations
- * exist for boss-bar space limits and out of place in chat. Chat has
- * room to spell things out.</p>
- *
- * <p>External users (per
- * {@link AnniCommandRenderer#isExternal(AnniSnapshot)}) fall back to
- * the legacy stamp message — we return {@code null} so the caller's
- * legacy path takes over. Spec §"For external users": "keep the wv
- * anni and anni-motd as is."</p>
- *
- * <p>Time format: hours with one decimal ({@code 7.2h}) down to 0.1h.
- * Below that (&lt;6 minutes) it drops to minutes and seconds
- * ({@code 5m 30s}), then to bare seconds under a minute, to avoid
- * {@code 0.1h} reading awkwardly. Note this is a different ladder from
- * {@link AnniCommandRenderer#appendCountdown}, which emits
- * {@code Xh Ym} above an hour; only the sub-6-minute tail coincides.</p>
+ * <p>The second line describes the player's placement and RSVP, and is left out when
+ * {@link VetsConfigKeys#VETS_ANNI_PROMPT_RSVP} is off. RSVPs are spelled out here; the short codes
+ * are the boss bar's.</p>
  */
 public final class AnniMotdRenderer {
 
     private AnniMotdRenderer() {}
 
     /**
-     * Build the motd component, or {@code null} when nothing should
-     * auto-display. {@code null} causes the caller to fall back to the
-     * legacy stamp text (which itself returns null for past stamps,
-     * giving silent no-display behaviour at world-join).
+     * Builds the lines, or returns {@code null} for an external user or without an announced anni
+     * still ahead. The caller then falls back to the legacy stamp text, which is itself empty once
+     * the stamp has passed.
      */
     public static MutableComponent render(AnniSnapshot snapshot) {
         if (snapshot == null) {
             return null;
         }
-        // External users fall back to the legacy stamp message — spec
-        // §"For external users": "keep the wv anni and anni-motd as is".
+        // External users keep the legacy stamp message (spec).
         if (AnniCommandRenderer.isExternal(snapshot)) {
             return null;
         }
@@ -74,16 +49,13 @@ public final class AnniMotdRenderer {
         }
         long secondsUntil = stamp - now;
 
-        // Wrap in an empty-styled root so line 1's bold doesn't bleed
-        // through to line 2 — children inherit unspecified style fields
-        // from the parent, and line 2's sub-segments only set color.
+        // An empty root, so that the first line's bold doesn't spread to the second.
         MutableComponent root = Component.literal("");
         root.append(
                 Component.literal("Annihilation returns in " + formatHours(secondsUntil) + "!")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
 
-        // vetsAnniPromptRsvp acts as the "show line 2" flag — when off,
-        // the user gets only the timing line.
+        // Off means the countdown line alone.
         if (!VetsConfig.get(VetsConfigKeys.VETS_ANNI_PROMPT_RSVP)) {
             return root;
         }
@@ -157,8 +129,8 @@ public final class AnniMotdRenderer {
                 .withStyle(ChatFormatting.GRAY);
     }
 
-    /** "You won't be assigned — <reason>." (when wont_reason is present)
-     *  or "You won't be assigned to this anni." */
+    /** "You won't be assigned - &lt;reason&gt;.", or "You won't be assigned to this anni." without
+     *  a reason. */
     private static MutableComponent wontAssignLine(AnniSnapshot snapshot) {
         AnniSnapshot.Board board = snapshot.board();
         String reason = board != null ? board.wontReason() : null;
@@ -177,12 +149,9 @@ public final class AnniMotdRenderer {
                 .withStyle(ChatFormatting.GRAY);
     }
 
-    /** Six returns, not five: "are hard RSVP'd" / "are soft RSVP'd" /
-     *  "are walking in early" / "are walking in late" / "have not
-     *  RSVP'd" when no notice is held, and "have an unrecognised RSVP"
-     *  for a key this switch does not know. The last is the one the
-     *  old list omitted, and it is the arm a new vets-anni notice value
-     *  would land on. */
+    /** The player's RSVP or attendance notice as a clause: "are hard RSVP'd", "are walking in
+     *  late", "have not RSVP'd". A notice value this version doesn't know gives "have an
+     *  unrecognised RSVP". */
     private static String rsvpClause(AnniSnapshot snapshot) {
         AnniSnapshot.Rsvp rsvp = snapshot.rsvp();
         AnniSnapshot.Attendance attendance = snapshot.attendance();
@@ -212,11 +181,8 @@ public final class AnniMotdRenderer {
         }
     }
 
-    /** "7.2h" / "0.5h" / "5m 30s" / "42s" — one-decimal hours down to
-     *  0.1h, then minutes-and-seconds, then bare seconds, since the
-     *  decimal-hours read goes awkward below 0.1h. Returns "now" at or
-     *  past the stamp, which {@code render} never reaches: it bails on
-     *  {@code stamp <= now} first. */
+    /** "7.2h" down to 0.1h, then "5m 30s", then "42s". Not the ladder of
+     *  {@link AnniCommandRenderer#appendCountdown}, which shows hours and minutes. */
     private static String formatHours(long seconds) {
         if (seconds <= 0) return "now";
         double hours = seconds / 3600.0;

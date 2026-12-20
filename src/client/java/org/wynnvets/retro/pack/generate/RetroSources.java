@@ -96,30 +96,22 @@ public final class RetroSources implements AutoCloseable {
     }
 
     /**
-     * The sources that are present, in {@link RetroSource} order.
-     *
-     * @return the sources, at least {@link RetroSource#VANILLA}
+     * The sources that are present, in {@link RetroSource} order: at least
+     * {@link RetroSource#VANILLA}.
      */
     List<RetroSource> present() {
         return new ArrayList<>(packs.keySet());
     }
 
     /**
-     * Whether {@code source} has {@code textureId}.
-     *
-     * @param source the source
-     * @param textureId a full texture id such as {@code minecraft:block/stone}
-     * @return {@code false} for a source that is missing
+     * Whether {@code source} is present and has {@code textureId}, such as
+     * {@code minecraft:block/stone}.
      */
     boolean has(RetroSource source, String textureId) {
         return textures.getOrDefault(source, Set.of()).contains(textureId);
     }
 
-    /**
-     * Every texture id any present source has.
-     *
-     * @return the ids; a new, modifiable set
-     */
+    /** Every texture id any present source has, as a new, modifiable set. */
     Set<String> textureIds() {
         Set<String> all = new HashSet<>();
         textures.values().forEach(all::addAll);

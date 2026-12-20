@@ -20,20 +20,12 @@ public final class ExtrasEmotes {
 
     private ExtrasEmotes() {}
 
-    /**
-     * Whether the egg is on, whatever the guild is.
-     *
-     * @return the stored setting
-     */
+    /** Whether the egg is on, whatever the guild is. */
     public static boolean isOn() {
         return VetsConfig.get(VetsConfigKeys.EXTRAS_EMOTES);
     }
 
-    /**
-     * Turns the egg on or off, from the next line on.
-     *
-     * @param on whether emotes draw in vets chat
-     */
+    /** Turns the egg on or off, from the next line on. */
     public static void setOn(boolean on) {
         VetsConfig.set(VetsConfigKeys.EXTRAS_EMOTES, on);
     }
@@ -41,8 +33,6 @@ public final class ExtrasEmotes {
     /**
      * Whether a vets-scoped line built now gets its emotes: the egg is on and the mod is unlocked.
      * The one gate every call site asks.
-     *
-     * @return {@code true} when emotes draw
      */
     public static boolean applies() {
         return isOn() && GuildStateManager.isUnlocked();

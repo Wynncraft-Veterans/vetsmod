@@ -36,14 +36,11 @@ public final class ChatUtils {
     public static final Style HONOURARY_RANK_STYLE =
             Style.EMPTY.withColor(ChatFormatting.DARK_AQUA);
 
-    /** Style used for the display-name portion of honourary chat.
-     *  Off-by-one from ChatFormatting.AQUA (0x55FFFF) so hspmod's outer color
-     *  gate (Set.of(5636095)) doesn't match this component when an HSP-guild
-     *  honourary user runs both vetsmod and hspmod simultaneously — otherwise
-     *  vets bridge lines leak into HSP's chat bridge on the compact
-     *  continuation indicator (which shares its PUA with Wynn's guild-cont
-     *  glyph). Visually indistinguishable to the eye; preserves the rank/name
-     *  inversion this class's honourary-render docstring calls out. */
+    /**
+     * Style used for the display-name portion of honourary chat. It is one off aqua (0x55FFFF), a
+     * difference no eye sees, because hspmod takes a line in that exact colour for guild chat: an
+     * HSP member running both mods would otherwise leak bridge lines into HSP's own chat bridge.
+     */
     public static final Style HONOURARY_NAME_STYLE =
             Style.EMPTY.withColor(TextColor.fromRgb(0x56FFFF));
 
@@ -57,24 +54,15 @@ public final class ChatUtils {
 
     // ── Simple messages ────────────────────────────────────────────────
 
-    /**
-     * Sends a message to the player's chat with a {@link Prepend#DEFAULT} badge.
-     *
-     * @param message the message component to display
-     */
+    /** Shows a mod message under the {@link Prepend#DEFAULT} badge. */
     public static void sendLocalMessage(Component message) {
         sendLocalMessage(message, Prepend.DEFAULT);
     }
 
     /**
-     * Same as {@link #sendLocalMessage(Component)} but marks this as the
-     * start of a new render block first ({@link Prepend#resetDedup()}).
-     * The next badge dedup hit re-extends to the full banner, giving the player a visual
-     * divider between back-to-back command outputs.
-     * Use for the *first* line of any new command response; subsequent
-     * lines in the same block should keep using plain
-     * {@link #sendLocalMessage(Component)} so they demote to the compact
-     * indicator as usual.
+     * As {@link #sendLocalMessage(Component)}, but always with the full badge, which sets a command
+     * response apart from the one before it. Use it for the first line of a response and
+     * {@link #sendLocalMessage(Component)} for the rest, which then get the compact indicator.
      */
     public static void sendLocalMessageNewBlock(Component message) {
         LocalChatDispatch.dispatchBadged(Prepend.DEFAULT, message, false, true);
@@ -90,12 +78,7 @@ public final class ChatUtils {
         McUtils.mc().execute(Prepend::resetDedup);
     }
 
-    /**
-     * Sends a message to the player's chat with the given badge prepended.
-     *
-     * @param message the message component to display
-     * @param prepend the badge to prepend
-     */
+    /** Shows a mod message under the given badge. */
     public static void sendLocalMessage(Component message, Prepend prepend) {
         LocalChatDispatch.dispatchBadged(prepend, message, false, false);
     }
@@ -121,12 +104,9 @@ public final class ChatUtils {
     // ── Guild-style messages (<badge> <pill> <username>: <message>) ───
 
     /**
-     * Sends a guild-chat–style message:
-     * {@code <guild badge> <rank> <displayName>: <message>}.
+     * Shows {@code <guild badge> <pill> <displayName>: <message>} in the guild-chat styling.
      *
-     * @param rank        the rank text (pill); may be empty
-     * @param displayName the player display name
-     * @param message     the chat message body
+     * @param rank the rank label, or an already encoded pill; may be empty for no pill
      */
     public static void sendGuildChatMessage(String rank, String displayName, String message) {
         boolean emotes = ExtrasEmotes.applies();
@@ -141,26 +121,12 @@ public final class ChatUtils {
     }
 
     /**
-     * Sends an honourary-chat–style message:
-     * {@code &9<guild badge> &3<rank> <displayName>&3: <message>}, with the name in
-     * {@link #HONOURARY_NAME_STYLE}: a near-{@code &b} that deliberately is not {@code &b}
-     * (see that field).
+     * {@link #sendGuildChatMessage} in the honourary styling: its own badge glyph, and the rank and
+     * name colours swapped, so it is told apart from Returners guild chat.
      *
-     * <p>Used for outgoing {@code /wg} echoes and, while this client is
-     * honourary-unlocked, for the relayed chat lines
-     * {@link OutboundDisplayHandler} renders as ordinary chat &mdash; a choice
-     * keyed on the viewer's own unlock state, not on the frame's
-     * {@code type}. An honourary socket would get only {@code honourary} and
-     * {@code bridge} chat from an older temporary-server's tier filter, but the outbound
-     * socket authenticates only against a server whose {@code server_info} carries
-     * {@code chat_tiers: "all"}, which gives every member tier every chat type, so an
-     * honourary-unlocked client can render any relayed chat type here. (A client with no
-     * key, or tier {@code other}, is unauthenticated on that socket and receives chat only
-     * while the server's {@code unauth} toggle is on.) An {@code honourary} frame that
-     * another viewer displays goes through {@link #sendGuildChatMessage} instead. The
-     * badge uses the {@code U+E013} glyph instead of the regular
-     * {@code U+E006}, and the colour scheme inverts the rank/name relationship
-     * so honourary chat is distinguishable from Returners guild chat.</p>
+     * <p>It is for {@code /wg} echoes and for every relayed line an honourary-unlocked client
+     * shows. The viewer's unlock decides, not the frame's type: another viewer gets an
+     * {@code honourary} frame through {@link #sendGuildChatMessage}.</p>
      */
     public static void sendHonouraryChatMessage(String rank, String displayName, String message) {
         boolean emotes = ExtrasEmotes.applies();
@@ -197,13 +163,8 @@ public final class ChatUtils {
     }
 
     /**
-     * Sends a guild-chat–style message where the body is a pre-built component.
-     * Used when the message body requires special formatting (e.g. animated text)
-     * that cannot be expressed as a plain string.
-     *
-     * @param rank        the rank text (pill); may be empty
-     * @param displayName the player display name
-     * @param bodyComponent the pre-built message body component
+     * {@link #sendGuildChatMessage} with an already built body, such as animated text. The body and
+     * the name get no emotes.
      */
     public static void sendGuildChatMessageWithBody(
             String rank, String displayName, Component bodyComponent) {
@@ -211,14 +172,7 @@ public final class ChatUtils {
                 Prepend.GUILD, RANK_STYLE, NAME_STYLE, rank, displayName, bodyComponent, false);
     }
 
-    /**
-     * {@link #sendGuildChatMessageWithBody} in the honourary styling of
-     * {@link #sendHonouraryChatMessage}.
-     *
-     * @param rank        the rank text (pill); may be empty
-     * @param displayName the player display name
-     * @param bodyComponent the pre-built message body component
-     */
+    /** {@link #sendGuildChatMessageWithBody} in the honourary styling. */
     public static void sendHonouraryChatMessageWithBody(
             String rank, String displayName, Component bodyComponent) {
         sendGuildStyleLine(
@@ -247,9 +201,7 @@ public final class ChatUtils {
             boolean nameEmotes) {
         String normalizedRank = rank == null ? "" : rank.trim();
 
-        // Convert an ASCII rank label (e.g. "Returner", as OutboundDisplayHandler passes it) to PUA
-        // pill characters. A rank that is already PUA-encoded (the waitlist self-echo's) passes
-        // through.
+        // The waitlist and honourary self-echoes pass a pill, which comes back as it is.
         String pillText = normalizedRank.isEmpty() ? "" : encodePillIfAscii(normalizedRank);
 
         MutableComponent body = Component.empty();
@@ -267,26 +219,15 @@ public final class ChatUtils {
         LocalChatDispatch.dispatchBadged(prepend, body, isSupporter, false);
     }
 
-    /**
-     * Renders a /v staff-channel line; both the sender's own echo and received /v lines
-     * come through here. With no known staff rank the pill reads {@code "staff"}, the
-     * Strategist tag (Captain was retired in the 2026-07 permission restructure).
-     */
+    /** Shows a {@code /v} line, the sender's own echo or a received one. */
     public static void sendStaffChannelMessage(String displayName, String message, String rank) {
         sendGuildChatMessageRed(buildStaffPillComponent(rank), displayName, message);
     }
 
     /**
-     * Builds a mixed red/dark staff pill glyph sequence.
-     *
-     * <p>2026-07 permission restructure: the pill label is now the
-     * {@link RankDisplayMap#vTagFor(String) /v tag} for the given rank
-     * ({@code staff} for strategists, {@code owner} for chiefs / owners).
-     * Falls back to {@code "staff"} for any rank that isn't a known staff tier: {@code /v}
-     * chat is meant to be staff-only, so every participant should qualify for at least the
-     * baseline Staff tag. The receive path only renders a line from a sender in the
-     * confirmed-staff cache, so the fallback is reached from the sender's own {@code /v} echo,
-     * whose rank may not be known yet.</p>
+     * The red {@code /v} pill, labelled with the rank's {@link RankDisplayMap#vTagFor /v tag}, or
+     * {@code "staff"} for a rank without one: the sender's own echo can come before their rank is
+     * known.
      */
     public static Component buildStaffPillComponent(String rank) {
         String vTag = RankDisplayMap.vTagFor(rank);
@@ -295,37 +236,19 @@ public final class ChatUtils {
     }
 
     /**
-     * Builds a dark-on-light pill using the frame + letter glyphs in
-     * the default font: a coloured frame with black letters inside. This is the pill
-     * {@link #buildStaffPillComponent(String)} uses; {@link Prepend#DEFAULT}'s [Vetsmod] pill is
-     * among those that build the same frame by hand (with dark-grey letters).
+     * A dark-on-light pill, {@link PillCodec}'s local style, for a line that came through
+     * Wynncraft's own guild channel or staff chat.
      *
-     * <p>Introduced in the 2026-07 permission restructure so the guild
-     * chat rewriter can produce a local dark-on-light pill for chat
-     * that arrived via Wynncraft's actual guild channel (as opposed to the light-on-dark remote
-     * pill, also PUA-encoded, that {@link #encodePillIfAscii(String)} builds for chat relayed over
-     * vetsmod's WebSocket; see {@link PillCodec} for both styles).
-     * {@link org.wynnvets.chat.rewriter.EncourageUpdateRewriter EncourageUpdateRewriter} is the
-     * exception: it gives a guild-channel line the remote pill.</p>
-     *
-     * @param label       the ASCII label rendered inside the frame (case-insensitive)
-     * @param frameStyle  the style applied to the frame glyphs; the
-     *                    letters are always styled BLACK for legibility
-     * @return a styled pill component
+     * @param label      the ASCII label, in any case
+     * @param frameStyle the style of the frame; the letters are black
      */
     public static MutableComponent buildFramedPill(String label, Style frameStyle) {
         return PillCodec.encodeLocal(label, frameStyle);
     }
 
     /**
-     * Encodes an ASCII rank name to PUA pill characters (E040 letter range with E06B/E06C frame):
-     * {@link PillCodec}'s remote style, which renders in the default font. Strings that already
-     * contain PUA codepoints are returned as-is.
-     *
-     * <p>Within vetsmod only this class calls it, from the send methods that turn a rank string
-     * into a remote-style pill. {@link org.wynnvets.chat.rewriter.ServerGuildChatRewriter
-     * ServerGuildChatRewriter} does not: it builds a local dark-on-light pill with
-     * {@link #buildFramedPill(String, Style)} instead.</p>
+     * A light-on-dark pill, {@link PillCodec}'s remote style, for a relayed line. An already
+     * encoded pill is returned unchanged.
      */
     public static String encodePillIfAscii(String text) {
         return PillCodec.encodeRemote(text);

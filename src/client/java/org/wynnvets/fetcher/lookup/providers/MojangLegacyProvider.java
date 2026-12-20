@@ -24,18 +24,10 @@ import org.wynnvets.util.Uuids;
 /**
  * Last-resort resolver: legacy {@code api.mojang.com/users/profiles/minecraft/{name}}.
  *
- * <p>Self-gates via {@link MojangCooldown}: returns transient-miss without
- * any HTTP work when the cooldown is active, rather than burning the same
- * Mojang quota repeatedly. It is asked only when no earlier provider hit and
- * Mojang Services did not say no such profile (that ends the cascade), so a
- * cooldown then
- * leaves the cascade on
- * {@link org.wynnvets.fetcher.lookup.FailureReason#ALL_PROVIDERS_TRANSIENT}
- * ({@link org.wynnvets.commands.InviteGate InviteGate}'s fail-open case).</p>
- *
- * <p>On 429, parses {@code Retry-After} (seconds or HTTP-date) into
- * {@link MojangCooldown#record429(Duration)} so future requests skip this
- * provider for the appropriate window.</p>
+ * <p>While {@link MojangCooldown} is active it answers a transient miss without a request, so a
+ * cascade that gets this far then ends
+ * {@link org.wynnvets.fetcher.lookup.FailureReason#ALL_PROVIDERS_TRANSIENT}. A 429 starts the
+ * cooldown, for the {@code Retry-After} it carries (seconds or an HTTP date).</p>
  */
 public final class MojangLegacyProvider implements LookupProvider {
 

@@ -40,9 +40,8 @@ public final class HostedCubeMapTexture extends CubemapTextureProvider {
         this.decoded = decoded;
     }
 
-    // 26.4: textures are TextureManager providers, not AbstractTexture objects, and nothing
-    // uploads given layers into a registered texture as apply did, so the first load (on the
-    // render thread, as the texture is registered) takes the layers decoded off it.
+    // The first load runs on the render thread, as the texture is registered, and nothing can hand
+    // a registered texture its layers, so this hands over the ones decode made off that thread.
     @Override
     public synchronized TextureContents prepareState(ResourceManager resources, Identifier id)
             throws IOException {

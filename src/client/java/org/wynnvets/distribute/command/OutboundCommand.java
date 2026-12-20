@@ -7,48 +7,27 @@ import java.util.Deque;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Thin wrapper around {@link com.wynntils.handlers.command.CommandHandler} that gives
- * user-initiated distribute commands <em>front-of-queue</em> priority over whatever is already
- * queued there &mdash; vetsmod's own background commands (a {@link
- * org.wynnvets.chat.dispatcher.MessageFanoutDispatcher MessageFanoutDispatcher} {@code /msg}, for
- * one) and Wynntils' alike.
+ * Puts a command at the <em>front</em> of Wynntils' outbound queue
+ * ({@link com.wynntils.handlers.command.CommandHandler CommandHandler}), so one the player asked
+ * for does not wait behind the background commands vetsmod and Wynntils have queued there.
  *
- * <h2>Why we need this</h2>
- * <p>Wynntils' {@code Handlers.Command.queueCommand} sends at once when
- * its 7-tick spacing ({@code TICKS_PER_EXECUTE}; {@code queueCommand}'s
- * Javadoc says it respects the server rate limit) has elapsed, and
- * otherwise appends to an internal {@code LinkedList} &mdash; FIFO with
- * no priority API. Distribute is user-initiated, so its
- * {@code /guild manage} should not wait behind commands other features
- * have already queued. Wynntils' {@code sendCommandImmediately} would skip the
- * queue <em>and</em> the spacing; this class keeps the spacing.</p>
+ * <p>Wynntils has no method for that: {@code queueCommand} appends, and
+ * {@code sendCommandImmediately} skips the 7-tick spacing ({@code TICKS_PER_EXECUTE}) that respects
+ * the server's rate limit, along with the queue. So this class reads the queue field by
+ * reflection; it is declared a {@code Queue} but holds a {@code LinkedList}, which has
+ * {@code addFirst}. The command goes out on a later on-world tick, at the usual spacing, never from
+ * the call itself.</p>
  *
- * <h2>How</h2>
- * <p>Wynntils' command queue field is declared {@code private final
- * Queue<String>} but instantiated as a {@code LinkedList}, which
- * <em>is</em> a {@code Deque}. We reflect on first use, cache the
- * result, and &mdash; while the field holds a {@code Deque} &mdash;
- * {@code addFirst} on every call. An on-world {@code TickEvent} drains it
- * through the same rate-limited path as every other queued command
- * &mdash; we don't bypass the 7-tick spacing, just the FIFO ordering.
- * (Unlike {@code queueCommand}, this path never sends from the call
- * itself: even when the spacing has already elapsed, the command waits
- * for the next on-world tick.)</p>
- *
- * <p>If the reflection fails (e.g. Wynntils refactors the field name
- * or type), we fall back to {@link Handlers#Command}'s public
- * {@code queueCommand} so commands still get sent. Front-of-queue
- * priority becomes degraded but nothing breaks.</p>
+ * <p>If the field cannot be read or holds no {@code Deque}, that is logged at warn once and cached,
+ * and commands go through {@code queueCommand}: they lose their priority and nothing else.</p>
  */
 public final class OutboundCommand {
 
-    /** Cached reflection handle for the {@code commandQueue} field on
-     *  {@link CommandHandler}. {@code null} on first call; either a
-     *  populated handle or {@code FIELD_LOOKUP_FAILED} after init. */
+    /** The {@code commandQueue} field; {@code null} before the first lookup, and
+     *  {@link #FIELD_LOOKUP_FAILED} after one that failed. */
     private static volatile Field commandQueueField;
 
-    /** Sentinel marker so we don't re-attempt reflection every call
-     *  after an init failure. */
+    /** Marks a failed lookup, so it is not repeated on every call. */
     private static final Field FIELD_LOOKUP_FAILED;
 
     static {
@@ -64,15 +43,9 @@ public final class OutboundCommand {
     private OutboundCommand() {}
 
     /**
-     * Queues {@code command} at the front of Wynntils' outbound queue
-     * so it runs ahead of any already-queued items, still subject to
-     * the 7-tick-per-command rate limit. Falls back to a normal
-     * back-of-queue {@code queueCommand} if Wynntils' internal layout
-     * changes.
-     *
-     * <p>Client thread only: the queue is Wynntils' unsynchronised
-     * {@code LinkedList}, which Wynntils drains from a client-thread
-     * {@code TickEvent}. Its callers run on the client thread today.</p>
+     * Queues {@code command} ahead of everything waiting in Wynntils' outbound queue. Client
+     * thread only: the queue is an unsynchronised {@code LinkedList} that Wynntils drains on that
+     * thread.
      *
      * @param command command text without leading slash
      */
@@ -82,8 +55,6 @@ public final class OutboundCommand {
             deque.addFirst(command);
             return;
         }
-        // Reflection unavailable — degrade to standard back-of-queue
-        // behavior. Commands still send, just without priority.
         Handlers.Command.queueCommand(command);
     }
 
@@ -129,11 +100,8 @@ public final class OutboundCommand {
         try {
             Field field = CommandHandler.class.getDeclaredField("commandQueue");
             field.setAccessible(true);
-            // Sanity-check that what we got is a Deque, which addFirst needs,
-            // so a value that is not one (a Queue that is not a Deque, a
-            // non-queue, or a null) is caught, warned about and cached once
-            // here rather than on every call. obtainDeque's per-call check
-            // stays as the backstop.
+            // Checked here so a value that is no Deque is warned about once and
+            // cached; obtainDeque's own check is the backstop.
             Object value = field.get(Handlers.Command);
             if (!(value instanceof Deque<?>)) {
                 VetsLogger.warn(

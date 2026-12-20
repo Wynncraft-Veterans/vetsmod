@@ -14,11 +14,7 @@ public record Laurel(LaurelMetric metric, int place) {
     /** How many places a metric awards a laurel for. */
     public static final int PLACES = 3;
 
-    /**
-     * The row of {@code laurels.png} that draws this place.
-     *
-     * @return the zero-based sheet row
-     */
+    /** The zero-based row of {@code laurels.png} that draws this place. */
     public int row() {
         return place - 1;
     }

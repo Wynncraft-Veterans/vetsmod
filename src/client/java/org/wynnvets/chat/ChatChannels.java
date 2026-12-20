@@ -33,11 +33,8 @@ public final class ChatChannels {
     }
 
     /**
-     * Whether a line came through the guild channel: the player's own guild, whichever guild
-     * that is.
-     *
-     * @param line the chat component
-     * @return {@code true} for a line of guild chat
+     * Whether a line came through the guild channel: the player's own guild, whichever guild that
+     * is.
      */
     public static boolean isGuild(Component line) {
         return channelOf(StyledText.fromComponent(line)) == RecipientType.GUILD;

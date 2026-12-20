@@ -65,16 +65,12 @@ public final class SpoilerCodec {
 
     private SpoilerCodec() {}
 
-    /**
-     * Returns {@code true} if the text contains Discord-style {@code ||spoiler||} markers.
-     */
+    /** Whether {@code text} holds a {@code ||spoiler||} with something in it. */
     public static boolean containsPipeSpoiler(String text) {
         return text != null && PIPE_SPOILER.matcher(text).find();
     }
 
-    /**
-     * Returns {@code true} if the text contains at least one PUA-encoded spoiler block.
-     */
+    /** Whether {@code text} holds an encoded block, its start and its end. */
     public static boolean containsEncodedSpoiler(String text) {
         if (text == null) {
             return false;
@@ -89,8 +85,8 @@ public final class SpoilerCodec {
     }
 
     /**
-     * Replaces all {@code ||spoiler||} markers in a message with PUA-encoded form.
-     * Returns the message unchanged if no markers are found.
+     * Replaces each {@code ||spoiler||} with its encoded block inside the visible wrapper. A
+     * message with none comes back unchanged.
      */
     public static String encodeSpoilers(String message) {
         if (message == null || message.isEmpty()) {
@@ -209,8 +205,8 @@ public final class SpoilerCodec {
     }
 
     /**
-     * Replaces all PUA-encoded spoiler blocks in text with Discord
-     * {@code ||spoiler||} format.
+     * Replaces each encoded block, with the wrapper around it, with {@code ||spoiler||}. A
+     * {@code ]} straight after a block is taken for the wrapper's.
      */
     public static String decodeToDiscord(String text) {
         if (text == null || !containsEncodedSpoiler(text)) {

@@ -25,30 +25,28 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.Json;
 
 /**
- * Manages a single WebSocket connection with automatic reconnection.
+ * One WebSocket connection that reconnects by itself, with a keepalive ping, until
+ * {@link #close()}. Any thread may send; received frames reach the handler on the socket's own
+ * threads, one at a time.
  *
- * <p>Used for both the inbound and outbound v1 API endpoints. The inbound
- * connection sends messages and receives acknowledgements; the outbound
- * connection passively receives messages from the server.</p>
+ * <p>Each installed socket has a number ({@link #generation()}), so a caller can tell which frames
+ * were lost with it. A frame is never replayed on the next socket.</p>
  */
 public class WsClient implements WebSocket.Listener {
 
     private static final long RECONNECT_DELAY_MS = 3000;
     private static final long PING_INTERVAL_MS = 30000;
 
-    /** The WebSocket factory every {@code WsClient} shares. One per instance meant two per
-     *  server join, none of them released; one shared client removes that without touching
-     *  {@link #close()}. Deliberately not {@link org.wynnvets.util.HttpClients HttpClients}'
-     *  shared client, whose class doc says why. Never close or shut it down: every later
-     *  {@code WsClient} connects through it. */
+    /** The WebSocket factory every {@code WsClient} shares, apart from
+     *  {@link org.wynnvets.util.HttpClients HttpClients}' client, whose class doc says why. One per
+     *  instance would leave two unreleased clients behind at every server join. Never close it:
+     *  every later {@code WsClient} connects through it. */
     private static final HttpClient HTTP_CLIENT =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    /** Serialises outgoing frames. Unlike {@link Json#GSON} it keeps null members, so a
-     *  frame can send an explicit JSON null, as the scroll-spot clear's {@code scroll_spot}
-     *  does (temporary-server protocol §1.12). HTML-escaping stays at its default, so every
-     *  frame without a null is byte-identical to before. A builder's
-     *  {@code addProperty(key, (String) null)} now reaches the wire as {@code null}. */
+    /** Serialises outgoing frames. Unlike {@link Json#GSON} it keeps null members, because a frame
+     *  may need an explicit JSON null, as the scroll-spot clear does (temporary-server protocol
+     *  §1.12). */
     private static final Gson FRAME_GSON = new GsonBuilder().serializeNulls().create();
 
     private final URI uri;
@@ -72,14 +70,12 @@ public class WsClient implements WebSocket.Listener {
     private volatile Runnable onConnectCallback;
     private volatile LongConsumer onLostCallback;
 
-    /** Counts the sockets this client has installed; the current socket's number is
-     *  {@link #generation()}. Read with {@link #wsRef} under {@link #installLock}, so a lost
+    /** The current socket's number. Read with {@link #wsRef} under {@link #installLock}, so a lost
      *  socket is reported with its own number. */
     private final AtomicLong generation = new AtomicLong();
 
     private final Object installLock = new Object();
 
-    /** How many reconnects this client has scheduled. */
     private final AtomicInteger reconnectsScheduled = new AtomicInteger();
 
     /** The last socket whose close or error arrived while it was not the current socket: one
@@ -112,40 +108,31 @@ public class WsClient implements WebSocket.Listener {
                         });
     }
 
-    /**
-     * Sets a callback to be invoked every time the WebSocket (re)connects.
-     * Used by {@link V1ApiManager} to re-send the auth and registration frames, and run
-     * its post-connect listeners, after each (re)connect.
-     */
+    /** Sets a callback run after every (re)connect, on the thread that completed it. */
     public void setOnConnectCallback(Runnable callback) {
         this.onConnectCallback = callback;
     }
 
     /**
-     * Sets a callback invoked with a socket's {@link #generation()} when that socket is lost:
-     * it closed or failed while it was the current socket, or a newer socket replaced it. Not
-     * invoked by {@link #close()}. Runs on the thread that reports the loss, before the
-     * reconnect is scheduled. Used by {@link V1ApiManager} to fail the acks still waiting on
-     * that socket, which can never arrive on another.
+     * Sets a callback run with a socket's {@link #generation()} when that socket closes or fails
+     * while current, or is replaced by a newer one. Runs before the reconnect is scheduled, on the
+     * thread that reports the loss. {@link #close()} does not run it.
      */
     public void setOnLostCallback(LongConsumer callback) {
         this.onLostCallback = callback;
     }
 
-    /** How many reconnects this client has scheduled, for tests: a lost socket must schedule
-     *  exactly one, and a stale socket's late close none. */
     // Package-private for unit tests. See WsClientLossTest.
     int reconnectsScheduled() {
         return reconnectsScheduled.get();
     }
 
-    /** The number of the current socket: 1 for the first this client installed, one more for
-     *  each after. 0 before the first. */
+    /** The current socket's number: 0 before the first, then one more for each installed. */
     public long generation() {
         return generation.get();
     }
 
-    /** Opens the WebSocket connection. Safe to call multiple times. */
+    /** Starts connecting, unless an attempt is under way or the client is closed. */
     public void connect() {
         if (closed.get()) return;
         if (!connecting.compareAndSet(false, true)) return;
@@ -171,13 +158,12 @@ public class WsClient implements WebSocket.Listener {
 
     /**
      * Makes {@code ws}, whose handshake just completed, the current socket, then starts the ping
-     * and runs the on-connect callback. A socket it replaces is aborted and reported lost. A
-     * socket that already closed or failed is not installed: the JDK can deliver its
-     * {@code onClose} or {@code onError} before the handshake's future completes, when no
-     * reconnect was scheduled for it, so it is aborted and a reconnect is scheduled here. Frames
-     * it delivered before dying (an outbound hello, say) were still handled, so when no other
-     * socket is current the loss hook runs too, with the current generation: nothing can have
-     * been sent on the dead socket, and the hook clears what that server's frames set.
+     * and runs the on-connect callback. A socket it replaces is aborted and reported lost.
+     *
+     * <p>The JDK can deliver a socket's {@code onClose} or {@code onError} before the handshake's
+     * future completes. Such a socket is not installed: it is aborted and a reconnect is scheduled.
+     * Frames it delivered first, such as the outbound hello, were handled, so if no other socket is
+     * current the loss hook runs too, to clear what they set.</p>
      */
     // Package-private for unit tests. See WsClientLossTest.
     void installSocket(WebSocket ws) {
@@ -220,17 +206,15 @@ public class WsClient implements WebSocket.Listener {
             }
             fireLost(installed - 1);
         }
-        // close() may have run while the handshake was in flight. It
-        // sets closed before it clears wsRef, so once this socket is
-        // installed either close() takes it or this check sees closed.
+        // close() may have run during the handshake. It sets closed before it clears wsRef, so
+        // either it takes this socket or this check sees closed.
         if (closed.get()) {
             abandonLateSocket(ws);
             return;
         }
         VetsLogger.debug("[{}] WebSocket connected", label);
         if (!schedulePing()) {
-            // close() ran after the check above, so this client is
-            // closed: no callback either.
+            // close() ran after the check above.
             abandonLateSocket(ws);
             return;
         }
@@ -244,16 +228,14 @@ public class WsClient implements WebSocket.Listener {
         }
     }
 
-    /** Sends a JSON text frame without waiting for it: {@link #sendAsync} with the result
-     *  ignored. Dropped silently if not connected. */
+    /** {@link #sendAsync} with the result ignored: a frame that cannot be sent is dropped. */
     public void send(JsonObject json) {
         sendAsync(json);
     }
 
     /**
-     * Queues a JSON text frame on the current socket. Writes on one socket go out one at a
-     * time in submit order ({@link SerializedSender}), so frames from different threads no
-     * longer collide in the JDK socket's one-outstanding-send rule.
+     * Queues a JSON text frame on the current socket. Frames go out one at a time, in submit order
+     * ({@link SerializedSender}).
      *
      * @return completes {@code true} once the frame was handed to the socket (not a delivery
      *     receipt), and {@code false} when there is no socket, the write failed, or the socket's
@@ -288,15 +270,13 @@ public class WsClient implements WebSocket.Listener {
         }
     }
 
-    /** Returns true if a WebSocket connection is currently open. */
     public boolean isConnected() {
         WebSocket ws = wsRef.get();
         return ws != null && !ws.isOutputClosed();
     }
 
-    /** Permanently closes the connection and stops the reconnect scheduler. A handshake
-     *  still in flight has its socket uninstalled and aborted as soon as it completes,
-     *  without the ping or the on-connect callback. */
+    /** Closes the connection for good. A handshake still in flight is aborted when it completes,
+     *  without running the on-connect callback. */
     public void close() {
         closed.set(true);
         scheduler.shutdownNow();
@@ -389,11 +369,9 @@ public class WsClient implements WebSocket.Listener {
     }
 
     /**
-     * Uninstalls {@code ws} and reports it lost if it is still the current socket, returning
-     * whether it was. A stale socket's late close or error (one already replaced, or already
-     * taken by {@link #close()}) changes nothing: before, it scheduled a second connection, whose
-     * install aborted the healthy socket. A socket not installed yet is remembered, so
-     * {@link #installSocket} does not install it.
+     * Uninstalls {@code ws} and reports it lost if it is the current socket, returning whether it
+     * was. The caller must not reconnect for any other socket: it was already replaced or taken by
+     * {@link #close()}, or {@link #installSocket} has yet to see it and will reconnect itself.
      */
     private boolean uninstall(WebSocket ws) {
         long lost;
@@ -425,7 +403,7 @@ public class WsClient implements WebSocket.Listener {
             scheduler.schedule(this::connect, RECONNECT_DELAY_MS, TimeUnit.MILLISECONDS);
             reconnectsScheduled.incrementAndGet();
         } catch (RejectedExecutionException e) {
-            // close() shut the scheduler down after the check above: no reconnect is wanted.
+            // close() shut the scheduler down after the check above.
         }
     }
 
@@ -439,9 +417,8 @@ public class WsClient implements WebSocket.Listener {
         }
     }
 
-    /** Starts the keepalive ping, once per client: the task reads the live socket on each
-     *  run, so a reconnect needs no new one. Returns {@code false} if the client has been
-     *  closed, including when {@link #close()} shut the scheduler down first. */
+    /** Starts the keepalive ping, once per client: the task reads the live socket on each run, so
+     *  a reconnect needs no new one. Returns {@code false} if the client is closed. */
     private boolean schedulePing() {
         if (closed.get()) return false;
         if (!pingScheduled.compareAndSet(false, true)) return true;

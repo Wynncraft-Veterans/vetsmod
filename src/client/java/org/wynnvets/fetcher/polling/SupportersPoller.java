@@ -9,13 +9,11 @@ import org.wynnvets.api.VetsApi;
 import org.wynnvets.util.Json;
 
 /**
- * Fetches and caches the usernames the VetsMod server lists at {@code /v1/outbound/supporters}. Per
- * temp-server, that is today its currently-glinted list rather than every supporter.
+ * Fetches and caches the usernames the VetsMod server lists at {@code /v1/outbound/supporters},
+ * every {@value #REFRESH_INTERVAL_MINUTES} minutes. Per temporary-server, that is its
+ * currently-glinted list rather than every supporter.
  *
- * <p>Supporters can get glint styling on chat pills, nametags and {@code /wv list} entries, gated
- * on the viewing client's {@code showSupporterGlints}; the readers are listed in
- * vetsmod_networking.md §5. The list is refreshed every {@value #REFRESH_INTERVAL_MINUTES}
- * minutes.</p>
+ * <p>It does not read {@code showSupporterGlints}: whatever draws a glint checks that itself.</p>
  */
 public final class SupportersPoller {
     private static final int REFRESH_INTERVAL_MINUTES = 5;
@@ -38,11 +36,8 @@ public final class SupportersPoller {
     }
 
     /**
-     * Checks whether a username is in the supporters list.
-     * Comparison is case-insensitive.
-     *
-     * @param username the username to check
-     * @return {@code true} if the username belongs to a supporter
+     * Whether {@code username} is in the supporters list, ignoring case. A nickname-mode name
+     * ({@code real/nick} or {@code nick/real}) matches on either half.
      */
     public static boolean isSupporter(String username) {
         if (username == null || username.isEmpty()) {

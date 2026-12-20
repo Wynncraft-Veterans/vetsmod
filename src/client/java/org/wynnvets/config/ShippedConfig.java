@@ -15,10 +15,10 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /**
  * The defaults vetsmod ships as {@code config.yml} in its jar, which the build writes from
- * {@link VetsConfigDefaults}. Its one reader is {@code /wv config <key> default}, and the
- * {@code reset} that string and int keys keep as an alias. The file is read once, from vetsmod's
- * own mod container rather than the shared classpath, so another mod's {@code config.yml} cannot
- * stand in for it. A missing or unreadable file reads as having no defaults.
+ * {@link VetsConfigDefaults}, for {@code /wv config <key> default}. The file is read once, from
+ * vetsmod's own mod container rather than the shared classpath, so another mod's
+ * {@code config.yml} cannot stand in for it. A missing or unreadable file reads as having no
+ * defaults.
  */
 public final class ShippedConfig {
 

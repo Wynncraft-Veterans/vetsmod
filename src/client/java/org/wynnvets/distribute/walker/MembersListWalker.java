@@ -23,60 +23,36 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.ContainerScreens;
 
 /**
- * Walks every page of the in-game {@code "<guild>: Members"} GUI and
- * collects an entry for each player-head it sees. Used by callers
- * whose data depends on per-member tile data &mdash; e.g.
- * {@link org.wynnvets.distribute.distributor.ObjectivesDistributor ObjectivesDistributor}, which
- * reads the {@code Guild Objective:} lore lines to decide who qualifies, and
- * {@link org.wynnvets.laurels.StreakCrawl StreakCrawl}, which reads the {@code Streak:} line.
+ * Walks every page of the {@code "<guild>: Members"} GUI and collects each tile's name and lore,
+ * for callers that need what only the tiles show: guild objectives
+ * ({@link org.wynnvets.distribute.distributor.ObjectivesDistributor ObjectivesDistributor}) and
+ * objective streaks ({@link org.wynnvets.laurels.StreakCrawl StreakCrawl}).
  *
- * <p>Built on the same event triple as {@link MembersListSearcher}
- * (MenuOpen / SetContent / SetSlot), plus the same screen-close nudge
- * ({@link #onScreenClosed}), and the same scan debounce: {@link #onSetSlot}
- * triggers on the Next Page slot and on every in-bounds tile, and the scan
- * runs {@link #SCAN_DELAY_TICKS} after the <em>last</em> trigger, so a
- * page whose {@code SetSlot} packets cross a tick boundary is scanned once
- * it has finished arriving. Instead of stopping on a match it
- * forward-paginates exhaustively,
- * collecting every bounded player-head into {@link #collected} along the
- * way. When the Next Page button disappears, it invokes
- * {@link Completion#onComplete(List)} with the accumulated list.</p>
- *
- * <p>A walk that loses its menu, or makes no progress for
- * {@link #STALL_TICKS}, never calls back: it stops the run through
- * {@link org.wynnvets.distribute.DistributeRuns#stop(String) DistributeRuns.stop}, with one
- * yellow line, and disarms, so a later Members menu cannot bind a stale walk.</p>
- *
- * <p>Forward-only: the walk is meant to start on a freshly-opened Members
- * menu (page 1), so there's never anything backward to cover. Each caller
- * pairs {@link #armWalk(String, Completion)} with a fresh
- * {@link org.wynnvets.distribute.opener.GuildManageOpener#openManageMembers()
- * GuildManageOpener.openManageMembers()}, and the walk always binds on that menu's
- * {@code MenuOpenedEvent.Pre}: a Members menu already open at arm time is about to be
- * replaced, so it is ignored.</p>
+ * <p>It binds and scans as {@link MembersListSearcher} does, but only pages forward: the walk
+ * starts on page 1 of a menu its caller opens right after {@link #armWalk}. When there is no Next
+ * Page left it calls back with everything collected. A walk that loses its menu, or makes no
+ * progress for {@link #STALL_TICKS}, stops the run instead
+ * ({@link org.wynnvets.distribute.DistributeRuns#stop(String) DistributeRuns.stop}) and never calls
+ * back.</p>
  */
 public final class MembersListWalker {
 
     /** Hard cap on page clicks per walk to bound runaway loops. */
     private static final int MAX_PAGES = 30;
 
-    /** A walk that has not moved on &mdash; armed, bound to its menu, or clicked a page
-     *  &mdash; for this many ticks has stalled and stops the run. ~10 s. Chosen when the
-     *  watchdog was added rather than sized against observed behaviour: well above a page
-     *  turn's round trip, and the same bound as {@code GuildLogWalker}'s overall timeout. */
+    /** A walk that has not moved on (armed, bound to its menu or clicked a page) for this long,
+     *  ~10 s, has stalled and stops the run. Chosen, not observed: well above a page turn's round
+     *  trip, and the same as {@code GuildLogWalker}'s overall timeout. */
     private static final int STALL_TICKS = 200;
 
-    /** Debounce delay before {@link #scanAndPaginate()} runs: each trigger bumps
-     *  {@link #scanToken}, so the scan runs this many ticks after the <em>last</em> one. Copied
-     *  from {@code MembersListSearcher}'s constant of the same name, for the same reason: a
-     *  page's {@code SetSlot} packets can cross a tick boundary, and a scan before they finish
-     *  reads a half-updated page. */
+    /** Debounce before {@link #scanAndPaginate()}, counted from the <em>last</em> trigger. Copied
+     *  from {@code MembersListSearcher}'s constant of the same name, for the same reason. */
     private static final int SCAN_DELAY_TICKS = 2;
 
-    /** One member tile's worth of data captured during the walk. */
+    /** One member's tile: their tile name and the unformatted lore lines. */
     public record MemberEntry(String legacyName, List<String> loreLines) {}
 
-    /** Completion callback invoked once the last page has been scanned. */
+    /** Called once, when the walk has reached the last page or {@link #MAX_PAGES}. */
     @FunctionalInterface
     public interface Completion {
         void onComplete(List<MemberEntry> members);
@@ -123,19 +99,16 @@ public final class MembersListWalker {
     }
 
     /**
-     * Arms the walker for the next Members menu open. The callback fires
-     * once the walk reaches a page with no Next Page button (or the
-     * {@link #MAX_PAGES} cap), with the members it collected: meant to be
-     * the whole roster when the walk ends on the last page (see the class
-     * Javadoc and {@link #collectVisiblePage} for ways a page can be
-     * missed), and only the pages reached when it ends at the cap. A walk
-     * that loses its menu or stalls stops the run instead, and the callback
-     * never fires.
+     * Arms the walk for the next Members menu to open. The caller then opens it, through
+     * {@link org.wynnvets.distribute.opener.GuildManageOpener#openManageMembers()
+     * GuildManageOpener.openManageMembers()}.
      *
-     * @param timeoutReason what the run is stopped with when the walk stalls, in the form
-     *     {@link org.wynnvets.distribute.DistributeRuns#stop(String) DistributeRuns.stop} takes:
-     *     lower case, without a final full stop, e.g. {@code "the objectives walk timed out"}
-     * @param onComplete called with the members the walk collected
+     * @param timeoutReason what the run is stopped with if the walk stalls, in the form
+     *     {@link org.wynnvets.distribute.DistributeRuns#stop(String) DistributeRuns.stop} takes,
+     *     e.g. {@code "the objectives walk timed out"}
+     * @param onComplete called with the members collected, only the first of any whose tile names
+     *     coincide. Short of the whole roster if the walk ended at {@link #MAX_PAGES}, or scanned a
+     *     page before all its tiles had arrived
      */
     public static void armWalk(String timeoutReason, Completion onComplete) {
         active = true;
@@ -203,10 +176,8 @@ public final class MembersListWalker {
     public void onMenuClose(MenuEvent.MenuClosedEvent event) {
         if (!active) return;
         if (event.getContainerId() != membersContainerId) return;
-        // A clientbound close for the bound menu (Wynntils posts
-        // MenuClosedEvent only from its handleContainerClose hook), so the
-        // server closed it: stop the run. A client-side close (the player's
-        // Esc) posts nothing here; onScreenClosed notices that one.
+        // Wynntils posts this only for a close sent by the server; onScreenClosed
+        // notices the player's Esc.
         abandon("the Members menu closed", false);
     }
 
@@ -266,11 +237,8 @@ public final class MembersListWalker {
     }
 
     /**
-     * Appends every {@linkplain MembersGui#isTileSlot(int) player-head tile}
-     * on the current page to {@link #collected}, and returns the page, tile slot to name. Names are
-     * deduped by legacyName so re-scans of the same page (rare, but possible if a trigger for
-     * the page arrives after its scan has run) don't double-count, and a re-scan of the page a
-     * Next click was made from does not click again (see {@link #advanceOrFinish}).
+     * Adds the current page's tiles to {@link #collected}, skipping names already there (a re-scan
+     * of the page), and returns the page, tile slot to name.
      */
     private static Map<Integer, String> collectVisiblePage(List<ItemStack> items) {
         Map<Integer, String> pageTiles = new HashMap<>();
@@ -290,21 +258,10 @@ public final class MembersListWalker {
     }
 
     /**
-     * Either clicks {@code Next Page} (incrementing
-     * {@link #pagesClicked}) or finalises the walk via
-     * {@link #finishWalk()}. Finalises when: the page-click cap is hit,
-     * the next-page slot is out of bounds, or that slot doesn't carry
-     * the Next Page pattern (we've reached the last page).
-     *
-     * <p>The last two are one branch here because
-     * {@link MembersGui#clickPaginationIfPresent} does not distinguish
-     * them and neither did this method — both said {@code finishWalk()}
-     * and neither logged.</p>
-     *
-     * <p>After a click it does neither until {@link MembersGui#pageTurned} says the page has
-     * changed, so a re-scan of the old page, or of one only partly updated, waits for the next
-     * scan instead of clicking Next again. A click that never lands ends the walk through the
-     * stall watchdog.</p>
+     * Clicks Next Page, or finishes the walk when there is none or at {@link #MAX_PAGES}. After a
+     * click it does neither until {@link MembersGui#pageTurned} says the page has changed, so a
+     * re-scan of the old page, or of one only partly updated, cannot click twice. A click that
+     * never lands ends the walk through the stall watchdog.
      */
     private static void advanceOrFinish(List<ItemStack> items, Map<Integer, String> pageTiles) {
         if (tilesAtLastClick != null && !MembersGui.pageTurned(tilesAtLastClick, pageTiles)) {
@@ -316,8 +273,6 @@ public final class MembersListWalker {
             return;
         }
 
-        // Try to advance to the next page; if the Next Page button is
-        // gone we've reached the end.
         if (!MembersGui.clickPaginationIfPresent(
                 items,
                 MembersGui.NEXT_PAGE_SLOT,
@@ -342,9 +297,6 @@ public final class MembersListWalker {
         ItemLore lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
         List<String> out = new ArrayList<>(lore.lines().size());
         for (Component line : lore.lines()) {
-            // StyledText.getStringWithoutFormatting gives the rendered
-            // text without §-codes, matching how MembersListSearcher
-            // compares names so callers can use the same predicates.
             out.add(StyledText.fromComponent(line).getStringWithoutFormatting());
         }
         return out;

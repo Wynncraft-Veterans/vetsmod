@@ -25,7 +25,7 @@ public final class VetsConfigDefaults {
             Map<String, Long> longConfig,
             Map<String, Boolean> triStateConfig,
             Map<String, String> stringConfig) {
-        // Internal defaults
+        // Internal
         config.put(VetsConfigKeys.VETS_AUTOMESSAGE, true);
         config.put(VetsConfigKeys.VETS_IS_STAFF, false);
         longConfig.put(VetsConfigKeys.VETS_LAST_STAFF_CHECK, 0L);
@@ -35,13 +35,12 @@ public final class VetsConfigDefaults {
         longConfig.put(VetsConfigKeys.VETS_DEBUG_ENABLED_AT, 0L);
         config.put(VetsConfigKeys.VETS_ANNI_MODE_USER_SET, false);
 
-        // /unlock <key> auth state — keys are persisted strings, the timestamp
-        // is a long. Defaults to empty key + epoch=0 = "never authenticated".
+        // Auth: no key, never authenticated.
         stringConfig.put(VetsConfigKeys.VETS_AUTH_KEY, "");
         stringConfig.put(VetsConfigKeys.VETS_AUTH_TIER, "");
         longConfig.put(VetsConfigKeys.VETS_AUTH_VERIFIED_AT, 0L);
 
-        // Retro textures: off until /wv retro on, with no Wynntils setting changed and no part off.
+        // Retro textures: off, with no Wynntils setting changed and no part off.
         config.put(VetsConfigKeys.RETRO_TEXTURES, false);
         stringConfig.put(VetsConfigKeys.RETRO_WYNNTILS_SNAPSHOT, "");
         stringConfig.put(VetsConfigKeys.RETRO_PARTS_OFF, "");
@@ -49,17 +48,11 @@ public final class VetsConfigDefaults {
         // Daily sudoku: no board yet.
         stringConfig.put(VetsConfigKeys.SUDOKU_PROGRESS, "");
 
-        // The panorama easter egg: off until /wv extras panorama on.
+        // Easter eggs
         config.put(VetsConfigKeys.EXTRAS_PANORAMA, false);
-
-        // The emotes easter egg: off until /wv extras emotes on.
         config.put(VetsConfigKeys.EXTRAS_EMOTES, false);
 
-        // User-facing BOOLEAN defaults — all true except colorBlindMode.
-        // (moreReliableGuildCheck is true, despite what this comment used to say.)
-        // This block holds 21 of the 30 USER_CONFIG_KEYS. The other nine default
-        // outside it: the tri-state handleSpoilers (null = on) and the six string
-        // plus two int user-facing keys, all just below.
+        // User-facing booleans
         config.put(VetsConfigKeys.LEGACY_ITEM_HIGHLIGHTING, true);
         config.put(VetsConfigKeys.LEGACY_ITEM_SHOW_ENCHANTMENTS, true);
         config.put(VetsConfigKeys.LEGACY_ITEM_UNDERROLLING, true);
@@ -83,10 +76,10 @@ public final class VetsConfigDefaults {
         config.put(VetsConfigKeys.COLOR_BLIND_MODE, false);
         config.put(VetsConfigKeys.MORE_RELIABLE_GUILD_CHECK, true);
 
-        // Tri-state defaults (null = use default behaviour)
+        // Tri-state: null means the default behaviour.
         triStateConfig.put(VetsConfigKeys.HANDLE_SPOILERS, null);
 
-        // String defaults
+        // Strings
         stringConfig.put(VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP, "orange");
         stringConfig.put(VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM, "crimson");
         stringConfig.put(VetsConfigKeys.LEGACY_ITEM_FOREGROUND_SPRITE, "box_gradient_2");
@@ -97,7 +90,7 @@ public final class VetsConfigDefaults {
         stringConfig.put(VetsConfigKeys.VETS_ANNI_GHOSTS_PROMPT_SHOWN_FOR_STAMP, "");
         stringConfig.put(VetsConfigKeys.VETS_ANNI_USER_MODE, "");
 
-        // Int defaults (stored as long)
+        // Integers, stored as longs
         longConfig.put(VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP_OPACITY, 69L);
         longConfig.put(VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM_OPACITY, 100L);
     }

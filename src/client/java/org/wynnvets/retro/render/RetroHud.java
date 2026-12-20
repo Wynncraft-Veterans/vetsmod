@@ -32,60 +32,51 @@ import org.wynnvets.retro.manifest.RetroPart;
 import org.wynnvets.retro.rules.RetroAssetIds;
 
 /**
- * Retro's HUD: while the retro pack is live on Wynncraft, vanilla's hearts show Wynncraft's
- * health, its food shows mana, and its experience bar and level number show combat experience.
+ * Retro's HUD: while the retro pack is live on Wynncraft, vanilla's hearts show Wynncraft's health,
+ * its food shows mana, and its experience bar and level number show combat experience.
  *
  * <p>Wynncraft draws its own HUD as glyphs in the action bar and blanks vanilla's HUD sprites,
- * which the retro pack restores ({@code same_name} in {@code retro.yml}). Vanilla's own
- * health, food and experience never move with Wynncraft's, so the elements that draw them are
- * replaced through Fabric's {@link HudElementRegistry}, at vanilla's positions, each drawing
- * vanilla's element instead while retro does not draw the HUD:</p>
+ * which the retro pack restores. Vanilla's own values never move with Wynncraft's, so the elements
+ * that draw them are replaced through Fabric's {@link HudElementRegistry}, at vanilla's
+ * positions:</p>
  * <ul>
- *   <li>{@link VanillaHudElements#HEALTH_BAR}: ten hearts from Wynntils' health
- *       ({@code Models.CharacterStats.getHealth()}). Health above its maximum is overhealth: the
- *       same row fills again from the left in orange, then yellow, then green, each a full row per
- *       maximum, in the {@code source_copies} hearts. They flash when the row falls
- *       ({@link RetroHeartFlash}) and shake while it is low, as vanilla's do.</li>
- *   <li>{@link VanillaHudElements#FOOD_BAR}: ten shanks from its mana ({@code getMana()}).</li>
- *   <li>{@link VanillaHudElements#MOUNT_HEALTH}: the same shanks, while the player rides a mount
- *       that has health, when vanilla asks for this in place of food.</li>
+ *   <li>{@link VanillaHudElements#HEALTH_BAR}: ten hearts from Wynntils' health. Health above its
+ *       maximum is overhealth: the same row fills again from the left in orange, then yellow, then
+ *       green, each a full row per maximum. They flash when the row falls ({@link RetroHeartFlash})
+ *       and shake while it is low, as vanilla's do.</li>
+ *   <li>{@link VanillaHudElements#FOOD_BAR}: ten shanks from its mana.</li>
+ *   <li>{@link VanillaHudElements#MOUNT_HEALTH}: the same shanks, since vanilla asks for this in
+ *       place of food while the player rides a mount that has health.</li>
  *   <li>{@link VanillaHudElements#ARMOR_BAR}: ten armour icons above the hearts from Wynncraft's
  *       sprint or breath meter, filled from the left, while it is not full.</li>
  *   <li>{@link VanillaHudElements#AIR_BAR}: ten bubbles above the food from the ultimate's charge,
  *       filled from the right, while Wynncraft shows the ultimate: the last only once it is
  *       ready.</li>
- *   <li>{@link VanillaHudElements#INFO_BAR}: the experience bar from Wynntils' combat experience
- *       ({@code Models.CombatXp}), when vanilla draws its experience bar this frame
- *       ({@link org.wynnvets.mixin.client.accessors.HudAccessor HudAccessor}); a mount's jump
- *       bar and the locator bar stay vanilla's. Then the level number, wherever vanilla would
- *       draw its own.</li>
+ *   <li>{@link VanillaHudElements#INFO_BAR}: the experience bar from Wynntils' combat experience,
+ *       when vanilla draws its experience bar this frame ({@link
+ *       org.wynnvets.mixin.client.accessors.HudAccessor HudAccessor}); a mount's jump bar and the
+ *       locator bar stay vanilla's. Then the level number.</li>
  *   <li>{@link VanillaHudElements#EXPERIENCE_LEVEL}: nothing. Vanilla asks for it only while the
- *       player's vanilla level is above 0, which says nothing of Wynncraft's, so the info bar
- *       draws the level instead.</li>
+ *       player's vanilla level is above 0, which says nothing of Wynncraft's, so the info bar draws
+ *       the level instead.</li>
  * </ul>
  *
- * <p>The values are drawn only in a world ({@code Models.WorldState.onWorld()}) and once Wynntils
- * has read them from the action bar; until then the rows are left out. Hearts and food are a row
- * of twenty halves, as vanilla's twenty points are ({@link #halves}, {@link #fill}): always one
- * row, which vanilla's status-bar heights already allow for; no height is registered with Fabric's
- * {@code HudStatusBarHeightRegistry}, since a registered one makes Fabric move the action bar,
- * where Wynncraft draws the rest of its HUD.</p>
+ * <p>The values are drawn only in a world and once Wynntils has read them from the action bar.
+ * Hearts and food are a row of twenty halves, as vanilla's twenty points are ({@link #halves},
+ * {@link #fill}), so always one row. No height is registered with Fabric's
+ * {@code HudStatusBarHeightRegistry}: a registered one makes Fabric move the action bar, where
+ * Wynncraft draws the rest of its HUD.</p>
  *
  * <p>{@link RetroActionBar} takes what these replace out of the action bar, and keeps in
  * {@link RetroHudReadings} what the armour, the bubbles and the numbers draw from it. The health
  * and mana numbers would lie over the armour and bubbles, so they are drawn outside the hotbar on
- * each side, by the experience bar, in Wynncraft's own glyphs ({@link #numbersMoved}).</p>
+ * each side, in Wynncraft's own glyphs ({@link #numbersMoved}).</p>
  *
- * <p>Retro draws the HUD while the pack is live, its {@code hud} part is on and the game is on
- * Wynncraft ({@link ServerConnectionListener#onWynncraft()}); elsewhere, such as singleplayer with
- * Wynntils' copy of Wynncraft's pack still loaded, vanilla's elements draw vanilla's values with
- * the sprites the pack restored, and with the part off the action bar stays whole and the sprites
- * stay Wynncraft's. A failure, reading, drawing or trimming the action bar, is logged once
- * and stops retro's HUD for the session: from then on the replaced elements draw nothing and the
- * action bar is left whole, so Wynncraft's HUD returns, drawn over the vanilla hotbar the pack
- * restored. Render thread only; the Wynntils calls run only while drawing and from the action bar
- * and world state events, after {@code CLIENT_STARTED}. The values' maths is on plain numbers and
- * is unit-tested; nothing static here touches Wynntils.</p>
+ * <p>While the {@code hud} part is not live, or off Wynncraft (singleplayer can keep the pack
+ * loaded), each element draws vanilla's. A failure reading, drawing or trimming the action bar is
+ * logged once and stops retro's HUD for the session: the replaced elements then draw nothing and
+ * the action bar is left whole, so Wynncraft's HUD returns. Render thread only; nothing static here
+ * touches Wynntils.</p>
  */
 public final class RetroHud {
 
@@ -259,8 +250,6 @@ public final class RetroHud {
      * Whether retro draws the health and mana numbers, and {@link RetroActionBar} takes them out:
      * in a world, and while vanilla asks for the hearts and food, which it does only while the
      * player can be hurt and the camera is a player's.
-     *
-     * @return whether they are moved
      */
     static boolean numbersMoved() {
         Minecraft mc = McUtils.mc();
@@ -269,11 +258,7 @@ public final class RetroHud {
                 && mc.getCameraEntity() instanceof Player;
     }
 
-    /**
-     * Whether retro's HUD is what the replaced elements draw now.
-     *
-     * @return whether it is
-     */
+    /** Whether retro's HUD is what the replaced elements draw now. */
     static boolean drawsRetro() {
         return mode() == Mode.RETRO;
     }

@@ -5,12 +5,8 @@ import java.time.format.DateTimeParseException;
 import org.wynnvets.api.VetsApi;
 
 /**
- * GSON-deserialisable model for a WynnCraft player.
- *
- * <p>Fields are populated by GSON from the WynnCraft API response JSON.
- * Provides convenience accessors for guild membership, veteran status,
- * and formatted join dates, used by the {@code /wv check} renderer and
- * the {@code /gu invite} gate.</p>
+ * The part of a Wynncraft API player object vetsmod reads. GSON fills the fields by name, and
+ * leaves {@code null} whatever the response does not carry.
  */
 public class User {
     private String username;

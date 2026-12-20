@@ -53,38 +53,27 @@ final class CheckReportRenderer {
             // null when none was asked.
             ReturnersRosterProbe.ReturnersMembership otherGuild,
             MembershipSnapshot snapshot) {
-        // Mark the start of a new render block so the first line re-extends
-        // the badge — this is what gives staff a visual divider between two
-        // back-to-back /wv check responses (and between this snapshot block
-        // and the preceding caution-history block, which arrive on separate
-        // WS frames).
+        // The first line re-extends the badge, which sets this block apart from an earlier
+        // /wv check and from the caution history, which arrives in a frame of its own.
         ChatUtils.beginNewBlock();
 
         String displayName =
                 (user != null && user.getUsername() != null) ? user.getUsername() : requestedName;
 
-        // Tab list is our freshest signal — local Minecraft state, no HTTP
-        // round-trip, no CDN cache. It only covers the local player's guild, and
-        // only as many online members as the tab list's guild column holds (see
-        // TabListGuildParser), so a miss is normal — for cross-guild targets and
-        // in a busy guild alike; a hit is authoritative. Cheap O(N) scan over
-        // <100 entries, always run.
+        // The tab list is the freshest signal: local state, with no CDN cache. A hit is
+        // authoritative. A miss is normal, since it covers only the local player's guild, and not
+        // all of a busy one (see TabListGuildParser).
         String tabListServer = OnlineMemberService.getCurrentServer(displayName);
 
         // >>> PATCH BEGIN: WYNN-STALE-WORKAROUND (2026-07-11)
-        // Reason/Remove: see the first workaround block in this class.
-        // Same-tick evidence the target is in Returners: they appear in the
-        // local player's guild tab bucket AND the local player is in
-        // Returners. Mirrors the guard OnlineMemberService.gatherOnlinePlayers
-        // uses before forwarding the tab list (avoids treating a non-Returners
-        // local guild's tab hit as Returners confirmation).
+        // Reason/Remove: see the first workaround block in UserInfoFetcher.
+        // The guild column shows the local player's own guild, so a hit vouches for Returners
+        // only when that guild is Returners.
         boolean tabListConfirmsReturners = tabListServer != null && GuildStateManager.isReturners();
         // <<< PATCH END: WYNN-STALE-WORKAROUND
 
-        // Self-check: the local player is treated as online, since they are
-        // the one running /wv check (normally from Wynncraft; the command does
-        // not check which server the client is on). Avoids the "Wynn's cached
-        // online=false for the local player" trap.
+        // The local player is running the command, so they count as online whatever Wynncraft's
+        // cached profile says.
         String localName = (McUtils.player() != null) ? McUtils.playerName() : null;
         boolean isSelf = localName != null && localName.equalsIgnoreCase(displayName);
 
@@ -135,9 +124,8 @@ final class CheckReportRenderer {
         ZoneId zone = ZoneId.systemDefault();
         LocalDate today = LocalDate.now(zone);
 
-        // Item 1: first seen. Show coarse "N years ago" as the headline value
-        // (raw days are unreadable for old accounts) with the ISO date as the
-        // muted parenthetical.
+        // Item 1: first seen, as a coarse age (raw days are unreadable for an old account) with
+        // the date after it.
         String firstJoin = user.getFirstJoinDate();
         if (firstJoin == null) {
             ChatUtils.sendLocalMessage(label("First seen on Wynncraft: ").append(hidden()));
@@ -158,10 +146,7 @@ final class CheckReportRenderer {
                                             .setStyle(MUTED_STYLE)));
         }
 
-        // Item 2: last seen. When the Wynn API hides lastJoin (privacy on), fall
-        // back to self, then the tab list, then dazebot's last_seen_observed
-        // best guess (several dazebot paths keep it current); `(hidden)` only
-        // when we have nothing at all.
+        // Item 2: last seen. lastSeenFallbackLine covers a lastJoin that privacy settings hide.
         String lastJoin = user.getLastJoinDate();
         if (lastJoin != null) {
             Instant lastInstant = user.getLastJoinInstant();
@@ -236,9 +221,7 @@ final class CheckReportRenderer {
             User user, MembershipSnapshot snapshot, String tabListServer, boolean isSelf) {
         MutableComponent line = label("Currently online: ");
 
-        // Self is treated as online: the local player is the one running /wv
-        // check, normally from Wynncraft (the command does not check which
-        // server the client is on).
+        // See renderCheck for why self counts as online.
         if (isSelf) {
             line.append(
                     Component.literal("yes").setStyle(Style.EMPTY.withColor(ChatFormatting.GREEN)));
@@ -251,9 +234,8 @@ final class CheckReportRenderer {
             return;
         }
 
-        // Tab list beats Wynn's /v3/player.online (the latter is CDN-cached
-        // for up to 2 min and routinely says "false" for a player who joined
-        // seconds ago — matches the /wv list behaviour staff are used to).
+        // The tab list beats Wynncraft's own online flag, which is CDN-cached for up to 2 min and
+        // routinely says "false" for a player who joined seconds ago.
         if (tabListServer != null) {
             line.append(
                             Component.literal("yes")
@@ -304,7 +286,6 @@ final class CheckReportRenderer {
     }
 
     private static String formatHours(float hours) {
-        // Show one decimal place; users care about the order of magnitude.
         return String.format(Locale.ROOT, "%,.1f", hours);
     }
 
@@ -329,31 +310,22 @@ final class CheckReportRenderer {
         ReturnersRosterProbe.ReturnersMembership otherGuild = evidence.otherGuild();
 
         // >>> PATCH BEGIN: WYNN-STALE-WORKAROUND (2026-07-11)
-        // Reason/Remove: see the first workaround block in this class.
-        // Any single fresh signal is enough to render Returners: the roster
-        // (invalidated on officer-write) OR the local tab list (Minecraft
-        // client state, same-tick). Catches the rejoin case where the payload
-        // briefly names a non-Returners guild but the target is provably back
-        // in Returners.
+        // Reason/Remove: see the first workaround block in UserInfoFetcher.
+        // One fresh signal is enough: the roster, which Wynncraft invalidates when an officer
+        // changes it, or the local tab list. That catches a rejoin, where the payload briefly
+        // names another guild.
         if (evidence.confirmsReturners()) {
             line.append(Component.literal("Returners").setStyle(VALUE_STYLE));
             String rank = returners.rank();
-            // Suppressed original fallback: `if (rank == null && guild != null) rank =
-            // guild.getRank();`
-            // — guild.getRank() from the stale payload can silently re-introduce
-            // staleness (payload can claim RECRUITER for a former member who was
-            // already kicked). Roster-only until upstream fixes invalidation.
+            // Never fall back to guild.getRank() here: the stale payload can still name
+            // RECRUITER for a member who was kicked.
             if (rank != null && !rank.isEmpty()) {
                 line.append(rankTail(rank));
             }
             return line;
         }
 
-        // The payload names a guild and nothing above confirmed Returners. Every branch is
-        // roster-rank-only: a roster that lists the target supplies the rank; one that answered
-        // "not a member" means the payload is behind, so "guildless" plus a hint rather than the
-        // misleading stale value; one that failed to answer leaves the payload's guild as the
-        // best available fact, marked "(cached)", with no rank.
+        // The payload names a guild and nothing above confirmed Returners.
         if (user.isInVets()) {
             if (returners.verdict() == ReturnersRosterProbe.RosterVerdict.NOT_IN_ROSTER) {
                 return line.append(catchingUpTail());
@@ -391,8 +363,7 @@ final class CheckReportRenderer {
         }
         // <<< PATCH END: WYNN-STALE-WORKAROUND
 
-        // Player is guildless according to Wynn — annotate with dazebot's
-        // membership state so we surface "guildless but on the vets roster".
+        // Guildless according to Wynncraft; dazebot's record says whether the target is on ours.
         MembershipSnapshot.Discord disc = snapshot != null ? snapshot.getDiscord() : null;
         String tier = disc != null ? disc.getTier() : null;
         boolean hiatus = disc != null && disc.isHiatus();
@@ -442,11 +413,8 @@ final class CheckReportRenderer {
     }
 
     private static void renderVeteranLine(User user) {
-        // Only an explicit `veteran: true` counts. What Wynncraft sends for
-        // non-vets isn't pinned here — absent, null and false are all possible
-        // shapes (Wynntils' own parser allows for null) — and absent and null
-        // both arrive as null. Treat anything but TRUE as "no"; the
-        // privacy-hidden interpretation is wrong here.
+        // Only an explicit true counts. Wynncraft may leave the field out or null for a player
+        // without the tag, so neither means that privacy settings hide it.
         MutableComponent line = label("Veteran tag: ");
         if (user == null) {
             line.append(Component.literal("(no Wynncraft data)").setStyle(HIDDEN_STYLE));
@@ -556,10 +524,9 @@ final class CheckReportRenderer {
                             .setStyle(Style.EMPTY.withColor(ChatFormatting.AQUA)));
         }
         if (disc.isHiatus()) {
-            // dazebot attempts (best-effort) a guild re-read and role
-            // reconciliation during the snapshot fetch, before it reports
-            // HIATUS, so a stale HIATUS role is one the target has since
-            // outgrown by rejoining a guild; the evidence is what says so.
+            // dazebot re-reads the guild and reconciles roles (best effort) before it answers, so
+            // a HIATUS it still reports is stale only if the target has since rejoined a guild,
+            // which the evidence shows.
             Style hiatusStyle = Style.EMPTY.withColor(ChatFormatting.DARK_AQUA);
             line.append(Component.literal("  (hiatus").setStyle(hiatusStyle));
             String nowIn = guildNowIn(user, evidence);

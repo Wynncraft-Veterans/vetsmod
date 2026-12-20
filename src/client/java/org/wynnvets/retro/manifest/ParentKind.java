@@ -20,20 +20,14 @@ public enum ParentKind {
         this.yamlName = yamlName;
     }
 
-    /**
-     * The kind's name in {@code retro.yml}.
-     *
-     * @return the name, lowercase
-     */
+    /** The kind's name in {@code retro.yml}. */
     public String yamlName() {
         return yamlName;
     }
 
     /**
-     * Looks a kind up by its name in {@code retro.yml}. The match is exact.
-     *
-     * @param yamlName the name from the file, which may be {@code null}
-     * @return the kind, or {@code null} for {@code null} or a name this client does not know
+     * The kind {@code retro.yml} calls {@code yamlName}, matched exactly; {@code null} for
+     * {@code null} or a name this client does not know.
      */
     public static ParentKind fromYaml(String yamlName) {
         for (ParentKind kind : values()) {

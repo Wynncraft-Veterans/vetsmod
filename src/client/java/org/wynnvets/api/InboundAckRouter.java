@@ -10,42 +10,32 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.Json;
 
 /**
- * Routes the inbound socket's untyped {@code {"status":...}} acks. An ack that echoes a request id
- * ({@code req}) goes to the callback registered under it in {@link V1ApiManager#pendingAcks}, or
- * is dropped when none is (answered already, or a frame sent without a callback); a chat
- * relay's auth-failure error also runs the auth-failure handling. Against a server that does not
- * echo ids, a staff-action-shaped ack, and an error ack while a staff-action callback is pending
- * and no auth ack is awaited, go to the eldest pending staff-action callback instead (a
- * staff-action-shaped ack with nothing pending is dropped). An id-less staff-action-shaped ack
- * while the client believes the server echoes proves it does not, and switches it back. Auth
- * acks go to {@link SessionAuthState} and {@link GuildStateManager}, and any other ack whose
- * status is not ok to the log. Any other ok ack is dropped.
+ * Routes the inbound socket's untyped {@code {"status":...}} acks, by the first rule that fits:
+ *
+ * <ol>
+ *   <li>An ack with a request id ({@code req}) goes to the callback registered under it, or is
+ *       dropped when there is none. A chat relay refused because the session has no auth is also
+ *       handled as an auth failure.</li>
+ *   <li>A staff-action-shaped ack without an id comes from a server that echoes none and goes to
+ *       the eldest waiting staff callback, or is dropped. From such a server so does an error ack,
+ *       while a staff callback waits and no auth ack is due.</li>
+ *   <li>An auth ack, recognised by its {@code tier} key, a pending auth frame or an auth-failure
+ *       detail, updates {@link SessionAuthState} and {@link GuildStateManager}.</li>
+ *   <li>Any other error is logged, and any other ok ack is dropped.</li>
+ * </ol>
  */
 final class InboundAckRouter {
 
     private InboundAckRouter() {}
 
-    /**
-     * Routes one inbound frame that carries no {@code type}. It must run only after the typed
-     * fan-out has passed the frame over: every typed frame but {@code anni_query_response} also
-     * carries {@code status}, so routing a typed frame here would misread it as an ack. A frame
-     * with no {@code status} is ignored.
-     */
+    /** Routes one inbound frame. Call it only for a frame with no {@code type}: most typed frames
+     *  carry {@code status} too and would be misread as acks. */
     static void route(JsonObject json) {
-        // Acknowledgements from the server. Auth-success acks are
-        // recognised by the `tier` key, which only they carry. A non-ok ack
-        // that the staff-action branch below does not take (it takes every
-        // staff-action-shaped ack, dropping one when no callback is pending)
-        // counts as an auth failure when an auth frame is awaiting its ack
-        // (expectingAuthAck) or its detail starts with an auth-failure prefix.
         if (!json.has("status")) return;
         String status = json.get("status").getAsString();
         boolean wasAuthAck = SessionAuthState.expectingAuthAck;
 
-        // An echoed request id names the frame this ack answers, so it goes to that frame's
-        // callback and nowhere else. vetsmod sends no req on auth frames, so this is never an
-        // auth ack. An id with no callback (already answered, or a frame sent without one) is
-        // dropped rather than handed to anyone else.
+        // Never an auth ack: vetsmod sends no req on auth frames.
         String req = Json.stringOrNull(json, "req");
         if (req != null) {
             V1ApiManager.ackEchoedReq = true;
@@ -55,9 +45,8 @@ final class InboundAckRouter {
                 return;
             }
             V1ApiManager.answer(entry, json);
-            // A relay refused because the session's auth is gone says so about the session, not
-            // just the line, as it did before relays had callbacks. A staff-action callback keeps
-            // its error to itself.
+            // A relay refused for its auth says the session's auth is gone, not just that the line
+            // failed. A staff-action callback reports its own error.
             if (entry.kind() == PendingAcks.Kind.RELAY && !"ok".equals(status)) {
                 String detail = Json.optString(json, "detail", "unknown");
                 if (isAuthFailureDetail(detail)) {
@@ -67,28 +56,14 @@ final class InboundAckRouter {
             return;
         }
 
-        // From here the ack carries no id. A server that echoes ids gives every staff-action ack
-        // one, so the eldest-first pairing below runs only against one that does not.
+        // From here the ack carries no id.
         boolean legacy = !V1ApiManager.serverEchoesReq();
 
-        // Staff-action ack shape: commits carry `kind`+`triggered`,
-        // checks carry `total_points`, preflight carries
-        // `status:"would_trigger"`, and membership-check acks match only
-        // on `target_uuid` (which every successful staff-action ack
-        // carries). Without ids we answer ONE pending callback per
-        // matching ack, eldest first, so multiple in-flight staff actions
-        // resolve in send order. Errors (status=="error") are also routed
-        // to the eldest callback when one is pending and we aren't
-        // currently waiting on an auth ack -- the alternative would
-        // strand the caller's UI in "loading" forever on a
-        // server-side validation failure. That rule also lets an error
-        // ack to some other frame claim a staff command's callback, which
-        // is why it is off once the server echoes ids.
-        //
-        // Auth-success responses are explicitly excluded by the `tier` key
-        // (only they carry it) so a future `total_points` collision can't
-        // misroute auth into the staff path; auth errors are kept out by
-        // the expectingAuthAck test in staffOrphanError.
+        // Staff-action ack shapes: a commit carries `kind` and `triggered`, a check
+        // `total_points`, a preflight the status "would_trigger", and a membership check only
+        // `target_uuid`. An error ack may belong to another frame, but against a server without ids
+        // a waiting staff callback takes it, or a refused command would never answer. The `tier`
+        // test keeps auth acks out should they ever gain one of these keys.
         boolean isAuthShaped = json.has("tier");
         boolean staffShaped =
                 !isAuthShaped
@@ -98,10 +73,8 @@ final class InboundAckRouter {
                                 || json.has("target_uuid")
                                 || "would_trigger".equals(status));
         if (staffShaped && !legacy) {
-            // An echoing server puts req on every staff-action reply, and vetsmod sends one on
-            // every staff-action frame, so an id-less staff-action ack proves this server does
-            // not echo: the flags are stale (a rollback to an older server before its hello
-            // arrived). Believe the ack and pair it eldest first, as against any older server.
+            // Every staff-action frame carries a req and an echoing server returns it, so this
+            // server does not echo: it was rolled back and its hello has not arrived yet.
             VetsLogger.info("Staff-action ack without a request id: the server does not echo ids");
             V1ApiManager.helloEchoesReq = false;
             V1ApiManager.ackEchoedReq = false;
@@ -119,25 +92,17 @@ final class InboundAckRouter {
                 return;
             }
             VetsLogger.debug("Staff-action ack with no callback to answer: {}", json);
-            // Without a callback the response is unactionable; swallow it
-            // so it doesn't leak into the auth/chat error path below.
             return;
         }
 
-        // Auth success responses carry a `tier` key -- chat and control acks
-        // don't -- so success is recognised by that key alone, whatever
-        // expectingAuthAck says.
         if ("ok".equals(status) && json.has("tier")) {
             SessionAuthState.expectingAuthAck = false;
-            // A null, non-string or blank tier reads as "other", UnlockManager's TIER_OTHER.
+            // "other" is UnlockManager's TIER_OTHER.
             String tier = Json.optString(json, "tier", "other");
             if (tier.isBlank()) tier = "other";
             long now = System.currentTimeMillis();
             VetsConfig.setString(VetsConfigKeys.VETS_AUTH_TIER, tier);
             VetsConfig.setLong(VetsConfigKeys.VETS_AUTH_VERIFIED_AT, now);
-            // Capture server-confirmed staff status from the auth ack.
-            // The roster lookup happens server-side; the client just
-            // reads whatever the server resolved.
             boolean wasStaff = SessionAuthState.confirmedStaff;
             SessionAuthState.confirmedStaff =
                     json.has("is_staff")
@@ -150,21 +115,13 @@ final class InboundAckRouter {
             } else {
                 SessionAuthState.confirmedStaffRank = "";
             }
-            // Same-world demotion clears the eligibility cache, which
-            // DispatchCoordinator's auth-ack fast path fills while we are
-            // staff, so later gated calls don't keep treating us as
-            // staff. World change already resets it via
-            // GuildLifecycle.onEnteredWorld ->
-            // resetStaffChatEligibilityCache.
+            // A demotion without a world change, which resets this cache itself.
             if (wasStaff && !SessionAuthState.confirmedStaff) {
                 DispatchCoordinator.resetStaffChatEligibilityCache();
             }
-            // Refresh ahead of schedule: the next scheduled poll may be up
-            // to two minutes away, so trigger an immediate refresh of the
-            // receiver-side staff cache on every successful auth ack.
+            // The next scheduled poll may be two minutes away.
             StaffRanksPoller.refreshNow();
             GuildStateManager.onAuthSuccess(tier);
-            // A member tier also authenticates the outbound socket (V1ApiManager's class doc).
             V1ApiManager.onInboundAuthOk(tier);
             return;
         }
@@ -178,14 +135,11 @@ final class InboundAckRouter {
         }
     }
 
-    /** Whether an error detail is one of the auth-failure replies: a refused key, or a frame
-     *  refused because the session holds no auth. */
+    /** Whether an error detail says the key was refused, or that the session holds no auth. */
     private static boolean isAuthFailureDetail(String detail) {
         return detail.startsWith("auth rejected") || detail.startsWith("Authentication required");
     }
 
-    /** Clears the confirmed-staff state and reports an auth failure to {@link V1ApiManager} and
-     *  {@link GuildStateManager}. */
     private static void onAuthFailureAck(String detail) {
         SessionAuthState.expectingAuthAck = false;
         boolean wasStaff = SessionAuthState.confirmedStaff;

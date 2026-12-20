@@ -18,16 +18,15 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Configuration manager for VetsMod toggleable features.
+ * The store behind every setting and the small state vetsmod keeps between sessions. Values are
+ * held in four maps by type (boolean, long, string, tri-state) and saved as one flat JSON object
+ * in {@code vetsmod/storage/config.json}. {@link VetsConfigKeys} names the keys,
+ * {@link VetsConfigSchema} says which ones {@code /wv config} sets, and
+ * {@link VetsConfigDefaults} holds the defaults.
  *
- * <p>Provides boolean, long, string and tri-state configuration options,
- * persisted as JSON to {@code vetsmod/storage/config.json}.  Apart from the
- * debug keys, the key names are declared in {@link VetsConfigKeys}, whose
- * class doc describes the internal, user-facing and debug kinds; the
- * {@code /wv config} key lists and valid-value lists are in
- * {@link VetsConfigSchema}. The first-run defaults are in
- * {@link VetsConfigDefaults}, and the copy {@code /wv config <key> default}
- * restores from is {@link ShippedConfig}.</p>
+ * <p>Every setter saves the file before it returns, and works from any thread. A setter stores
+ * nothing and returns {@code false} for a key that has no default in the map of its type. None
+ * checks the value; the caller does.</p>
  */
 public final class VetsConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -41,31 +40,18 @@ public final class VetsConfig {
             Collections.synchronizedMap(new HashMap<>());
     private static final Map<String, String> stringConfig = new ConcurrentHashMap<>();
 
-    // Default values. VetsConfigDefaults holds them, and the build writes the same values to
-    // the config.yml that /wv config <key> default reads (ShippedConfig).
     static {
         VetsConfigDefaults.seed(config, longConfig, triStateConfig, stringConfig);
     }
 
     private VetsConfig() {}
 
-    /**
-     * Get the value of a configuration option
-     *
-     * @param key The configuration key
-     * @return The current value, or false if the key doesn't exist
-     */
+    /** The value of a boolean key, or {@code false} if there is no such key. */
     public static boolean get(String key) {
         return config.getOrDefault(key, false);
     }
 
-    /**
-     * Set the value of a configuration option
-     *
-     * @param key   The configuration key
-     * @param value The new value
-     * @return true if the key exists and was updated, false otherwise
-     */
+    /** Sets a boolean key and saves; {@code false} if there is no such key. */
     public static boolean set(String key, boolean value) {
         if (config.containsKey(key)) {
             config.put(key, value);
@@ -75,24 +61,13 @@ public final class VetsConfig {
         return false;
     }
 
-    /**
-     * Get the tri-state value of a configuration option.
-     *
-     * @param key The configuration key
-     * @return {@code Boolean.TRUE}, {@code Boolean.FALSE}, or {@code null} (default)
-     */
+    /** The value of a tri-state key; {@code null} means unset, or no such key. */
     public static Boolean getTriState(String key) {
         if (!triStateConfig.containsKey(key)) return null;
         return triStateConfig.get(key);
     }
 
-    /**
-     * Set the tri-state value of a configuration option.
-     *
-     * @param key   The configuration key
-     * @param value {@code true}, {@code false}, or {@code null} for default
-     * @return true if the key exists and was updated, false otherwise
-     */
+    /** Sets a tri-state key, or unsets it with {@code null}, and saves. */
     public static boolean setTriState(String key, Boolean value) {
         if (!triStateConfig.containsKey(key)) return false;
         triStateConfig.put(key, value);
@@ -100,23 +75,12 @@ public final class VetsConfig {
         return true;
     }
 
-    /**
-     * Get the value of a long configuration option.
-     *
-     * @param key The configuration key
-     * @return The current value, or 0 if the key doesn't exist
-     */
+    /** The value of a long key, or 0 if there is no such key. */
     public static long getLong(String key) {
         return longConfig.getOrDefault(key, 0L);
     }
 
-    /**
-     * Set the value of a long configuration option.
-     *
-     * @param key   The configuration key
-     * @param value The new value
-     * @return true if the key exists and was updated, false otherwise
-     */
+    /** Sets a long key and saves; {@code false} if there is no such key. */
     public static boolean setLong(String key, long value) {
         if (longConfig.containsKey(key)) {
             longConfig.put(key, value);
@@ -127,36 +91,20 @@ public final class VetsConfig {
     }
 
     /**
-     * Registers a boolean configuration key with its default value.
-     * If the key already exists, this is a no-op.  Intended for use by
-     * subsystems that own their own config keys (e.g. debug utilities).
-     * Must be called <em>before</em> {@link #load()} so that the key is
-     * present when persisted values are read from disk.
-     *
-     * @param key          The configuration key
-     * @param defaultValue The default value
+     * Adds a boolean key declared outside {@link VetsConfigKeys}, such as a debug key. Call it
+     * before {@link #load()}, which reads only the keys it already knows. Does nothing if the key
+     * is there already.
      */
     public static void registerDefault(String key, boolean defaultValue) {
         config.putIfAbsent(key, defaultValue);
     }
 
-    /**
-     * Get the string value of a configuration option.
-     *
-     * @param key The configuration key
-     * @return The current value, or {@code null} if the key doesn't exist
-     */
+    /** The value of a string key, or {@code null} if there is no such key. */
     public static String getString(String key) {
         return stringConfig.get(key);
     }
 
-    /**
-     * Set the string value of a configuration option.
-     *
-     * @param key   The configuration key
-     * @param value The new value; not validated here, so callers own validation
-     * @return true if the key exists and was updated, false otherwise
-     */
+    /** Sets a string key and saves; {@code false} if there is no such key. */
     public static boolean setString(String key, String value) {
         if (!stringConfig.containsKey(key)) return false;
         stringConfig.put(key, value);
@@ -165,8 +113,8 @@ public final class VetsConfig {
     }
 
     /**
-     * Load configuration from file
-     * Should be called during mod initialization
+     * Reads the file over the defaults, or creates it when there is none. Called once, while the
+     * mod initialises. A value of the wrong type is ignored, so its key keeps the default.
      *
      * <p>A file that can't be parsed (malformed JSON, an out-of-range number, bytes that aren't
      * UTF-8) never stops the game from starting: it is logged at warn, moved aside as
@@ -176,7 +124,7 @@ public final class VetsConfig {
     public static void load() {
         if (!Files.exists(CONFIG_FILE)) {
             VetsLogger.debug("Config file not found, creating with defaults");
-            save(); // Create the file with defaults
+            save();
             return;
         }
 
@@ -186,7 +134,6 @@ public final class VetsConfig {
             JsonObject loadedConfig = GSON.fromJson(json, JsonObject.class);
 
             if (loadedConfig != null) {
-                // Load booleans
                 for (String key : config.keySet()) {
                     JsonElement element = loadedConfig.get(key);
                     if (element != null
@@ -198,7 +145,6 @@ public final class VetsConfig {
                     }
                 }
 
-                // Load longs
                 for (String key : longConfig.keySet()) {
                     JsonElement element = loadedConfig.get(key);
                     if (element != null
@@ -210,7 +156,7 @@ public final class VetsConfig {
                     }
                 }
 
-                // Load tri-state values (absent or null in JSON → default)
+                // Absent or null in the JSON means unset.
                 for (String key : triStateConfig.keySet()) {
                     JsonElement element = loadedConfig.get(key);
                     if (element != null
@@ -225,7 +171,6 @@ public final class VetsConfig {
                     }
                 }
 
-                // Load string values
                 for (String key : stringConfig.keySet()) {
                     JsonElement element = loadedConfig.get(key);
                     if (element != null
@@ -240,9 +185,8 @@ public final class VetsConfig {
                 VetsLogger.debug("Configuration loaded");
             }
         } catch (RuntimeException | CharacterCodingException e) {
-            // The file doesn't parse (a hand edit's typo, a number out of range, bytes that
-            // aren't UTF-8). Move it aside before any setter's save() can overwrite it, and run
-            // on the defaults, keeping any keys already applied.
+            // Move it aside before any setter's save() can overwrite it. Keys already applied
+            // keep the file's value.
             VetsLogger.warn(
                     "Config file {} could not be read ({}); using defaults",
                     CONFIG_FILE,
@@ -271,10 +215,8 @@ public final class VetsConfig {
      */
     private static synchronized void save() {
         try {
-            // Ensure the config directory exists
             Files.createDirectories(CONFIG_FILE.getParent());
 
-            // Write the config to file
             JsonObject serialized = new JsonObject();
             for (Map.Entry<String, Boolean> entry : config.entrySet()) {
                 serialized.addProperty(entry.getKey(), entry.getValue());

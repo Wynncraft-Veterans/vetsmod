@@ -29,14 +29,13 @@ import org.wynnvets.retro.manifest.ScreenSections.ContainerTitle;
 import org.wynnvets.retro.pack.PackFiles;
 
 /**
- * The titles retro draws on Wynncraft's containers ({@code container_titles} in
- * {@code retro.yml}), which screens it drew one on, and the container texture under a
- * screen that keeps Wynncraft's.
+ * The titles retro draws on Wynncraft's containers ({@code container_titles} in {@code retro.yml}),
+ * which screens it drew one on, and the container texture under a screen that keeps Wynncraft's.
  *
- * <p>Wynncraft writes most container titles as glyphs in its own fonts, and those glyphs also
- * draw the screen's ornate background over the container texture, which the retro pack has made
- * vanilla's. Drawing a plain title in the label's place therefore leaves the vanilla container.
- * Each screen is decided once, from its title, by the first of these that applies:</p>
+ * <p>Wynncraft writes most container titles as glyphs in its own fonts, and those glyphs also draw
+ * the screen's ornate background over the container texture. The retro pack makes that texture
+ * vanilla's, so a plain title in the label's place leaves the vanilla container. Each screen is
+ * decided once, from its title, by the first of these that applies:</p>
  * <ol>
  *   <li>the first {@code container_titles} row matching the simple name of the class Wynntils'
  *       container model gives the screen: its title, or {@code keep} for Wynncraft's label;</li>
@@ -45,29 +44,20 @@ import org.wynnvets.retro.pack.PackFiles;
  *   <li>otherwise, with nothing to go on, Wynncraft's label.</li>
  * </ol>
  *
- * <p>The decision is made at whichever comes first of the screen's background
- * ({@link #background}, from
- * {@link org.wynnvets.mixin.client.retro.RetroContainerBackgroundMixin
- * RetroContainerBackgroundMixin}, as {@code extractBackground} draws the container texture) and
- * its label ({@link #relabel}, from
- * {@link org.wynnvets.listeners.RetroContainerTitleListener RetroContainerTitleListener}, as
- * {@code extractLabels} draws it, after the background). Only the drawn label changes, in vanilla's
- * label grey (Wynntils passes vanilla's colour on, and nothing here sets one); the screen's title,
- * which the rest of the mod and Wynntils match against, is untouched. A screen that keeps
- * Wynncraft's label is drawn on the pack's copy of Wynncraft's own container texture, where the
- * live pack has one, so Wynncraft's art sits on the texture it was made for; and the player
- * inventory's label, which the pack's {@code lang} restores, is blanked again there
- * ({@link #relabelInventory}), since it would be drawn over that art, and on a Wynntils
- * full-screen view, whose inventory part holds Wynncraft's buttons. A screen whose label retro
- * draws is a vanilla container, so {@link RetroSlots} paints slot fills on it, and on no screen
- * that keeps Wynncraft's label. Nothing changes unless the retro pack is live and its
- * {@code screens} part is on, and the background only on Wynncraft
- * ({@link RetroModeManager#isPartLiveOnWynncraft}): Wynntils posts the label events there alone,
- * and a vanilla container elsewhere draws its own label on the texture it asks for. Render thread
- * only.</p>
+ * <p>The decision is made at whichever comes first of the screen's background ({@link #background})
+ * and its label ({@link #relabel}). Only the drawn label changes; the screen's title, which the
+ * rest of the mod and Wynntils match against, is untouched. {@link RetroSlots} paints slot fills on
+ * a screen whose label retro draws, and on no other. A screen that keeps Wynncraft's label is drawn
+ * on the pack's copy of Wynncraft's own container texture, where the live pack has one, so
+ * Wynncraft's art sits on the texture it was made for.</p>
  *
- * <p>The decisions the fallback makes are logged at debug, once per title, so a screen whose
- * art matters can be given a {@code keep} row.</p>
+ * <p>Nothing changes unless the retro pack is live and its {@code screens} part is on.
+ * {@link #background} also asks whether the game is on Wynncraft, since a vanilla container
+ * elsewhere draws its own label on the texture it asks for; Wynntils posts the label events there
+ * alone. Render thread only.</p>
+ *
+ * <p>The decisions the fallbacks make are logged at debug, once per title, so a screen whose art
+ * matters can be given a {@code keep} row.</p>
  */
 public final class RetroContainerTitles {
 
@@ -173,12 +163,9 @@ public final class RetroContainerTitles {
     /**
      * Blanks the player inventory's label on a container that keeps Wynncraft's label, and on a
      * Wynntils full-screen view, when the pack is live. The pack's {@code lang} restores vanilla's
-     * "Inventory", which belongs on the vanilla containers retro relabels; on a screen that keeps
-     * Wynncraft's label it would be drawn over Wynncraft's art, which is why Wynncraft blanks it,
-     * and on a full-screen view retro relabels (the content book) the part below the label holds
-     * Wynncraft's buttons, not the player's inventory. Wynntils posts this event right after the
-     * container's label, from the same {@code extractLabels}, so the screen's decision is already
-     * made.
+     * "Inventory", which Wynncraft blanks because it would lie over its art; on a full-screen view
+     * the part below the label holds Wynncraft's buttons, not the player's inventory. Wynntils
+     * posts this event right after the container's label, so the screen's decision is already made.
      *
      * @param event the label about to be drawn
      */
@@ -336,17 +323,10 @@ public final class RetroContainerTitles {
     }
 
     /**
-     * Whether a code point is one a player reads: assigned, not private use, not a control.
-     *
-     * <p><b>Deliberately wider than
-     * {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int) PillCodec.isCustomGlyph}.</b> On top
-     * of {@code PRIVATE_USE} it drops {@code CONTROL}, {@code FORMAT}, {@code SURROGATE} and
-     * unassigned code points with no plane bound, so it also drops what the canonical
-     * predicate keeps outside the BMP: unassigned code points in the planes Unicode allocates in,
-     * such as an emoji newer than the JDK. A title is reduced to the text a
-     * player reads, and nothing downstream reads a code point, so anything invisible goes. Pinned
-     * by {@code RetroContainerTitlesTest.glyphsFormattingCodesAndExtraSpacesAreStrippedFromText},
-     * whose unassigned character inside the BMP is the case that discriminates the bound.</p>
+     * Whether a code point is one a player reads. Stricter than {@link
+     * org.wynnvets.chat.PillCodec#isCustomGlyph(int) PillCodec.isCustomGlyph}, which lets control
+     * and format characters and some unassigned ones through: a title is reduced to the text a
+     * player sees, so anything invisible goes.
      */
     private static boolean readable(int codePoint) {
         int type = Character.getType(codePoint);

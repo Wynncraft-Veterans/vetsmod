@@ -4,18 +4,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Centralized logging utility for VetsMod with a toggleable debug level.
+ * vetsmod's one logger. Every class logs through it, not through an SLF4J logger of its own.
  *
- * <p>All mod code should use this class instead of creating per-class SLF4J
- * loggers. Standard levels (info, warn, error) are always active. The
- * {@link #debug} level is silent by default and enabled via {@code /wv debug true}.</p>
- *
- * <p>Default (non-debug) logging is kept minimal and meaningful: potential
- * problems use {@code warn}, hard failures use {@code error}, and only
- * noteworthy lifecycle milestones use {@code info}. When debug mode is
- * enabled, verbose diagnostic output is emitted at {@code info} level so
- * it always appears in the player's log file regardless of the SLF4J root
- * level configuration.</p>
+ * <p>Keep the log of a normal session short: {@code info} for a rare lifecycle milestone,
+ * {@code warn} for a potential problem, {@code error} for a hard failure. Everything else is
+ * {@code debug}, which is silent until the player runs {@code /wv debug true}. Debug lines are
+ * written at SLF4J's {@code info} level, because a standard log file leaves {@code debug} out.</p>
  */
 public final class VetsLogger {
 
@@ -24,12 +18,10 @@ public final class VetsLogger {
 
     private VetsLogger() {}
 
-    /** Returns whether debug-level logging is currently active. */
     public static boolean isDebugEnabled() {
         return debugEnabled;
     }
 
-    /** Sets whether debug-level logging is active. */
     public static void setDebugEnabled(boolean enabled) {
         debugEnabled = enabled;
         LOGGER.info("[VetsMod] Debug logging {}", enabled ? "enabled" : "disabled");
@@ -37,7 +29,6 @@ public final class VetsLogger {
 
     // ── Standard levels (always active) ─────────────────────────────
 
-    /** Log a noteworthy lifecycle milestone. Use sparingly. */
     public static void info(String msg) {
         LOGGER.info("[VetsMod] {}", msg);
     }
@@ -54,7 +45,6 @@ public final class VetsLogger {
         LOGGER.info("[VetsMod] " + format, args);
     }
 
-    /** Log a potential problem. Always visible in console. */
     public static void warn(String msg) {
         LOGGER.warn("[VetsMod] {}", msg);
     }
@@ -71,7 +61,6 @@ public final class VetsLogger {
         LOGGER.warn("[VetsMod] " + format, args);
     }
 
-    /** Log a hard failure. */
     public static void error(String msg) {
         LOGGER.error("[VetsMod] {}", msg);
     }
@@ -86,11 +75,6 @@ public final class VetsLogger {
 
     // ── Debug level (only active when toggled on) ───────────────────
 
-    /**
-     * Log a diagnostic message. Only emitted when debug mode is enabled.
-     * Written at SLF4J {@code info} level to ensure visibility in standard
-     * log files that filter out {@code debug}.
-     */
     public static void debug(String msg) {
         if (debugEnabled) {
             LOGGER.info("[VetsMod DEBUG] {}", msg);

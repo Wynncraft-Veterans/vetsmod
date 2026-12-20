@@ -18,19 +18,11 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Rewrites incoming guild chat "encourage update" messages from staff.
+ * Replaces a staff member's {@code /encourage} broadcast, a guild line telling players without
+ * vetsmod to get it, with how this client's version compares to the one it announces: rainbow text
+ * when up to date, red obfuscated text when outdated.
  *
- * <p>When a staff member sends {@code /encourage <version>}, it appears in guild
- * chat as {@code ⚠⚠⚠ If you had vetsmod, you would see a rainbow! For more info, use ~vetsmod in
- * #bot-commands on vetscord. (v<version>) ⚠⚠⚠}. Staff on older builds still send the earlier
- * {@code ⚠⚠⚠ If you are using vetsmod, it's outdated (current version <version>) ⚠⚠⚠}, which is
- * matched too. This rewriter intercepts either message and, for vetsmod users, replaces it with
- * a version-comparison result:</p>
- *
- * <ul>
- *   <li><b>Outdated</b> (local &lt; announced): Wynntils defective-style obfuscated red text</li>
- *   <li><b>Up to date</b> (local &ge; announced): Wynntils perfect-style rainbow text</li>
- * </ul>
+ * <p>Only a sender {@code StaffRanksPoller} knows as staff counts.</p>
  */
 public final class EncourageUpdateRewriter {
 
@@ -47,11 +39,11 @@ public final class EncourageUpdateRewriter {
     private EncourageUpdateRewriter() {}
 
     /**
-     * Attempts to rewrite an encourage-update guild chat message.
+     * Rewrites a line from the game's guild channel.
      *
-     * @param message       the original chat component (used to resolve nicknames via hover text)
-     * @param messageString the raw chat line
-     * @return {@code true} if the message was rewritten (caller should cancel)
+     * @param message       the original chat component, whose hover holds a nicked sender's name
+     * @param messageString its plain text
+     * @return {@code true} if it was rewritten, so the original must be cancelled
      */
     public static boolean tryRewrite(Component message, String messageString) {
         GuildChatLine.Parsed parsed = ChatChannels.guildLine(message, messageString);
@@ -59,16 +51,13 @@ public final class EncourageUpdateRewriter {
     }
 
     /**
-     * Attempts to display an outbound WebSocket guild or queue message as an encourage-update
-     * result, for a viewer the line does not also reach through Wynncraft's own guild channel.
-     * {@link org.wynnvets.chat.OutboundDisplayHandler OutboundDisplayHandler} calls it for the
-     * frames {@link StaffGuildAlertRewriter#tryRewriteOutbound} gets, and the result takes the
-     * honourary styling when this client is honourary-unlocked, as its relayed chat does.
+     * Rewrites a relayed {@code guild} or {@code queue} line, for a viewer who has no copy of it in
+     * the game's own guild channel. An honourary-unlocked viewer gets the honourary styling.
      *
-     * @param username the sender's username from the frame: the real name, unless the client that
-     *                 relayed the line could read only a nickname
+     * @param username the sender's name from the frame: a nickname when the client that relayed the
+     *                 line could read no more
      * @param message  the message body
-     * @return {@code true} if the result was displayed in the message's place
+     * @return {@code true} if the result was shown in the line's place
      */
     public static boolean tryRewriteOutbound(String username, String message) {
         return rewrite(username, message, GuildStateManager.isHonouraryUnlocked());
@@ -122,11 +111,7 @@ public final class EncourageUpdateRewriter {
         return matcher.group(1);
     }
 
-    /**
-     * Compares two semantic version strings (e.g. "0.8.15" vs "0.9.0").
-     *
-     * @return {@code true} if {@code local} is strictly less than {@code announced}
-     */
+    /** Whether version {@code local} is below {@code announced}, comparing part by part. */
     static boolean isVersionLessThan(String local, String announced) {
         int[] localParts = parseVersionParts(local);
         int[] announcedParts = parseVersionParts(announced);
@@ -162,9 +147,8 @@ public final class EncourageUpdateRewriter {
     }
 
     /**
-     * Strips server-injected wrap artifacts (newlines, continuation-prefix PUA
-     * characters) from a message so that regex matching works on long messages
-     * that Wynncraft splits across multiple visual lines.
+     * Undoes Wynncraft's line wrapping (newlines and continuation markers), so a long message
+     * matches its pattern.
      */
     private static String stripWrapArtifacts(String message) {
         return PillCodec.stripCustomGlyphs(message.replace("\n", ""))

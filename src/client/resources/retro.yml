@@ -87,7 +87,7 @@ old_clients:
   '1.8.9':
     'minecraft:block/(acacia|birch|dark_oak|jungle)_door_bottom': 'minecraft:blocks/door_$1_lower'
     'minecraft:block/(acacia|birch|dark_oak|jungle)_door_top': 'minecraft:blocks/door_$1_upper'
-    # 26.4 moved the base into the patterns' folder; 1.8.9 has it beside them.
+    # Today the base sits in the patterns' folder; 1.8.9 has it beside them.
     'minecraft:entity/banner/banner_base': 'minecraft:entity/banner_base'
     'minecraft:entity/banner/(\w+)': 'minecraft:entity/banner/$1'
   '1.9.4':
@@ -284,7 +284,7 @@ blank_textures: []
 # 2013 icon differs from today's, the row names it, with Wynncraft's legacy icon (its 1.12 number)
 # in a comment. Quote a stem YAML would read as a number.
 ingredients:
-  # Spawn eggs (legacy 383:<mob>); Wynncraft's models parent item/spawn_egg, which 1.21.11 lacks.
+  # Spawn eggs (legacy 383:<mob>); Wynncraft's models parent item/spawn_egg, which the game lacks.
   aspect_of_the_void: 'minecraft:item/enderman_spawn_egg'
   cystic_lard: 'minecraft:item/slime_spawn_egg'
   mountains_heart: 'minecraft:item/villager_spawn_egg'
@@ -709,8 +709,8 @@ wynncraft_copies:
 # - border: the width of the corners and edges, in pixels.
 wynntils_textures:
   'wynntils:ui_components/emerald_count_background': blank
-  # The bank's page panel: vanilla's plain panel. 26.4: the demo screen's background is gone; the
-  # recipe book's overlay is the same panel, edges and fill alike.
+  # The bank's page panel: vanilla's plain panel, which the recipe book's overlay is, edges and fill
+  # alike.
   'wynntils:ui_components/bank_panel':
     - {source: 'minecraft:gui/sprites/recipe_book/overlay_recipe', border: 4}
   # The bank's quick-jump buttons: vanilla's, normal over highlighted.
@@ -1029,7 +1029,7 @@ wynntils_config:
   # Its icon on a gear box would sit on retro's (gear_box_icons); there is no "none" texture.
   'UnidentifiedItemIcon':
     'userEnabled': 'false'
-  # Its jump bar would cover vanilla's (same_name); the feature arrived in Wynntils 4.2.11.
+  # Its jump bar would cover vanilla's (same_name).
   'MountJumpBar':
     'userEnabled': 'false'
   # Its content book only with shift held, so Wynncraft's opens (container_titles); its keys stay.

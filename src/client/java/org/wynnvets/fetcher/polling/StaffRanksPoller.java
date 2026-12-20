@@ -94,22 +94,16 @@ public final class StaffRanksPoller {
 
     private StaffRanksPoller() {}
 
-    /**
-     * Starts periodic staff-rank refresh.
-     */
+    /** Starts the periodic refresh. Idempotent. */
     public static void start() {
         SERVICE.start();
     }
 
     /**
-     * Returns a confirmed rank for the given username when available.
-     *
-     * <p>Live push-sourced state takes priority over the periodic poll
-     * cache. This guarantees that a staff member announced via
-     * {@code staff_online} is recognised by the recipient's chat
-     * rewriters within milliseconds, even if the 2-minute poll has not
-     * yet refreshed. Without an authenticated outbound socket (no key, or a non-member tier)
-     * no push arrives and only the poll map answers.</p>
+     * The confirmed rank of {@code username}, if known. The live map wins over the poll map, so a
+     * staff member announced by {@code staff_online} is recognised at once rather than at the next
+     * poll. Without an authenticated outbound socket (no key, or a non-member tier) no push
+     * arrives and only the poll map answers.
      */
     public static Optional<String> confirmedRankFor(String username) {
         if (username == null || username.isEmpty()) {
@@ -197,13 +191,9 @@ public final class StaffRanksPoller {
     }
 
     /**
-     * Triggers an off-schedule fetch of {@code /v1/outbound/staff}.
-     *
-     * <p>Called on each successful inbound auth ack, so the cache need not wait up to
-     * two minutes for the next scheduled poll. The first scheduled poll runs at mod init, before
-     * any socket opens. The sockets connect only at a Wynncraft join, which sends a stored key
-     * once the connect completes, and each later Wynncraft join opens a new pair and re-sends
-     * it, at any point in the poll's cycle.</p>
+     * Fetches {@code /v1/outbound/staff} now, off schedule. Called when a socket authenticates,
+     * which comes at any point in the poll's cycle, so the cache need not wait up to two minutes
+     * for the next poll.
      */
     public static void refreshNow() {
         Thread t = new Thread(StaffRanksPoller::fetchStaffRanks, "VetsMod-StaffRanksRefreshNow");

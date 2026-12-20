@@ -17,8 +17,8 @@ import org.wynnvets.logging.VetsLogger;
 
 /**
  * Folders that are written whole or not at all: under a temporary name, then renamed, so a reader
- * that opens only the folder of the final name never meets one half written. What retro's old
- * clients' files and the downloaded panoramas are kept in.
+ * that opens only the folder of the final name never meets one half written. It holds retro's old
+ * clients' files and the downloaded panoramas.
  */
 public final class AtomicFolders {
 
@@ -113,11 +113,7 @@ public final class AtomicFolders {
         }
     }
 
-    /**
-     * Deletes a folder and everything in it; what cannot be deleted stays.
-     *
-     * @param folder the folder
-     */
+    /** Deletes a folder and everything in it; what cannot be deleted stays. */
     public static void delete(Path folder) {
         try (Stream<Path> paths = Files.walk(folder)) {
             for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {

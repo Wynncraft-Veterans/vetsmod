@@ -165,6 +165,11 @@ final class SudokuClient {
                 GuildStateManager.isStoredKeyRejected());
     }
 
+    /**
+     * {@link #sendState()}'s rule. With a key stored, only a rejection on a live socket is
+     * {@code NEVER}: an older unsent board is dropped at {@code NEVER}, and a key still waiting on
+     * its ack must not cost the player one.
+     */
     // Package-private for unit tests. See SudokuClientTest.
     static SendState sendState(
             boolean authenticated, boolean socketUp, boolean hasKey, boolean keyRejected) {

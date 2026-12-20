@@ -8,19 +8,14 @@ import org.wynnvets.util.Json;
 import org.wynnvets.util.TickDelays;
 
 /**
- * Routes the outbound socket's untyped {@code {"status":...}} frames, which are the replies to
- * the {@code auth} frame {@link V1ApiManager#sendOutboundAuth(String)} sends. The outbound socket
- * sends nothing else that is acked.
+ * Routes the outbound socket's untyped {@code {"status":...}} frames, all of them replies to the
+ * {@code auth} frame {@link V1ApiManager#sendOutboundAuth(String)} sends.
  *
- * <p>Deliberately separate from {@link InboundAckRouter}: the inbound auth ack drives
- * {@link SessionAuthState} ({@code expectingAuthAck}, {@code confirmedStaff}), the unlock tier,
- * the staff-chat eligibility cache, {@code StaffRanksPoller.refreshNow} and the MWE auto-enable.
- * The outbound leg only changes what the server pushes to this socket, so its ack only logs and,
- * when ok, resets the staff presence overlay ({@code StaffRanksPoller.onOutboundAuthenticated}),
- * and a failure here is never shown to the player: the inbound leg has already reported the
- * key's verdict. A transient failure (temporary-server could not reach dazebot) gets one retry
- * about 30 s later, fenced by a generation {@link #reset()} bumps on every {@code connect()} and
- * {@code disconnect()}.</p>
+ * <p>Separate from {@link InboundAckRouter} because this ack only says what the server will push to
+ * this socket. It must not touch {@link SessionAuthState}, the unlock tier, the staff-chat
+ * eligibility cache or anni mode, and a failure here is never shown to the player: the inbound ack
+ * has already reported the key's verdict. A transient failure gets one retry, and another only
+ * after an ok ack or a {@link #reset()}.</p>
  */
 final class OutboundAckRouter {
 
@@ -29,19 +24,18 @@ final class OutboundAckRouter {
 
     private static final AtomicInteger generation = new AtomicInteger();
 
-    /** Run on every ok ack: the server replays no presence to a newly authenticated socket, so
-     *  the staff overlay is reset and refetched. Package-private so a test can stub the fetch. */
+    /** Run on every ok ack: the server replays no presence to a newly authenticated socket, so the
+     *  staff overlay is reset and refetched. A field so that a test can stub the fetch. */
     static Runnable onAuthenticated = StaffRanksPoller::onOutboundAuthenticated;
 
     /** Whether the next error ack answers {@code endOutboundSession}'s empty-key logout. */
     private static volatile boolean loggingOut = false;
 
-    /** Whether this connection's one transient retry has been spent; cleared by an ok ack. */
+    /** Whether the one transient retry has been spent. */
     private static volatile boolean retryUsed = false;
 
     private OutboundAckRouter() {}
 
-    /** Routes one untyped outbound frame. A frame with no {@code status} is ignored. */
     static void route(JsonObject json) {
         if (!json.has("status")) return;
         String status = Json.stringOrEmpty(json, "status");
@@ -52,9 +46,8 @@ final class OutboundAckRouter {
             V1ApiManager.outboundAuthenticated = wsTier != null && !wsTier.isBlank();
             onAuthenticated.run();
             if (wsTier == null || wsTier.isBlank()) {
-                // The inbound ack confirmed a member tier before this frame was sent, so a null
-                // ws_tier means dazebot's answer changed in between. The server now sends this
-                // socket no chat at all; the next re-auth or reconnect corrects it.
+                // The inbound ack confirmed a member tier, so dazebot's answer changed since. The
+                // server now sends this socket no chat; the next re-auth or reconnect corrects it.
                 VetsLogger.info(
                         "Outbound auth ok but tier {} has no chat channel: no relayed chat will"
                                 + " arrive until the next re-auth",
@@ -86,16 +79,14 @@ final class OutboundAckRouter {
         }
     }
 
-    /**
-     * Whether an outbound auth failure's detail is temporary-server failing to reach or read
-     * dazebot's introspection endpoint rather than dazebot's verdict on the key. The same test
-     * as {@code ReturnersReauth.isTransient} (package-private in {@code org.wynnvets.guild}).
-     */
+    /** Whether an auth failure means temporary-server could not get dazebot's answer, rather than
+     *  that the key is bad. The same test as {@code ReturnersReauth.isTransient}, which is
+     *  package-private in {@code org.wynnvets.guild}. */
     static boolean isTransient(String detail) {
         return detail != null && detail.startsWith("auth rejected: introspection");
     }
 
-    /** The reconnect count, for {@link #fenced}. */
+    /** The count of {@link #reset()}s, for {@link #fenced}. */
     static int generation() {
         return generation.get();
     }
@@ -112,14 +103,14 @@ final class OutboundAckRouter {
         };
     }
 
-    /** Marks the next error ack as the answer to a deliberate logout: logged at debug, not
-     *  retried. Called by {@code V1ApiManager.endOutboundSession}. */
+    /** Marks the next error ack as the answer to a deliberate logout, so it is not warned about or
+     *  retried. */
     static void expectLogout() {
         loggingOut = true;
     }
 
-    /** Drops any scheduled retry and restores the retry allowance. Called by {@code connect()}
-     *  and {@code disconnect()}. */
+    /** Drops any scheduled retry and allows one again. Called when the player joins or leaves
+     *  Wynncraft, not when the socket reconnects by itself. */
     static void reset() {
         generation.incrementAndGet();
         retryUsed = false;

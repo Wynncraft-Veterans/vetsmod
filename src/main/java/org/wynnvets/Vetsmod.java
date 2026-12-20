@@ -4,11 +4,8 @@ import net.fabricmc.api.ModInitializer;
 import org.wynnvets.logging.VetsLogger;
 
 /**
- * Server-side entry point for the VetsMod Fabric mod.
- *
- * <p>Performs minimal initialization since all mod functionality is client-side.
- * The common initializer establishes the shared mod ID constant used across
- * the codebase.</p>
+ * Fabric's {@code main} entry point, and the holder of the mod id. It only logs a line: everything
+ * vetsmod does is on the client, started from {@code VetsmodClient}.
  */
 public class Vetsmod implements ModInitializer {
     public static final String MOD_ID = "vetsmod";

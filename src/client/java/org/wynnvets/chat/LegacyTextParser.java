@@ -15,15 +15,9 @@ public final class LegacyTextParser {
     private LegacyTextParser() {}
 
     /**
-     * Builds a fresh {@link MutableComponent} from text containing legacy
-     * {@code §}-formatting codes, detecting URLs and making them clickable, and
-     * rendering PUA-encoded spoiler blocks as spoiler labels (see
-     * {@link MessageBodyFormatter#formatMessageBody}).
-     * Bare hosts (e.g. {@code example.com/path}) are displayed as-typed but
-     * linked to {@code https://}-prefixed URIs. URL segments inherit the
-     * accumulated legacy style (color, bold, underline, …) from the codes
-     * preceding them, since vanilla {@code §}-state does not carry across
-     * sibling components.
+     * Builds the component. A bare host, such as {@code example.com/path}, is shown as typed and
+     * linked to its {@code https://} address. Each URL carries the style the codes before it built
+     * up, since vanilla's {@code §} state does not carry across sibling components.
      */
     public static MutableComponent literalWithUrls(String text, Style baseStyle) {
         MutableComponent parent = Component.empty();
