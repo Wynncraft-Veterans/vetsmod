@@ -263,11 +263,6 @@ public final class GuildStateManager {
         return GuildChecker.processAndShouldSuppress(message);
     }
 
-    /** Whether vetsmod's own {@code /gu stats} is running, or finished a moment ago. */
-    public static boolean isProcessingModGuildCheck() {
-        return GuildChecker.isProcessingModGuildCheck();
-    }
-
     /** What {@link #tryUnlock} did locally. The server's verdict on the key comes later. */
     public enum UnlockAttemptResult {
         MISSING_KEY,

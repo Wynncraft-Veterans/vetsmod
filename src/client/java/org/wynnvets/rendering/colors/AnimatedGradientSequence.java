@@ -72,24 +72,6 @@ public class AnimatedGradientSequence implements FormattedCharSequence {
                 : DEFAULT_GREY_END_COLOR;
     }
 
-    // ── Thread-local animation context ──────────────────────────────────
-
-    /** Set and cleared but never read: every wrapper is built from the effective defaults. If the
-     *  pair goes, keep the {@code finally} that clears it in
-     *  {@link org.wynnvets.chat.LocalChatDispatch LocalChatDispatch}: it also restores the flag
-     *  that marks a line as the mod's own. */
-    private static final ThreadLocal<AnimConfig> CURRENT_CONFIG = new ThreadLocal<>();
-
-    /** Records animation colours for this thread. Nothing reads them. */
-    public static void beginAnimation(int startColor, int endColor, int cycleTimeMs) {
-        CURRENT_CONFIG.set(new AnimConfig(startColor, endColor, cycleTimeMs));
-    }
-
-    /** Clears the thread-local animation context. */
-    public static void endAnimation() {
-        CURRENT_CONFIG.remove();
-    }
-
     // ── Instance fields ─────────────────────────────────────────────────
 
     private final FormattedCharSequence delegate;
@@ -168,8 +150,4 @@ public class AnimatedGradientSequence implements FormattedCharSequence {
         TextColor color = style.getColor();
         return color != null && color.getValue() == GREY_MARKER_COLOR;
     }
-
-    // ── Config record ───────────────────────────────────────────────────
-
-    public record AnimConfig(int startColor, int endColor, int cycleTimeMs) {}
 }

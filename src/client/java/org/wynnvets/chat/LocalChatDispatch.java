@@ -12,7 +12,6 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import org.wynnvets.rendering.colors.AnimatedGradientSequence;
 
 /**
  * Puts a mod-built chat line on the player's chat HUD. It wraps the line in Wynncraft's block style
@@ -135,28 +134,6 @@ public final class LocalChatDispatch {
     // ── Dispatch ───────────────────────────────────────────────────────
 
     /**
-     * As {@link #dispatchToChat}, with the animated gradient context set. The context is not what
-     * animates the line: {@link org.wynnvets.mixin.client.chat.AnimatedChatMixin AnimatedChatMixin}
-     * wraps every new chat line without reading it, and the wrapper recolours only characters in a
-     * marker colour.
-     */
-    public static void dispatchAnimatedChat(Component message, Style prependStyle) {
-        Minecraft minecraft = McUtils.mc();
-        if (minecraft.player == null) {
-            return;
-        }
-
-        minecraft.execute(
-                () -> {
-                    if (minecraft.player != null) {
-                        Component wrapped = wrapBlockMessage(message, prependStyle);
-                        countRenderedLines(wrapped);
-                        displayInternal(minecraft, wrapped, true);
-                    }
-                });
-    }
-
-    /**
      * Displays a line that already carries its badge, or has none. Safe from any thread.
      *
      * @param message      the full line
@@ -173,7 +150,7 @@ public final class LocalChatDispatch {
                     if (minecraft.player != null) {
                         Component wrapped = wrapBlockMessage(message, prependStyle);
                         countRenderedLines(wrapped);
-                        displayInternal(minecraft, wrapped, false);
+                        displayInternal(minecraft, wrapped);
                     }
                 });
     }
@@ -185,13 +162,10 @@ public final class LocalChatDispatch {
      *
      * @param prepend  the badge to open the line with
      * @param body     the line after the badge
-     * @param animated whether to set the animated gradient context
-     *                 (see {@link #dispatchAnimatedChat})
      * @param newBlock whether to {@link Prepend#resetDedup()} first, so this line gets the full
      *                 badge
      */
-    public static void dispatchBadged(
-            Prepend prepend, Component body, boolean animated, boolean newBlock) {
+    public static void dispatchBadged(Prepend prepend, Component body, boolean newBlock) {
         Minecraft minecraft = McUtils.mc();
         if (minecraft.player == null) {
             return;
@@ -207,31 +181,21 @@ public final class LocalChatDispatch {
                         Component full = Component.empty().append(badge).append(body);
                         Component wrapped = wrapBlockMessage(full, badge.getStyle());
                         countRenderedLines(wrapped);
-                        displayInternal(minecraft, wrapped, animated);
+                        displayInternal(minecraft, wrapped);
                     }
                 });
     }
 
     /**
-     * Displays {@code wrapped} with the internal-dispatch flag set, and, when {@code animated},
-     * the animated gradient context. Both are restored in the {@code finally} block. Render
-     * thread only, with a non-null player.
+     * Displays {@code wrapped} with the internal-dispatch flag set. Render thread only, with a
+     * non-null player.
      */
-    private static void displayInternal(Minecraft minecraft, Component wrapped, boolean animated) {
+    private static void displayInternal(Minecraft minecraft, Component wrapped) {
         boolean previous = INTERNAL_CHAT_DISPATCH.get();
         INTERNAL_CHAT_DISPATCH.set(true);
-        if (animated) {
-            AnimatedGradientSequence.beginAnimation(
-                    AnimatedGradientSequence.effectiveDefaultStart(),
-                    AnimatedGradientSequence.effectiveDefaultEnd(),
-                    AnimatedGradientSequence.DEFAULT_CYCLE_TIME_MS);
-        }
         try {
             minecraft.player.sendSystemMessage(wrapped);
         } finally {
-            if (animated) {
-                AnimatedGradientSequence.endAnimation();
-            }
             INTERNAL_CHAT_DISPATCH.set(previous);
         }
     }

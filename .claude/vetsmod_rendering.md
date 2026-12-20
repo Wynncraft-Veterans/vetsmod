@@ -34,7 +34,7 @@ A chat line animates without its builder knowing about the render loop:
 1. **Mark.** The builder gives the characters to animate the colour `AnimatedGradientSequence.MARKER_COLOR`, or `GREY_MARKER_COLOR` for the grey pair. Both are sentinels no real text uses.
 2. **Replace.** `AnimatedChatMixin` wraps every line added to chat in an `AnimatedGradientSequence`, which swaps each marker for the current colour as the line is drawn, every frame.
 
-The colours are always `AnimatedGradientSequence`'s `effective*` defaults. `beginAnimation` takes colours of its own, but nothing reads them.
+The colours are always `AnimatedGradientSequence`'s `effective*` defaults.
 
 ## 5. Image and panorama subpackages
 

@@ -129,7 +129,7 @@ public final class ServerGuildChatRewriter {
                         .append(Component.literal(": ").setStyle(ChatUtils.RANK_STYLE))
                         .append(messageBody);
 
-        LocalChatDispatch.dispatchBadged(Prepend.GUILD, body, isSupporter, false);
+        LocalChatDispatch.dispatchBadged(Prepend.GUILD, body, false);
         return true;
     }
 

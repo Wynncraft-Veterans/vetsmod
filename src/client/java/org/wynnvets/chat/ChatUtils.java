@@ -65,7 +65,7 @@ public final class ChatUtils {
      * {@link #sendLocalMessage(Component)} for the rest, which then get the compact indicator.
      */
     public static void sendLocalMessageNewBlock(Component message) {
-        LocalChatDispatch.dispatchBadged(Prepend.DEFAULT, message, false, true);
+        LocalChatDispatch.dispatchBadged(Prepend.DEFAULT, message, true);
     }
 
     /**
@@ -80,7 +80,7 @@ public final class ChatUtils {
 
     /** Shows a mod message under the given badge. */
     public static void sendLocalMessage(Component message, Prepend prepend) {
-        LocalChatDispatch.dispatchBadged(prepend, message, false, false);
+        LocalChatDispatch.dispatchBadged(prepend, message, false);
     }
 
     /**
@@ -159,7 +159,7 @@ public final class ChatUtils {
                         MessageBodyFormatter.formatMessageBody(
                                 message, ADMIN_RANK_STYLE, ExtrasEmotes.applies()));
 
-        LocalChatDispatch.dispatchBadged(Prepend.STAFF_CHANNEL, body, false, false);
+        LocalChatDispatch.dispatchBadged(Prepend.STAFF_CHANNEL, body, false);
     }
 
     /**
@@ -209,14 +209,13 @@ public final class ChatUtils {
         boolean isSupporter = !pillText.isEmpty() && SupportersPoller.isSupporter(displayName);
 
         if (!pillText.isEmpty()) {
-            body.append(PillFormatter.formatPill(pillText, displayName, rankStyle, isSupporter))
-                    .append(" ");
+            body.append(PillFormatter.formatPill(pillText, rankStyle, isSupporter)).append(" ");
         }
 
         appendName(body, displayName, nameStyle, nameEmotes);
         body.append(Component.literal(": ").setStyle(rankStyle)).append(message);
 
-        LocalChatDispatch.dispatchBadged(prepend, body, isSupporter, false);
+        LocalChatDispatch.dispatchBadged(prepend, body, false);
     }
 
     /** Shows a {@code /v} line, the sender's own echo or a received one. */

@@ -23,13 +23,12 @@ public final class PillFormatter {
      * Styles one pill, in the default font.
      *
      * @param pillText    the encoded pill, or a plain label, which no caller passes today
-     * @param username    unused
      * @param baseStyle   the style, whose colour a supporter's pill replaces
      * @param isSupporter whether the sender is a supporter
      * @return the pill
      */
     public static MutableComponent formatPill(
-            String pillText, String username, Style baseStyle, boolean isSupporter) {
+            String pillText, Style baseStyle, boolean isSupporter) {
         // ── Supporter ──────────────────────────────────────────────────
         if (isSupporter
                 && org.wynnvets.config.VetsConfig.get(

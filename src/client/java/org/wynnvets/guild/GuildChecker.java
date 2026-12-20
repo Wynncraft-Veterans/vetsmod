@@ -114,11 +114,6 @@ public final class GuildChecker {
         return lastGuildCheckTime;
     }
 
-    static boolean isProcessingModGuildCheck() {
-        if (isModInitiatedGuildCheck) return true;
-        return guildCheckSuppressUntil > 0 && System.currentTimeMillis() < guildCheckSuppressUntil;
-    }
-
     // ── Lifecycle ──────────────────────────────────────────────────────
 
     static void loadPersistedState() {

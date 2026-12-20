@@ -352,19 +352,6 @@ public final class AnniCommandRenderer {
 
     // ────────────────────────────────────────────────── small helpers
 
-    /** "<prefix> - <subtitle>". The empty root keeps the link's underline from spreading to
-     *  everything the caller appends, since children inherit their parent's style. */
-    private static MutableComponent header(
-            String prefix, ChatFormatting prefixColor, String subtitle) {
-        MutableComponent root = Component.literal("");
-        root.append(
-                AnniHoverBuilder.linkBadge(
-                        prefix, "https://" + prefix, "Open " + prefix, prefixColor));
-        root.append(Component.literal(" - ").withStyle(ChatFormatting.DARK_GRAY));
-        root.append(Component.literal(subtitle).withStyle(ChatFormatting.WHITE));
-        return root;
-    }
-
     private static MutableComponent line(ChatFormatting color, String text) {
         return Component.literal(text).withStyle(color);
     }
