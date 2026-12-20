@@ -129,27 +129,15 @@ public final class ChatUtils {
      * @param message     the chat message body
      */
     public static void sendGuildChatMessage(String rank, String displayName, String message) {
-        String normalizedRank = rank == null ? "" : rank.trim();
-
-        // Convert an ASCII rank label (e.g. "Returner", as OutboundDisplayHandler passes it) to PUA
-        // pill characters. A rank that is already PUA-encoded (the waitlist self-echo's) passes
-        // through.
-        String pillText = normalizedRank.isEmpty() ? "" : encodePillIfAscii(normalizedRank);
-
-        MutableComponent body = Component.empty();
-
-        boolean isSupporter = !pillText.isEmpty() && SupportersPoller.isSupporter(displayName);
-
-        if (!pillText.isEmpty()) {
-            body.append(PillFormatter.formatPill(pillText, displayName, isSupporter)).append(" ");
-        }
-
         boolean emotes = ExtrasEmotes.applies();
-        appendName(body, displayName, NAME_STYLE, emotes);
-        body.append(Component.literal(": ").setStyle(RANK_STYLE))
-                .append(MessageBodyFormatter.formatMessageBody(message, RANK_STYLE, emotes));
-
-        LocalChatDispatch.dispatchBadged(Prepend.GUILD, body, isSupporter, false);
+        sendGuildStyleLine(
+                Prepend.GUILD,
+                RANK_STYLE,
+                NAME_STYLE,
+                rank,
+                displayName,
+                MessageBodyFormatter.formatMessageBody(message, RANK_STYLE, emotes),
+                emotes);
     }
 
     /**
@@ -175,29 +163,15 @@ public final class ChatUtils {
      * so honourary chat is distinguishable from Returners guild chat.</p>
      */
     public static void sendHonouraryChatMessage(String rank, String displayName, String message) {
-        String normalizedRank = rank == null ? "" : rank.trim();
-
-        String pillText = normalizedRank.isEmpty() ? "" : encodePillIfAscii(normalizedRank);
-
-        MutableComponent body = Component.empty();
-
-        boolean isSupporter = !pillText.isEmpty() && SupportersPoller.isSupporter(displayName);
-
-        if (!pillText.isEmpty()) {
-            body.append(
-                            PillFormatter.formatPill(
-                                    pillText, displayName, HONOURARY_RANK_STYLE, isSupporter))
-                    .append(" ");
-        }
-
         boolean emotes = ExtrasEmotes.applies();
-        appendName(body, displayName, HONOURARY_NAME_STYLE, emotes);
-        body.append(Component.literal(": ").setStyle(HONOURARY_RANK_STYLE))
-                .append(
-                        MessageBodyFormatter.formatMessageBody(
-                                message, HONOURARY_RANK_STYLE, emotes));
-
-        LocalChatDispatch.dispatchBadged(Prepend.GUILD_HONOURARY, body, isSupporter, false);
+        sendGuildStyleLine(
+                Prepend.GUILD_HONOURARY,
+                HONOURARY_RANK_STYLE,
+                HONOURARY_NAME_STYLE,
+                rank,
+                displayName,
+                MessageBodyFormatter.formatMessageBody(message, HONOURARY_RANK_STYLE, emotes),
+                emotes);
     }
 
     /**
@@ -233,8 +207,49 @@ public final class ChatUtils {
      */
     public static void sendGuildChatMessageWithBody(
             String rank, String displayName, Component bodyComponent) {
+        sendGuildStyleLine(
+                Prepend.GUILD, RANK_STYLE, NAME_STYLE, rank, displayName, bodyComponent, false);
+    }
+
+    /**
+     * {@link #sendGuildChatMessageWithBody} in the honourary styling of
+     * {@link #sendHonouraryChatMessage}.
+     *
+     * @param rank        the rank text (pill); may be empty
+     * @param displayName the player display name
+     * @param bodyComponent the pre-built message body component
+     */
+    public static void sendHonouraryChatMessageWithBody(
+            String rank, String displayName, Component bodyComponent) {
+        sendGuildStyleLine(
+                Prepend.GUILD_HONOURARY,
+                HONOURARY_RANK_STYLE,
+                HONOURARY_NAME_STYLE,
+                rank,
+                displayName,
+                bodyComponent,
+                false);
+    }
+
+    /**
+     * Builds and dispatches {@code <badge> <pill> <displayName>: <message>} for the guild and
+     * honourary senders above, which differ only in badge, styles and how the message is built.
+     *
+     * @param nameEmotes whether to draw the name's Unicode emoji as emotes
+     */
+    private static void sendGuildStyleLine(
+            Prepend prepend,
+            Style rankStyle,
+            Style nameStyle,
+            String rank,
+            String displayName,
+            Component message,
+            boolean nameEmotes) {
         String normalizedRank = rank == null ? "" : rank.trim();
 
+        // Convert an ASCII rank label (e.g. "Returner", as OutboundDisplayHandler passes it) to PUA
+        // pill characters. A rank that is already PUA-encoded (the waitlist self-echo's) passes
+        // through.
         String pillText = normalizedRank.isEmpty() ? "" : encodePillIfAscii(normalizedRank);
 
         MutableComponent body = Component.empty();
@@ -242,14 +257,14 @@ public final class ChatUtils {
         boolean isSupporter = !pillText.isEmpty() && SupportersPoller.isSupporter(displayName);
 
         if (!pillText.isEmpty()) {
-            body.append(PillFormatter.formatPill(pillText, displayName, isSupporter)).append(" ");
+            body.append(PillFormatter.formatPill(pillText, displayName, rankStyle, isSupporter))
+                    .append(" ");
         }
 
-        body.append(Component.literal(displayName).setStyle(NAME_STYLE))
-                .append(Component.literal(": ").setStyle(RANK_STYLE))
-                .append(bodyComponent);
+        appendName(body, displayName, nameStyle, nameEmotes);
+        body.append(Component.literal(": ").setStyle(rankStyle)).append(message);
 
-        LocalChatDispatch.dispatchBadged(Prepend.GUILD, body, false, false);
+        LocalChatDispatch.dispatchBadged(prepend, body, isSupporter, false);
     }
 
     /**

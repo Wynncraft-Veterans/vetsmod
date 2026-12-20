@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.wynnvets.api.V1ApiManager;
+import org.wynnvets.chat.rewriter.EncourageUpdateRewriter;
 import org.wynnvets.chat.rewriter.StaffGuildAlertRewriter;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
@@ -247,13 +248,15 @@ public final class OutboundDisplayHandler {
             recordBridgeOutbound(message);
         }
 
-        // Staff alert display: rewrite ‼-prefixed guild/queue frames from
-        // staff into the shout-style ALERT box. The copy a Returner reads in
-        // the game's own guild channel is handled by StaffGuildAlertRewriter
-        // via ChatLogMixin instead; this branch tries every guild- or
-        // queue-typed frame that gets past the checks above.
+        // Staff messages with a display of their own: an /encourage broadcast
+        // becomes its version result, and a ‼-prefixed line the shout-style
+        // ALERT box. The copy a Returner reads in the game's own guild channel
+        // is handled by the same two rewriters via ChatLogMixin instead; this
+        // branch tries every guild- or queue-typed frame that gets past the
+        // checks above.
         if (("guild".equals(type) || "queue".equals(type))
-                && StaffGuildAlertRewriter.tryRewriteOutbound(username, message)) {
+                && (EncourageUpdateRewriter.tryRewriteOutbound(username, message)
+                        || StaffGuildAlertRewriter.tryRewriteOutbound(username, message))) {
             return;
         }
 

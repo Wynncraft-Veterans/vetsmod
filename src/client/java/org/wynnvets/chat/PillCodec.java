@@ -72,7 +72,7 @@ import net.minecraft.network.chat.Style;
  * relayed lines {@link OutboundDisplayHandler} renders as ordinary chat, and
  * the local echo of a line a queued Returner sends.
  * {@link org.wynnvets.chat.rewriter.EncourageUpdateRewriter EncourageUpdateRewriter}
- * also uses it for a line that arrived through the guild channel. The queued
+ * uses it too, even for a line that arrived through the guild channel. The queued
  * echo and that rewrite label it with {@link RankDisplayMap#displayFor}, while
  * the queued frame keeps the raw rank on the wire.
  * Returns a plain {@code String} because the entire sequence is one colour,

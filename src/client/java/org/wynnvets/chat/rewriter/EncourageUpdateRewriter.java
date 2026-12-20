@@ -14,6 +14,7 @@ import org.wynnvets.chat.GuildChatLine;
 import org.wynnvets.chat.PillCodec;
 import org.wynnvets.chat.RankDisplayMap;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
+import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 
 /**
@@ -54,25 +55,35 @@ public final class EncourageUpdateRewriter {
      */
     public static boolean tryRewrite(Component message, String messageString) {
         GuildChatLine.Parsed parsed = ChatChannels.guildLine(message, messageString);
-        if (parsed == null) {
-            return false;
-        }
+        return parsed != null && rewrite(parsed.username(), parsed.message(), false);
+    }
 
-        Optional<String> senderRank = confirmedRank(parsed.username());
+    /**
+     * Attempts to display an outbound WebSocket guild or queue message as an encourage-update
+     * result, for a viewer the line does not also reach through Wynncraft's own guild channel.
+     * {@link org.wynnvets.chat.OutboundDisplayHandler OutboundDisplayHandler} calls it for the
+     * frames {@link StaffGuildAlertRewriter#tryRewriteOutbound} gets, and the result takes the
+     * honourary styling when this client is honourary-unlocked, as its relayed chat does.
+     *
+     * @param username the sender's username from the frame: the real name, unless the client that
+     *                 relayed the line could read only a nickname
+     * @param message  the message body
+     * @return {@code true} if the result was displayed in the message's place
+     */
+    public static boolean tryRewriteOutbound(String username, String message) {
+        return rewrite(username, message, GuildStateManager.isHonouraryUnlocked());
+    }
+
+    private static boolean rewrite(String username, String message, boolean honourary) {
+        Optional<String> senderRank = confirmedRank(username);
         if (senderRank.isEmpty()) {
             return false;
         }
 
-        String cleanedMessage = stripWrapArtifacts(parsed.message());
-        Matcher matcher = ENCOURAGE_PATTERN.matcher(cleanedMessage);
-        if (!matcher.matches()) {
-            matcher = LEGACY_ENCOURAGE_PATTERN.matcher(cleanedMessage);
-            if (!matcher.matches()) {
-                return false;
-            }
+        String announcedVersion = announcedVersion(message);
+        if (announcedVersion == null) {
+            return false;
         }
-
-        String announcedVersion = matcher.group(1);
         String localVersion = getLocalModVersion();
 
         VetsLogger.debug(
@@ -85,9 +96,30 @@ public final class EncourageUpdateRewriter {
             body = ComponentUtils.makeRainbowStyle("You have up to date vetsmod", true);
         }
 
-        ChatUtils.sendGuildChatMessageWithBody(
-                RankDisplayMap.displayFor(senderRank.get()), parsed.username(), body);
+        String pillLabel = RankDisplayMap.displayFor(senderRank.get());
+        if (honourary) {
+            ChatUtils.sendHonouraryChatMessageWithBody(pillLabel, username, body);
+        } else {
+            ChatUtils.sendGuildChatMessageWithBody(pillLabel, username, body);
+        }
         return true;
+    }
+
+    /**
+     * The version an encourage-update message announces, in either wording, or {@code null} when
+     * {@code message} is not exactly one of them.
+     */
+    // Package-private for unit tests. See EncourageUpdateRewriterTest.
+    static String announcedVersion(String message) {
+        String cleanedMessage = stripWrapArtifacts(message);
+        Matcher matcher = ENCOURAGE_PATTERN.matcher(cleanedMessage);
+        if (!matcher.matches()) {
+            matcher = LEGACY_ENCOURAGE_PATTERN.matcher(cleanedMessage);
+            if (!matcher.matches()) {
+                return null;
+            }
+        }
+        return matcher.group(1);
     }
 
     /**

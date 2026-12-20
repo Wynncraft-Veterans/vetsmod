@@ -18,6 +18,7 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 - [`org.wynnvets.chat`](#orgwynnvetschat) — [`BannedCharsTest`](#bannedcharstest), [`ChatHookGateTest`](#chathookgatetest), [`ClickSafetyTest`](#clicksafetytest), [`GuildChatLineTest`](#guildchatlinetest), [`GuildLineBodyTest`](#guildlinebodytest), [`LegacyTextParserTest`](#legacytextparsertest), [`MessageBodyFormatterTest`](#messagebodyformattertest), [`NickResolverTest`](#nickresolvertest), [`OutboundDisplayHandlerTest`](#outbounddisplayhandlertest), [`PillCodecTest`](#pillcodectest), [`PrependTest`](#prependtest), [`RankDisplayMapTest`](#rankdisplaymaptest)
 - [`org.wynnvets.chat.dispatcher`](#orgwynnvetschatdispatcher) — [`DispatchCoordinatorTest`](#dispatchcoordinatortest), [`FindDispatcherTest`](#finddispatchertest), [`GuildChatDispatcherTest`](#guildchatdispatchertest), [`MessageFanoutDispatcherTest`](#messagefanoutdispatchertest)
 - [`org.wynnvets.chat.emote`](#orgwynnvetschatemote) — [`EmojiTableTest`](#emojitabletest), [`EmoteFormatterTest`](#emoteformattertest), [`EmoteResolverTest`](#emoteresolvertest)
+- [`org.wynnvets.chat.rewriter`](#orgwynnvetschatrewriter) — [`EncourageUpdateRewriterTest`](#encourageupdaterewritertest)
 - [`org.wynnvets.chat.spoiler`](#orgwynnvetschatspoiler) — [`SpoilerCodecTest`](#spoilercodectest)
 - [`org.wynnvets.commands`](#orgwynnvetscommands) — [`CautionCommandsTest`](#cautioncommandstest), [`CommandCompletionSyncTest`](#commandcompletionsynctest), [`CommandRegistryTest`](#commandregistrytest), [`HelpCommandsTest`](#helpcommandstest), [`InviteGateTest`](#invitegatetest)
 - [`org.wynnvets.config`](#orgwynnvetsconfig) — [`NamedColorTest`](#namedcolortest), [`ShippedConfigTest`](#shippedconfigtest), [`VetsConfigDefaultsTest`](#vetsconfigdefaultstest), [`VetsConfigKeysTest`](#vetsconfigkeystest), [`VetsConfigSchemaTest`](#vetsconfigschematest)
@@ -1127,6 +1128,23 @@ The pending segments `EmoteFormatter` builds become emotes, or plain text again,
   - The resolved first child is the same object, and the string ends with U+1F440.
 - **`aSkinToneTokenDrawsTheTonedEmoji`**: `:thumbsup::skin-tone-3:` resolves to a glyph node of U+1F44D U+1F3FD with the hover `:thumbsup::skin-tone-3:\nNoto Emoji`.
 - **`aSequenceTokenDrawsItsStandIn`**: `:man_technologist:` resolves to a glyph node equal to that row's `render()`.
+
+## `org.wynnvets.chat.rewriter`
+
+### `EncourageUpdateRewriterTest`
+
+Test: [`EncourageUpdateRewriterTest.java`](../src/test/java/org/wynnvets/chat/rewriter/EncourageUpdateRewriterTest.java) · Subject: [`EncourageUpdateRewriter`](../src/client/java/org/wynnvets/chat/rewriter/EncourageUpdateRewriter.java)
+
+`EncourageUpdateRewriter.announcedVersion` decides for both entry points, the guild channel's and the relay's, whether a line is a staff `/encourage` broadcast, and gives the version it announces. The suite pins both wordings, the text as a relayed frame carries it and as Wynncraft wraps it, and that the whole line must match. `CURRENT` is the broadcast `/encourage 1.2.6` sends.
+
+- **`aRelayedBroadcastGivesItsVersion`**: The one-line text a relayed frame carries.
+  - `announcedVersion(CURRENT)` equals `"1.2.6"`.
+- **`theEarlierWordingGivesItsVersion`**: The wording older builds send.
+  - `announcedVersion` of the earlier wording for 0.9.4 equals `"0.9.4"`.
+- **`aWrappedBroadcastGivesItsVersionWhetherOrNotTheWrapKeptTheSpace`**: A newline and Wynncraft's continuation prefix in place of one space, and after another.
+  - `announcedVersion` of `CURRENT` wrapped at both places equals `"1.2.6"`.
+- **`aLineThatOnlyQuotesTheBroadcastIsNotOne`**: Text before or after the broadcast, and an ordinary line.
+  - `announcedVersion("look: " + CURRENT)`, `announcedVersion(CURRENT + " lol")` and `announcedVersion("hello")` are null.
 
 ## `org.wynnvets.chat.spoiler`
 

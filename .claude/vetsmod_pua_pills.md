@@ -112,8 +112,8 @@ traffic.
 A light label on a dark rounded field. Used for chat that travels over
 vetsmod's WebSocket rather than through Wynncraft's guild channel: the relayed
 lines `OutboundDisplayHandler` renders as ordinary chat, and the local echo of
-a line a queued Returner sends. `EncourageUpdateRewriter` also uses it for a
-line that arrived through the guild channel. The queued echo and that
+a line a queued Returner sends. `EncourageUpdateRewriter` uses it too, even for
+a line that arrived through the guild channel. The queued echo and that
 rewrite label it with `RankDisplayMap.displayFor` (Steward, Returner,
 Recruit), while the queued frame keeps the raw rank on the wire.
 

@@ -331,7 +331,7 @@ The key normalizer is one field applied at **both** ingest and lookup. That is t
 1. Server pushes JSON via outbound WS
 2. `WsClient.handleText()` → `V1ApiManager` → `OutboundDisplayHandler.onOutboundMessage()`
 3. A `warning` frame goes to `WarningFrameRenderer` and skips the rest (it arrives only on an authenticated outbound socket, §1). Any other frame: display gates, UUID dedup (10s TTL), self-suppression (30s TTL); Returners' `guild` frames drop unless queued, and `bridge` frames are recorded (10s TTL) for `WynntilsEventListener`'s echo check, which runs there, not in this flow
-4. A staff `‼` alert on a `guild` or `queue` frame goes to `StaffGuildAlertRewriter`; otherwise `ChatUtils.sendHonouraryChatMessage()` (honourary-unlocked viewer) or `sendGuildChatMessage()` formats + displays
+4. On a `guild` or `queue` frame, a staff `/encourage` broadcast goes to `EncourageUpdateRewriter` and a staff `‼` alert to `StaffGuildAlertRewriter`; otherwise `ChatUtils.sendHonouraryChatMessage()` (honourary-unlocked viewer) or `sendGuildChatMessage()` formats + displays
 
 ## 7.1 MWE/anni frames
 

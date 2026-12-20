@@ -538,9 +538,10 @@ public final class GuildChatDispatcher {
      *   <li>Other vetsmod clients, wherever they render relayed guild chat at
      *       all: the {@code "queue"} type falls through the Returners
      *       {@code guild}-suppression gate and renders like any other
-     *       relayed guild line — as a staff ALERT box when it leads with ‼
-     *       and {@code StaffRanksPoller} confirms the sender as staff (checked
-     *       first), otherwise with honourary styling for an honourary-unlocked
+     *       relayed guild line — when {@code StaffRanksPoller} confirms the
+     *       sender as staff (checked first), as the version result for an
+     *       {@code /encourage} broadcast or a staff ALERT box when it leads
+     *       with ‼, otherwise with honourary styling for an honourary-unlocked
      *       viewer.</li>
      * </ul>
      */

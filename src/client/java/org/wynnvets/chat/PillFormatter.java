@@ -27,14 +27,6 @@ public final class PillFormatter {
     private PillFormatter() {}
 
     /**
-     * Formats a pill component using a caller-provided supporter determination.
-     */
-    public static MutableComponent formatPill(
-            String pillText, String username, boolean isSupporter) {
-        return formatPill(pillText, username, ChatUtils.RANK_STYLE, isSupporter);
-    }
-
-    /**
      * Formats a pill component using the given base style.
      *
      * <p>If the sender is a supporter and {@code showSupporterGlints} is on, the pill takes the
