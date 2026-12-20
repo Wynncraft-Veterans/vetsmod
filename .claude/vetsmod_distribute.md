@@ -108,13 +108,13 @@ who is owed nothing.
 
 ### Literal name
 
-The resolve and the opt-out lookup run in parallel, and the menu opens only once both are done:
+The guild and the opt-out list are read in parallel, and the menu opens only once both are in:
 refusing an opted-out target with the menu already up would confuse. Both the typed name and the
 resolved one are checked against the list, and both are accepted by the search.
 
 ### `@random` — `RandomDistributor`
 
-Picks come from `NameResolver.fetchAllLegacyNames`, not `Models.Guild.getGuildMembers()`: it holds
+Picks come from `NameResolver.extractAllLegacyNames`, not `Models.Guild.getGuildMembers()`: it holds
 tile names, so a renamed member needs no lookup per pick. **Tile names are not unique**: one member's
 legacy name can be another's current one. Two members whose tile names coincide are one entry here
 (`distinctIgnoringCase`), since a search can only find the first.
@@ -295,24 +295,25 @@ Two endpoints, read fresh whenever a run needs them, with no cache:
 | `https://api.wynncraft.com/v3/guild/{name}` | `WynnCraftApi.guildInfo` | `NameResolver` |
 | `/v1/outbound/no-aspects` | `VetsApi.NO_ASPECTS` | `NoAspectsFilter` |
 
-The opt-out list is keyed by UUID, which survives a rename, so `NoAspectsFilter` makes a wapi read of
-its own to turn the UUIDs into tile names. Requests per run, at most:
+The opt-out list is keyed by UUID, which survives a rename, so `NoAspectsFilter` needs the guild too,
+to turn the UUIDs into tile names. **A run reads the guild once**: a head that needs it passes its
+`NameResolver.fetchGuild` on to the filter. Requests per run, at most:
 
 | Run | Aspects | Tomes or emeralds |
 |---|---|---|
-| literal name, `@random`, `@graids` | 3 (two wapi, one vets) | 1 (wapi) |
+| literal name, `@random`, `@graids` | 2 (one each) | 1 (wapi) |
 | `@objectives` | 2 (one each) | none |
 | `@split` | the sum of the phases it runs | the same |
 
 **Everything fails open.** A failed opt-out read filters nobody. A failed roster read (Wynntils not
-ready, no guild, a non-200, an unexpected payload) gives each `NameResolver` caller its own fallback:
+ready, no guild, a non-200, an unexpected payload) gives each of `NameResolver`'s views its own fallback:
 
-| Entry point | Caller | Returns | On failure |
+| View | Caller | Returns | On failure |
 |---|---|---|---|
-| `resolveLegacyName(input)` | the literal-name head | the tile name of the member whose current or legacy name is the input | the input unchanged |
-| `fetchAllLegacyNames()` | `RandomDistributor` | every member's tile name, not deduplicated | an empty list |
-| `fetchNameIndex()` | `GraidsDistributor` | current and tile names, lower-cased, to the tile name | an empty map |
-| `fetchUuidToLegacyName()` | `NoAspectsFilter` | undashed lower-case UUID to the tile name | an empty map |
+| `findLegacyName(body, input)` | the literal-name head | the tile name of the member whose current or legacy name is the input | the input unchanged |
+| `extractAllLegacyNames(body)` | `RandomDistributor` | every member's tile name, not deduplicated | an empty list |
+| `extractNameIndex(body)` | `GraidsDistributor` | current and tile names, lower-cased, to the tile name | an empty map |
+| `extractUuidToLegacyName(body)` | `NoAspectsFilter` | undashed lower-case UUID to the tile name | an empty map |
 
 ## 10. Adding a new selector
 

@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -29,10 +30,13 @@ import net.minecraft.network.chat.Style;
 import org.wynnvets.api.VetsApi;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.dispatcher.FindDispatcher;
+import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.PlayerLookup;
+import org.wynnvets.fetcher.lookup.providers.WynncraftProvider;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
+import org.wynnvets.util.Uuids;
 
 /**
  * Fetcher for {@code /wv list world}: asks {@code /find} for the world of every online member
@@ -153,9 +157,9 @@ public final class WorldListFetcher {
     // ── Straggler retry under canonical names ───────────────────────
 
     /**
-     * Asks {@code /find} again for the players the first batch could not place, under the current
-     * name {@link PlayerLookup} gives. A renamed player can be listed under their old name, for
-     * example from a stale roster, and {@code /find} calls that one "not currently online".
+     * Asks {@code /find} again for the players the first batch could not place, under their
+     * {@linkplain #currentName current name}. A renamed player can be listed under their old name,
+     * for example from a stale roster, and {@code /find} calls that one "not currently online".
      *
      * <p>It only adds: a player it finds gets their server, and a second miss changes nothing.
      * Returns {@code worldMap} itself when no name differs, otherwise an augmented copy.</p>
@@ -181,14 +185,12 @@ public final class WorldListFetcher {
         for (var p : stragglers) {
             String original = p.username();
             resolves.add(
-                    PlayerLookup.resolve(original)
+                    currentName(p)
                             .thenAccept(
-                                    result -> {
-                                        if (!result.isSuccess()) return;
-                                        String canonical = result.canonicalName();
-                                        if (canonical == null
-                                                || canonical.equalsIgnoreCase(original)) return;
-                                        renameMap.put(original, canonical);
+                                    current -> {
+                                        if (current == null || current.equalsIgnoreCase(original))
+                                            return;
+                                        renameMap.put(original, current);
                                     }));
         }
 
@@ -220,6 +222,21 @@ public final class WorldListFetcher {
                                         return augmented;
                                     });
                         });
+    }
+
+    /**
+     * {@code player}'s current name, or {@code null} if it could not be found. A UUID gives it in
+     * one request, where an old name can match nobody, or whoever took it since. Only a player
+     * known from the tab list or the grace cache alone has no UUID and goes through
+     * {@link PlayerLookup}.
+     */
+    private static CompletableFuture<String> currentName(OnlineMemberService.OnlinePlayer player) {
+        UUID uuid = Uuids.parse(player.uuid());
+        if (uuid == null) {
+            return PlayerLookup.resolve(player.username()).thenApply(LookupResult::canonicalName);
+        }
+        return WynncraftProvider.requestProfile(uuid)
+                .thenApply(profile -> profile == null ? null : profile.getUsername());
     }
 
     // ── Staff fetch ─────────────────────────────────────────────────

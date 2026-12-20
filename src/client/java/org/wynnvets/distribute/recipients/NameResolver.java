@@ -29,9 +29,10 @@ import org.wynnvets.util.Uuids;
  * {@code legacyName} never renamed, and their tile shows the current name. Tile names are not
  * unique: one member's legacy name can be another's current one.</p>
  *
- * <p>Every public method makes a fresh request and never completes exceptionally. On any failure
- * (Wynntils not ready, no guild, no network, an unexpected payload) it completes with the input
- * unchanged or an empty collection.</p>
+ * <p>{@link #fetchGuild()} makes the request, and the other methods read its answer, so a run
+ * fetches once and everything it works out comes from the same roster. Nothing here throws or
+ * completes exceptionally: after any failure (Wynntils not ready, no guild, no network, an
+ * unexpected payload) they give the input unchanged or an empty collection.</p>
  */
 public final class NameResolver {
 
@@ -40,73 +41,10 @@ public final class NameResolver {
     private NameResolver() {}
 
     /**
-     * The tile name of the member whose current or legacy name equals {@code input}, ignoring
-     * case, or {@code input} itself if there is none.
+     * The guild's payload, fetched afresh, or {@code null} on any failure, which the methods below
+     * read as a guild without members.
      */
-    public static CompletableFuture<String> resolveLegacyName(String input) {
-        if (input == null || input.isEmpty()) {
-            return CompletableFuture.completedFuture(input);
-        }
-        return fetchGuildJson("resolveLegacyName [" + input + "]")
-                .thenApply(body -> body == null ? input : findLegacyName(body, input));
-    }
-
-    /**
-     * Every member's tile name. Not deduplicated: two members whose tile names coincide each have
-     * an entry.
-     */
-    public static CompletableFuture<List<String>> fetchAllLegacyNames() {
-        return fetchGuildJson("fetchAllLegacyNames")
-                .thenApply(body -> body == null ? List.<String>of() : extractAllLegacyNames(body));
-    }
-
-    // Package-private for unit tests. See NameResolverTest.
-    static List<String> extractAllLegacyNames(String body) {
-        List<String> names = new ArrayList<>();
-        forEachGuildMember(
-                body,
-                (currentName, member) -> {
-                    String legacy = Json.stringOrNull(member, "legacyName");
-                    // member is null for a malformed entry, which keeps its current name.
-                    names.add(legacy != null ? legacy : currentName);
-                    return false;
-                });
-        return names;
-    }
-
-    /**
-     * Every member's tile name, keyed by their lower-cased current <em>and</em> legacy names, for
-     * matching text that may predate a rename, such as a guild log entry.
-     */
-    public static CompletableFuture<Map<String, String>> fetchNameIndex() {
-        return fetchGuildJson("fetchNameIndex")
-                .thenApply(
-                        body -> {
-                            if (body == null) return Map.of();
-                            return extractNameIndex(body);
-                        });
-    }
-
-    /**
-     * Every member's tile name, keyed by their undashed, lower-case UUID. A member without a
-     * {@code uuid} in the payload is left out.
-     */
-    public static CompletableFuture<Map<String, String>> fetchUuidToLegacyName() {
-        return fetchGuildJson("fetchUuidToLegacyName")
-                .thenApply(
-                        body -> {
-                            if (body == null) return Map.of();
-                            return extractUuidToLegacyName(body);
-                        });
-    }
-
-    /**
-     * The guild read behind all four public methods. Completes with the response body, or with
-     * {@code null} on any failure, for the caller to turn into its own fallback.
-     *
-     * @param context the calling method, for the log lines
-     */
-    private static CompletableFuture<String> fetchGuildJson(String context) {
+    public static CompletableFuture<String> fetchGuild() {
         if (!GuildStateManager.isWynntilsReady()) {
             return CompletableFuture.completedFuture(null);
         }
@@ -126,24 +64,46 @@ public final class NameResolver {
                         response -> {
                             if (response.statusCode() != HttpURLConnection.HTTP_OK) {
                                 VetsLogger.debug(
-                                        "NameResolver: wapi returned {} for guild [{}] ({})",
+                                        "NameResolver: wapi returned {} for guild [{}]",
                                         response.statusCode(),
-                                        guildName,
-                                        context);
+                                        guildName);
                                 return null;
                             }
                             return response.body();
                         })
                 .exceptionally(
                         e -> {
-                            VetsLogger.debug(
-                                    "NameResolver: {} failed: {}", context, e.getMessage());
+                            VetsLogger.debug("NameResolver: guild read failed: {}", e.getMessage());
                             return null;
                         });
     }
 
-    // Package-private for unit tests. See NameResolverTest.
-    static Map<String, String> extractNameIndex(String body) {
+    /**
+     * Every member's tile name. Not deduplicated: two members whose tile names coincide each have
+     * an entry.
+     *
+     * @param body what {@link #fetchGuild()} gave, which may be {@code null}
+     */
+    public static List<String> extractAllLegacyNames(String body) {
+        List<String> names = new ArrayList<>();
+        forEachGuildMember(
+                body,
+                (currentName, member) -> {
+                    String legacy = Json.stringOrNull(member, "legacyName");
+                    // member is null for a malformed entry, which keeps its current name.
+                    names.add(legacy != null ? legacy : currentName);
+                    return false;
+                });
+        return names;
+    }
+
+    /**
+     * Every member's tile name, keyed by their lower-cased current <em>and</em> legacy names, for
+     * matching text that may predate a rename, such as a guild log entry.
+     *
+     * @param body what {@link #fetchGuild()} gave, which may be {@code null}
+     */
+    public static Map<String, String> extractNameIndex(String body) {
         Map<String, String> index = new HashMap<>();
         forEachGuildMember(
                 body,
@@ -157,7 +117,12 @@ public final class NameResolver {
         return index;
     }
 
-    // Package-private for unit tests. See NameResolverTest.
+    /**
+     * Every member's tile name, keyed by their undashed, lower-case UUID. A member without a
+     * {@code uuid} in the payload is left out.
+     *
+     * @param body what {@link #fetchGuild()} gave, which may be {@code null}
+     */
     static Map<String, String> extractUuidToLegacyName(String body) {
         Map<String, String> map = new HashMap<>();
         forEachGuildMember(
@@ -174,8 +139,13 @@ public final class NameResolver {
         return map;
     }
 
-    // Package-private for unit tests. See NameResolverTest.
-    static String findLegacyName(String body, String input) {
+    /**
+     * The tile name of the member whose current or legacy name equals {@code input}, ignoring
+     * case, or {@code input} itself if there is none.
+     *
+     * @param body what {@link #fetchGuild()} gave, which may be {@code null}
+     */
+    public static String findLegacyName(String body, String input) {
         String lowerInput = input.toLowerCase(Locale.ROOT);
         // A box, so the lambda can publish its hit; it starts at the not-found fallback.
         String[] result = {input};

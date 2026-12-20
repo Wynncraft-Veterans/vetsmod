@@ -141,6 +141,7 @@ final class OnlineMemberService {
 
     // ── Server fetch ────────────────────────────────────────────────
 
+    /** The connected vetsmod users. The server lists a UUID once, however many sockets it has. */
     private static CompletableFuture<List<ConnectedUser>> fetchConnectedUsers() {
         HttpRequest request =
                 HttpRequest.newBuilder()
@@ -280,20 +281,14 @@ final class OnlineMemberService {
             List<TabListGuildParser.GuildEntry> tabEntries,
             boolean returners) {
 
-        // Index connected users by UUID.
-        Map<String, ConnectedUser> modByUuid = new LinkedHashMap<>();
-        for (ConnectedUser cu : connected) {
-            modByUuid.put(cu.uuid(), cu);
-        }
-
         Set<String> modGuildUuids =
-                modByUuid.values().stream()
+                connected.stream()
                         .filter(cu -> TIER_GUILD.equals(cu.tier()))
                         .map(ConnectedUser::uuid)
                         .collect(Collectors.toSet());
 
         Set<String> queuedUuids =
-                modByUuid.values().stream()
+                connected.stream()
                         .filter(ConnectedUser::queued)
                         .map(ConnectedUser::uuid)
                         .collect(Collectors.toSet());
@@ -351,7 +346,7 @@ final class OnlineMemberService {
             result.add(new OnlinePlayer(username, uuid, TIER_GUILD));
         }
 
-        for (ConnectedUser cu : modByUuid.values()) {
+        for (ConnectedUser cu : connected) {
             if (TIER_WAITLIST.equals(cu.tier())) {
                 String username = uuidToUsername.getOrDefault(cu.uuid(), cu.username());
                 result.add(new OnlinePlayer(username, cu.uuid(), TIER_WAITLIST));

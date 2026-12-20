@@ -24,6 +24,7 @@ import org.wynnvets.fetcher.lookup.FailureReason;
 import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.PlayerLookup;
 import org.wynnvets.fetcher.lookup.providers.VetsSnapshotProvider;
+import org.wynnvets.fetcher.lookup.providers.WynncraftProvider;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.guild.SessionAuthWarning;
 import org.wynnvets.util.HttpClients;
@@ -148,7 +149,7 @@ public final class InviteGate {
         CompletableFuture<User> wynnFuture =
                 lookup.wynnProfile() != null
                         ? CompletableFuture.completedFuture(lookup.wynnProfile())
-                        : fetchWynnProfile(uuid);
+                        : WynncraftProvider.requestProfile(uuid);
 
         CompletableFuture<MembershipSnapshot> snapFuture =
                 lookup.vetsSnapshot() != null
@@ -430,23 +431,6 @@ public final class InviteGate {
     }
 
     // ── Fetch helpers ───────────────────────────────────────────────────
-
-    private static CompletableFuture<User> fetchWynnProfile(UUID uuid) {
-        HttpRequest req =
-                HttpRequest.newBuilder()
-                        .uri(WynnCraftApi.playerInfo(uuid))
-                        .timeout(Duration.ofSeconds(5))
-                        .GET()
-                        .build();
-        return HTTP_CLIENT
-                .sendAsync(req, HttpClients.text())
-                .thenApply(
-                        resp ->
-                                resp.statusCode() == HttpURLConnection.HTTP_OK
-                                        ? Json.GSON.fromJson(resp.body(), User.class)
-                                        : null)
-                .exceptionally(e -> null);
-    }
 
     private static CompletableFuture<GuildSnapshot> fetchReturnersSnapshot() {
         HttpRequest req =

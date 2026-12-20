@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -38,7 +39,7 @@ import org.wynnvets.util.PlayerNames;
  * <p>A graid entry reads
  * {@code "<u1>, <u2>, <u3>, and <u4> <raid name> and claimed <rewards>"}, and no other kind of
  * entry contains {@code "and claimed"}. Every word in one that has the shape of a username
- * ({@link PlayerNames#USERNAME}) is looked up in {@link NameResolver#fetchNameIndex()}, which
+ * ({@link PlayerNames#USERNAME}) is looked up in {@link NameResolver#extractNameIndex}, which
  * holds both current and legacy names, so an entry written before a rename still counts. Words that
  * name no member miss the index.</p>
  *
@@ -79,9 +80,11 @@ public final class GraidsDistributor {
         // members from a failed read. The 0-tick delay is a hop to the tick thread:
         // the futures usually complete on an HTTP one.
         int generation = DistributeRuns.generation();
-        NameResolver.fetchNameIndex()
+        CompletableFuture<String> guild = NameResolver.fetchGuild();
+        guild.thenApply(NameResolver::extractNameIndex)
                 .thenAcceptBoth(
-                        NoAspectsFilter.fetchExcludedLegacyNames(resource.gatedByNoAspects()),
+                        NoAspectsFilter.fetchExcludedLegacyNames(
+                                resource.gatedByNoAspects(), guild),
                         (index, exclude) ->
                                 Managers.TickScheduler.scheduleLater(
                                         DistributeRuns.fenced(

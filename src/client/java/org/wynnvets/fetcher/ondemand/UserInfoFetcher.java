@@ -2,13 +2,8 @@ package org.wynnvets.fetcher.ondemand;
 
 import com.google.gson.JsonObject;
 import com.wynntils.utils.mc.McUtils;
-import java.net.HttpURLConnection;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import org.wynnvets.api.WynnCraftApi;
 import org.wynnvets.datamodels.Guild;
 import org.wynnvets.datamodels.MembershipSnapshot;
 import org.wynnvets.datamodels.User;
@@ -17,7 +12,7 @@ import org.wynnvets.fetcher.lookup.FailureReason;
 import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.PlayerLookup;
 import org.wynnvets.fetcher.lookup.providers.VetsSnapshotProvider;
-import org.wynnvets.util.HttpClients;
+import org.wynnvets.fetcher.lookup.providers.WynncraftProvider;
 import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
@@ -27,8 +22,6 @@ import org.wynnvets.util.Uuids;
  * {@link CheckReportRenderer}.
  */
 public final class UserInfoFetcher {
-    private static final HttpClient HTTP_CLIENT = HttpClients.standard();
-
     private UserInfoFetcher() {}
 
     private static MembershipSnapshot snapshotUnavailable() {
@@ -81,7 +74,7 @@ public final class UserInfoFetcher {
         CompletableFuture<User> wynnFuture =
                 lookup.wynnProfile() != null
                         ? CompletableFuture.completedFuture(lookup.wynnProfile())
-                        : fetchWynnProfileByUuid(uuid);
+                        : WynncraftProvider.requestProfile(uuid);
 
         CompletableFuture<MembershipSnapshot> snapFuture =
                 lookup.vetsSnapshot() != null
@@ -146,23 +139,6 @@ public final class UserInfoFetcher {
                                         return null;
                                     });
                 });
-    }
-
-    private static CompletableFuture<User> fetchWynnProfileByUuid(UUID uuid) {
-        HttpRequest req =
-                HttpRequest.newBuilder()
-                        .uri(WynnCraftApi.playerInfo(uuid))
-                        .timeout(Duration.ofSeconds(5))
-                        .GET()
-                        .build();
-        return HTTP_CLIENT
-                .sendAsync(req, HttpClients.text())
-                .thenApply(
-                        resp ->
-                                resp.statusCode() == HttpURLConnection.HTTP_OK
-                                        ? Json.GSON.fromJson(resp.body(), User.class)
-                                        : null)
-                .exceptionally(e -> null);
     }
 
     private static UserUUID makeUserUUID(UUID uuid, String name) {

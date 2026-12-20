@@ -160,13 +160,13 @@ public final class DistributeCommands {
     private static void startSingleTarget(
             String name, MemberSlotPresser.Resource resource, int count) {
         // Wait for both lookups before opening the menu: a refusal once the
-        // menu is up would confuse. On an aspects run they make up to three
-        // requests, because the opt-out lookup reads the roster too, to
-        // translate its UUIDs.
+        // menu is up would confuse.
         int generation = DistributeRuns.generation();
-        CompletableFuture<String> resolveF = NameResolver.resolveLegacyName(name);
+        CompletableFuture<String> guild = NameResolver.fetchGuild();
+        CompletableFuture<String> resolveF =
+                guild.thenApply(body -> NameResolver.findLegacyName(body, name));
         CompletableFuture<Set<String>> excludeF =
-                NoAspectsFilter.fetchExcludedLegacyNames(resource.gatedByNoAspects());
+                NoAspectsFilter.fetchExcludedLegacyNames(resource.gatedByNoAspects(), guild);
         resolveF.thenCombine(
                 excludeF,
                 (resolved, excludeNames) -> {

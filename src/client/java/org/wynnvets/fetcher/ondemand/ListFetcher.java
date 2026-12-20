@@ -40,14 +40,6 @@ public final class ListFetcher {
     private static MutableComponent formatList(OnlineMemberService.GatherResult result) {
         List<OnlineMemberService.OnlinePlayer> players = result.players();
 
-        // Build a username→uuid lookup for queued checking.
-        java.util.Map<String, String> usernameToUuid = new java.util.HashMap<>();
-        for (OnlineMemberService.OnlinePlayer p : players) {
-            if (!p.uuid().isEmpty()) {
-                usernameToUuid.put(p.username(), p.uuid());
-            }
-        }
-
         List<String> withMod =
                 players.stream()
                         .filter(

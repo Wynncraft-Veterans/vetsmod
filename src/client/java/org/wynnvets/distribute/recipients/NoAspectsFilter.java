@@ -23,8 +23,7 @@ import org.wynnvets.util.Uuids;
  * every aspect they can get.
  *
  * <p>{@link VetsApi#NO_ASPECTS} serves {@code {uuid, username}} pairs. The UUID is the key, because
- * it survives renames, and {@link NameResolver#fetchUuidToLegacyName()} turns it into the member's
- * tile name.</p>
+ * it survives renames, and {@link NameResolver} turns it into the member's tile name.</p>
  *
  * <p>Fails open: any failure gives an empty set, which filters nobody, so a flaky list never blocks
  * the command.</p>
@@ -35,6 +34,11 @@ public final class NoAspectsFilter {
 
     private NoAspectsFilter() {}
 
+    /** As the two-argument form, for a run that doesn't read the guild itself. */
+    public static CompletableFuture<Set<String>> fetchExcludedLegacyNames(boolean gated) {
+        return fetchExcludedLegacyNames(gated, gated ? NameResolver.fetchGuild() : null);
+    }
+
     /**
      * Fetches the opted-out members' tile names. Never completes exceptionally.
      *
@@ -42,15 +46,18 @@ public final class NoAspectsFilter {
      *     ({@code MemberSlotPresser.Resource#gatedByNoAspects()}). If not, this makes no request
      *     and returns a completed empty set, so a caller combining it with another future runs on
      *     that future's thread
+     * @param guild the run's {@link NameResolver#fetchGuild()}, unused unless {@code gated}
      */
-    public static CompletableFuture<Set<String>> fetchExcludedLegacyNames(boolean gated) {
+    public static CompletableFuture<Set<String>> fetchExcludedLegacyNames(
+            boolean gated, CompletableFuture<String> guild) {
         if (!gated) {
             VetsLogger.debug("NoAspectsFilter: resource is not gated, skipping the opt-out fetch");
             return CompletableFuture.completedFuture(Set.of());
         }
-        CompletableFuture<Set<String>> uuidsF = fetchExcludedUuids();
-        CompletableFuture<Map<String, String>> uuidToLegacyF = NameResolver.fetchUuidToLegacyName();
-        return uuidsF.thenCombine(uuidToLegacyF, NoAspectsFilter::buildExcludedNames);
+        return fetchExcludedUuids()
+                .thenCombine(
+                        guild.thenApply(NameResolver::extractUuidToLegacyName),
+                        NoAspectsFilter::buildExcludedNames);
     }
 
     // Package-private for unit tests. See NoAspectsFilterTest.

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
@@ -23,7 +24,7 @@ import org.wynnvets.guild.GuildStateManager;
  * {@code /wv distribute @random <resource> <count>}: picks {@code <count>} random guild members, or
  * everyone if there are fewer, and sends each of them one of the resource in a single menu session.
  *
- * <p>The pool is {@link NameResolver#fetchAllLegacyNames()} rather than
+ * <p>The pool is {@link NameResolver#extractAllLegacyNames} rather than
  * {@code Models.Guild.getGuildMembers()}: it holds the names the Members GUI tiles show, so a
  * renamed member needs no lookup per pick, which a fast search on a small guild could outrun.
  * Members whose tile names coincide are one entry ({@link #distinctIgnoringCase}).</p>
@@ -55,9 +56,11 @@ public final class RandomDistributor {
         }
 
         int generation = DistributeRuns.generation();
-        NameResolver.fetchAllLegacyNames()
+        CompletableFuture<String> guild = NameResolver.fetchGuild();
+        guild.thenApply(NameResolver::extractAllLegacyNames)
                 .thenAcceptBoth(
-                        NoAspectsFilter.fetchExcludedLegacyNames(resource.gatedByNoAspects()),
+                        NoAspectsFilter.fetchExcludedLegacyNames(
+                                resource.gatedByNoAspects(), guild),
                         (roster, exclude) -> {
                             List<String> legacyNames = filterNames(roster, exclude);
                             // The read worked and everyone on it opted out: a retry can't help.

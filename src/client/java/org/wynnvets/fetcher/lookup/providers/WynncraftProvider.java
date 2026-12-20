@@ -34,6 +34,28 @@ public final class WynncraftProvider implements LookupProvider {
         this.httpClient = httpClient;
     }
 
+    /**
+     * The profile of a player whose UUID is known, for a caller whose cascade hit came without
+     * one, or that wants the player's current name. Completes with {@code null} on any failure,
+     * never exceptionally.
+     */
+    public static CompletableFuture<User> requestProfile(UUID uuid) {
+        HttpRequest req =
+                HttpRequest.newBuilder()
+                        .uri(WynnCraftApi.playerInfo(uuid))
+                        .timeout(TIMEOUT)
+                        .GET()
+                        .build();
+        return HttpClients.standard()
+                .sendAsync(req, HttpClients.text())
+                .thenApply(
+                        resp ->
+                                resp.statusCode() == HttpURLConnection.HTTP_OK
+                                        ? Json.GSON.fromJson(resp.body(), User.class)
+                                        : null)
+                .exceptionally(e -> null);
+    }
+
     @Override
     public String id() {
         return "wynncraft";

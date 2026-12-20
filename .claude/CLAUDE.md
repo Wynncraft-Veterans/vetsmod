@@ -129,6 +129,6 @@ Reliability ladder: `ashcon < wynncraft < playerdb < mojang`.
 
 **This repo is client-side.** The Mojang rate-limit bucket is shared with whatever else the user has installed (Wynntils, other mods), so the remaining budget is unpredictable. Be conservative — try permissive sources first.
 
-[`PlayerLookup`](../src/client/java/org/wynnvets/fetcher/lookup/PlayerLookup.java) already does this: Wynncraft → the vets snapshot → PlayerDB → Ashcon → Mojang Services → Mojang legacy. Preserve that ordering; do **not** promote Mojang earlier without a strong reason. Its Javadoc says how hits, misses and abstentions combine into the result.
+[`PlayerLookup`](../src/client/java/org/wynnvets/fetcher/lookup/PlayerLookup.java) already does this: Wynncraft → the vets snapshot → PlayerDB → Ashcon → Mojang Services → Mojang legacy. Preserve that ordering; do **not** promote Mojang earlier without a strong reason. Its Javadoc says how hits, misses and abstentions combine into the result. **With a UUID in hand, don't run the cascade on the name**: `WynncraftProvider.requestProfile` gives the profile, with the name Wynncraft has now, in one request.
 
 When a permissive provider returns a player record, treat its `username` field as potentially stale (PlayerDB and ashcon have both returned old names long after Mojang had the rename live). If you need to write a name to a long-lived cache, confirm against Mojang first; if that fails, skip the cache write rather than persisting a known-stale value.
