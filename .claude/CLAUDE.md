@@ -258,7 +258,7 @@ Two gates run on the Java side, both enforced in CI before the build step.
 
 A third gate covers every file, not just Java:
 
-**Leaks — `leakCheck`.** The repo is public, so the build fails if a file git would commit holds a Windows home-folder path or the developer's own account name. Sample text and docs use a stock name such as `Steve`. The gate reads the account name from the machine, so it never appears in the repo; on CI only the path rule runs. It is wired into `check`, so `./gradlew build` runs it and `./gradlew test` alone does not, and it does not read commit messages. `build.gradle` says how to give it other words.
+**Leaks — `leakCheck`.** The repo is public, so the build fails if a file git would commit holds a Windows home-folder path or the developer's own account name. Tests and docs use `Steve` and random UUIDs; where a real account is useful, use `Metrafish`, `Holidaze`, `Nazzae`, `Wenweia`, `Salted`, `Jumla` or `Grian`, which the gate always allows. The gate reads the account name from the machine, so it never appears in the repo; on CI only the path rule runs. It is wired into `check`, so `./gradlew build` runs it and `./gradlew test` alone does not, and it does not read commit messages. `build.gradle` says how to give it other words.
 
 Consequences worth knowing before you edit:
 
