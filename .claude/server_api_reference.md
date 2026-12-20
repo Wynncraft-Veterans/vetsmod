@@ -190,6 +190,9 @@ exactly like a `caution_check` ack:
 }
 ```
 
+`cult` is always `null`: cults closed in December 2026, dazebot no longer reports them, and
+vetsmod no longer reads the key (Gson skips it). temporary-server still forwards it.
+
 `last_seen_observed` is `null` or `{"ts": <unix seconds>, "server_at_observation": <str|null>,
 "observed_at": <int|null>}`: dazebot's best guess of the last activity it recorded for the
 player, not necessarily a server change. An older temporary-server omits the key; vetsmod reads

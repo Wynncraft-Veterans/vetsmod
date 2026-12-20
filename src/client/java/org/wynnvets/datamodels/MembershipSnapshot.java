@@ -22,7 +22,6 @@ public class MembershipSnapshot {
     private String blocklist_reason;
     private Boolean in_returners_guild;
     private Integer waitlist_count;
-    private Cult cult;
     private LastSeenObserved last_seen_observed;
     private Boolean may_invite;
 
@@ -76,15 +75,6 @@ public class MembershipSnapshot {
     }
 
     /**
-     * {@code /return 0} cult affiliation, or {@code null} when the
-     * player is not in any cult. Owning a cult (figurehead) takes
-     * precedence over plain membership when both apply.
-     */
-    public Cult getCult() {
-        return cult;
-    }
-
-    /**
      * dazebot's best-guess last-seen time ({@code MinecraftAccount.last_online}),
      * which several dazebot paths keep current, its {@code server_watcher}
      * among them. Used as a fallback when the Wynncraft API hides
@@ -119,20 +109,6 @@ public class MembershipSnapshot {
         /** Server name at the moment of the last observation; may be {@code null}. */
         public String getServerAtObservation() {
             return server_at_observation;
-        }
-    }
-
-    /** Sub-object describing the player's cult affiliation. */
-    public static class Cult {
-        private String name;
-        private Boolean is_figurehead;
-
-        public String getName() {
-            return name;
-        }
-
-        public boolean isFigurehead() {
-            return Boolean.TRUE.equals(is_figurehead);
         }
     }
 

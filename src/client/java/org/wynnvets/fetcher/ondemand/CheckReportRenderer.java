@@ -124,7 +124,6 @@ final class CheckReportRenderer {
         renderBlocklistLine(snapshot);
         ChatUtils.sendLocalMessage(discordLinkLine(snapshot, user, evidence));
         renderStage2Line(snapshot);
-        renderCultLine(snapshot);
     }
 
     private static void renderWynnLines(
@@ -603,25 +602,6 @@ final class CheckReportRenderer {
                             .setStyle(Style.EMPTY.withColor(ChatFormatting.GREEN)));
         } else {
             line.append(Component.literal("inactive").setStyle(LABEL_STYLE));
-        }
-        ChatUtils.sendLocalMessage(line);
-    }
-
-    private static void renderCultLine(MembershipSnapshot snapshot) {
-        // Suppressed when the snapshot names no cult, including when the
-        // snapshot is unavailable.
-        if (snapshot == null
-                || snapshot.getCult() == null
-                || snapshot.getCult().getName() == null) {
-            return;
-        }
-        MembershipSnapshot.Cult cult = snapshot.getCult();
-        MutableComponent line =
-                label("Cult: ").append(Component.literal(cult.getName()).setStyle(VALUE_STYLE));
-        if (cult.isFigurehead()) {
-            line.append(
-                    Component.literal("  (figurehead)")
-                            .setStyle(Style.EMPTY.withColor(ChatFormatting.GOLD)));
         }
         ChatUtils.sendLocalMessage(line);
     }
