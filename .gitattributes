@@ -15,3 +15,12 @@
 # in build.gradle's spotless block.
 *.java          text eol=lf
 
+# The generated emoji assets are checked byte for byte: the local generator rebuilds them and a rerun
+# must be identical. core.autocrlf=true on a dev box checks text files out as CRLF, which would break
+# that comparison, so the font JSON, the OFL text and the two emoji tables are pinned to LF here, and
+# the sheets are marked binary so no line-ending conversion touches them.
+src/main/resources/assets/vetsmod/font/*.json   text eol=lf
+src/main/resources/assets/vetsmod/font/OFL.txt  text eol=lf
+src/client/resources/emoji.tsv                  text eol=lf
+src/client/resources/emotes.tsv                 text eol=lf
+*.png                                           binary

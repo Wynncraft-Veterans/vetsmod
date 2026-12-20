@@ -1,0 +1,5 @@
+# vetscord custom emotes. Same format as emoji.tsv: sequence<TAB>render<TAB>names.
+# Custom rows leave the sequence empty; render is the row's codepoint in U+F400–F5FF.
+# Adding one: see .claude/vetsmod_extras.md ("The emotes").
+# Example (commented out):
+#	F400	vetsheart vh

@@ -76,3 +76,15 @@ The wreath frames in the laurels sheet (`laurels.png`) are adapted from [Wynntil
 Vanilla Tweaks: https://vanillatweaks.net/
 
 vetsmod downloads screenshots of Old Detlas and Vetlas for the main menu from i.wynnvets.org, Old Detlas when `/wv retro` is turned on and Vetlas when the easter egg that shows it is; they are not in the jar. `/wv retro` bundles textures from Vanilla Tweaks, reads others from the player's own Minecraft, Wynncraft and Wynntils files while the game runs, and downloads the few textures of Minecraft 1.7.10, 1.8.9 and 1.9.4 it draws from Mojang's own servers. See [credits.txt](src/client/resources/retro/credits.txt) for who owns what and the terms of each: the MPL-2.0 covers vetsmod's code, not this art. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
+Noto Emoji: https://github.com/googlefonts/noto-emoji
+
+`/wv extras emotes` draws emoji from sheets rasterised from Google's Noto Emoji, which is licensed under the SIL Open Font License 1.1. The sheets are a modified version of the font, and the licence ships with them in the jar. See [credits.txt](src/client/resources/retro/credits.txt) for the notice.
+
+discord_emoji: https://github.com/xCykrix/discord_emoji
+
+The emoji names vetsmod's table knows come from discord_emoji, which is licensed under the MIT License. See [credits.txt](src/client/resources/retro/credits.txt) for the notice.
+
+Unicode emoji data: https://www.unicode.org/
+
+The table's emoji sequences are derived from Unicode's emoji data files, under the Unicode License v3. See [credits.txt](src/client/resources/retro/credits.txt) for the notice.
