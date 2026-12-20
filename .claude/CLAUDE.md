@@ -126,7 +126,7 @@ Tests, docs and code examples take their names from this list:
 | A real player in VETS, where a real account is useful | `Wenweia`, `Nazzae`, `Metrafish`, `Holidaze` |
 | A real player outside VETS | `Grian`, `Salted`, `Jumla` |
 | Our guild | Returners [VETS] |
-| Another guild | TCM, Wynn or WCT; WynnContentTeam [WCT] where the full name shows |
+| Another guild | Wynncraft [WYNN], WynnContentTeam [WCT] or Team CM [TCM] |
 
 - A player's former name is `Old` and the name: `OldSteve`.
 - Another name is fine where its spelling is the point (`Ironclad` for its capital I, a 16-character name), or where it says which case an entry stands for (`Offline`, `Broken`).
