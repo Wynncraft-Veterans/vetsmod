@@ -16,9 +16,9 @@ import org.junit.jupiter.api.Test;
  * shipped {@code config.yml} and {@code /wv config <key> default} restore. The user-facing
  * defaults are a frozen literal, not read from the class. The per-kind guard reads
  * {@code VetsConfigSchema.USER_CONFIG_KEYS}, so a new user key without a default fails here.
- * Five internal defaults are pinned too: {@code retroTextures} and {@code extrasPanorama} start
- * off, and {@code retroWynntilsSnapshot}, {@code retroPartsOff} and {@code sudokuProgress} start
- * empty.
+ * Six internal defaults are pinned too: {@code retroTextures}, {@code extrasPanorama} and
+ * {@code extrasEmotes} start off, and {@code retroWynntilsSnapshot}, {@code retroPartsOff} and
+ * {@code sudokuProgress} start empty.
  *
  * <p>NOTE: {@link VetsConfigDefaults} has no static state, and the one other class it loads,
  * {@code DebugConfigManager}, holds only strings and an immutable map, so nothing here needs a
@@ -115,6 +115,13 @@ class VetsConfigDefaultsTest {
     void extrasPanorama_isOffOnAFirstRun() {
         // An easter egg: the main menu keeps its own panorama until /wv extras panorama on.
         assertEquals(false, VetsConfigDefaults.firstRunValues().get("extrasPanorama"));
+    }
+
+    @Test
+    void extrasEmotes_isOffOnAFirstRun() {
+        // An easter egg: vets chat keeps its emoji as sent until /wv extras emotes on. Without
+        // this seed /wv extras emotes on could not turn it on: VetsConfig.set skips unknown keys.
+        assertEquals(false, VetsConfigDefaults.firstRunValues().get("extrasEmotes"));
     }
 
     @Test

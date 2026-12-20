@@ -5,6 +5,7 @@
 	"client": [
 		"chat.AnimatedChatMixin",
 		"chat.ChatLogMixin",
+		"chat.EmoteResolveMixin",
 		"chat.GuildChatCommandMixin",
 		"legacy.LegacyHighlightMixin",
 		"legacy.LegacyHotbarMixin",

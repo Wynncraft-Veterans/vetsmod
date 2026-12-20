@@ -176,12 +176,19 @@ class SpoilerCodecTest {
 
     @Test
     void roundTrip_dropsASupplementaryUnassignedGlyph() {
-        // U+CFFFC, unassigned above the BMP (isCustomGlyph), as a surrogate pair.
+        // U+CFFFC, unassigned in plane 12 (isCustomGlyph), as a surrogate pair.
         String encoded = SpoilerCodec.encodeSpoilers("||a\uDAFF\uDFFCb||");
         // The encoded form itself: the decoder drops it too, so a round trip alone would pass
         // without the encode-side drop, which older decoders rely on.
         assertEquals(SpoilerCodec.encodeSpoilers("||ab||"), encoded);
         assertEquals("||ab||", SpoilerCodec.decodeToDiscord(encoded));
+    }
+
+    @Test
+    void roundTrip_keepsAnEmojiNewerThanTheJdk() {
+        // U+1FA8A is Unicode 17, unassigned to a JDK that predates it, but plane 1 is text.
+        String original = "||ok " + new StringBuilder().appendCodePoint(0x1FA8A).toString() + "||";
+        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 
     @Test

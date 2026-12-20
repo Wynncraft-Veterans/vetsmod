@@ -262,12 +262,13 @@ public final class FindDispatcher {
      * <p><b>Deliberately wider than
      * {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int)
      * PillCodec.isCustomGlyph}.</b> It adds {@code SURROGATE} and {@code FORMAT},
-     * and its {@code UNASSIGNED} clause carries no {@code > 0xFFFF} bound — so it
-     * also drops unassigned codepoints inside the BMP, which the canonical
-     * predicate keeps. That is the point: this normalises a {@code /find}
-     * response down to its prose before matching, and nothing downstream reads a
-     * codepoint. Narrowing it to the canonical predicate would change what
-     * {@code /find} recognises. Pinned by {@code FindDispatcherTest}.</p>
+     * and its {@code UNASSIGNED} clause carries no plane bound — so it
+     * also drops unassigned codepoints the canonical predicate keeps: those
+     * inside the BMP and, outside it, those in the planes Unicode allocates in,
+     * such as an emoji newer than the JDK. That is the point: this normalises
+     * a {@code /find} response down to its prose before matching, and nothing
+     * downstream reads a codepoint. Narrowing it to the canonical predicate would
+     * change what {@code /find} recognises. Pinned by {@code FindDispatcherTest}.</p>
      */
     // Package-private for unit tests. See FindDispatcherTest.
     static String stripFormattingAndPua(String text) {

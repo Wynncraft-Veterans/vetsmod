@@ -96,6 +96,7 @@ branch order:
      insertion order; `"Recruiter"` if none match)
    - Check Administrator permission for `is_admin`
    - Resolve mentions (`<@ID>` → `@name`, `<@&ID>` → `@role`, `<#ID>` → `#channel`)
+   - Rewrite custom Discord emoji, `<:name:id>` and `<a:name:id>`, to `:name:` (`rewrite_custom_emoji` in [app/parsers/emoji.py](../../temporary-server/app/parsers/emoji.py)), so the frame's `message` carries `:name:`, which an older vetsmod shows as text and one with `/wv extras emotes` on draws ([vetsmod_extras.md](vetsmod_extras.md) "The emotes"). Unicode emoji pass through as the raw characters. It runs before the sanitising and spoiler steps below
    - Sanitize: non-admins lose the soft set (`strip_soft`, pattern `SOFT_BANNED_RE` in `app/parsers/banned_chars.py`: `§`, the rank icons U+E014–E025, the banner pieces, the negative-width spaces and the pill letters U+E040–E06F)
    - Encode Discord `||spoilers||` to PUA via `encode_spoilers()`
    - For every role, `strip_banned` removes the hard set (U+00C1, U+E07E, U+E080, U+E086), including any spoiler block that would decode to one
@@ -220,9 +221,10 @@ Show only staff grouped by rank.
 
 1. Display prefix — when `rank` is non-empty, `RANK_DISPLAY.get(rank.lower(), rank)`, so a Chief renders as `[Steward]`; only when `rank` is empty does it fall back to the message type (`_TYPE_PREFIXES`: guild→Guild, **queue→Guild**, waitlist→Waitlist, honourary→Honourary — `queue` shares Guild's label because from Discord's side the two are indistinguishable)
 2. Decode PUA spoilers back to `||text||`
-3. Staff alert detection: if `_is_staff_sender` **and** the message starts with `‼` (U+203C), strip the marker, suppress the plain-text relay entirely, and enqueue a red `Alert` embed instead
-4. Format: `**[Prefix]** username: message`
-5. Enqueue to `BridgeSender` (§8a), which sends with `AllowedMentions.none()`
+3. Staff alert detection: if `_is_staff_sender` **and** the message starts with `‼` (U+203C), strip the marker, suppress the plain-text relay entirely, and enqueue a red `Alert` embed instead. The `‼` test and the `/encourage` match below read the raw decoded text, so a `:bangbang:` token cannot create an alert; the embed's text is converted (step 4), its title and footer and the username are not
+4. Emoji: `:name:` tokens in the message become what Discord shows, by `_emoji_to_discord` over `convert_game_emoji` (`app/parsers/emoji.py`), after the checks above and before the line is formatted. Each token resolves in this order: the bridge guild's custom emoji (exact name, then case-insensitive; `<:name:id>`, or `<a:name:id>` when animated; skipped when `available` is false), then Discord's shortcode table `app/parsers/discord_emoji.tsv` to Unicode (aliases and `_toneN` names included, matched case-insensitively), then `:skin-tone-1:` to `:skin-tone-5:`: right after a shortcode token, Discord's own toned row of that name when the table has one (`man_technologist_tone3`, the tone inside the ZWJ sequence), else the modifier U+1F3FB to U+1F3FF after the emoji, dropping the U+FE0F of the emoji token before it. A custom emoji shadows a shortcode of the same name. Left as they are: unknown names, `12:30:45`, names with a space, `::`, ASCII emoticons (`:)`, `<3`, `:D`), existing `<:x:1>` markup and item-share PUA runs (U+F0000 and up), which are never scanned. The scan copies wynnmod's `injectEmojis` rules, as vetsmod's `EmoteScanner` does: no word boundary, and the closing colon of an unknown name opens the next candidate. Spoiler text is converted too, its `||` markers kept. Any failure, an unreadable table included, relays the message unconverted rather than dropping it. It builds a new string: `data`, which game clients receive on the outbound queue, keeps the raw message, so only Discord's rendering changes
+5. Format: `**[Prefix]** username: message`
+6. Enqueue to `BridgeSender` (§8a), which sends with `AllowedMentions.none()`
 
 `relay_to_bridge_channel` is **synchronous and non-blocking** — it formats and hands off, returning immediately, and no-ops when `state.bridge_sender` is None. Called from `app/chat/inbound.py` when type != "bridge" and bridge is not disabled.
 
@@ -235,6 +237,7 @@ Relay also carries the PUA item-render path: when `state.pua_renderer` is config
 All bridge-channel traffic — chat relay and staff alerts alike — goes through one `BridgeSender` (`app/discord/bridge_sender.py`), a bounded queue drained by a single worker task named `bridge-sender`. It exists to prevent 429 storms: one outstanding `channel.send` at a time, so discord.py's internal retry/backoff never fans out across dozens of concurrent tasks and starves the event loop.
 
 - Enqueue API: `enqueue_text`, `enqueue_embed`, `enqueue_files`, all non-blocking. Only text is coalesced; embeds and files are sent alone.
+- `guild_emojis()` is the bridge guild's custom emoji from the cache only, as a tuple: empty when the client is not ready, the channel is missing or it has no guild. It is what §8's emoji step reads, through `getattr`, so a sender without it still relays, and the step swallows and logs an exception from it. It relies on discord.py's guild emoji cache (the default `emojis_and_stickers` intent).
 - Under backpressure it drops the **oldest text** first, deliberately preserving embeds — a dropped chat line costs less than a dropped staff alert.
 - Constructed in `create_app` against `DISCORD_CHANNEL_ID`; `start()` is called in the lifespan immediately after the bot task, i.e. *before* login completes. That is safe: the worker's channel resolve returns None until the client is ready and it retries, so pre-login items are held rather than lost.
 
@@ -247,6 +250,8 @@ All bridge-channel traffic — chat relay and staff alerts alike — goes throug
 - `<@&roleID>` → `@role.name` (or `@unknown-role`)
 - `<#chanID>` → `#channel.name` (or `#unknown-channel`)
 - `@everyone` / `@here` → neutralized form (text-only, no ping)
+
+Custom emoji markup is not a mention, so `resolve_mentions` leaves `<:name:id>` alone; §4's next step rewrites it to `:name:`.
 
 ## 10. Admin-only sanitization
 

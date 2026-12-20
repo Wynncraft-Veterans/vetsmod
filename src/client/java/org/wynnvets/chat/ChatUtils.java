@@ -8,6 +8,8 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import org.wynnvets.chat.emote.EmoteFormatter;
+import org.wynnvets.extras.emotes.ExtrasEmotes;
 import org.wynnvets.fetcher.polling.SupportersPoller;
 
 /**
@@ -142,9 +144,10 @@ public final class ChatUtils {
             body.append(PillFormatter.formatPill(pillText, displayName, isSupporter)).append(" ");
         }
 
-        body.append(Component.literal(displayName).setStyle(NAME_STYLE))
-                .append(Component.literal(": ").setStyle(RANK_STYLE))
-                .append(MessageBodyFormatter.formatMessageBody(message, RANK_STYLE));
+        boolean emotes = ExtrasEmotes.applies();
+        appendName(body, displayName, NAME_STYLE, emotes);
+        body.append(Component.literal(": ").setStyle(RANK_STYLE))
+                .append(MessageBodyFormatter.formatMessageBody(message, RANK_STYLE, emotes));
 
         LocalChatDispatch.dispatchBadged(Prepend.GUILD, body, isSupporter, false);
     }
@@ -187,9 +190,12 @@ public final class ChatUtils {
                     .append(" ");
         }
 
-        body.append(Component.literal(displayName).setStyle(HONOURARY_NAME_STYLE))
-                .append(Component.literal(": ").setStyle(HONOURARY_RANK_STYLE))
-                .append(MessageBodyFormatter.formatMessageBody(message, HONOURARY_RANK_STYLE));
+        boolean emotes = ExtrasEmotes.applies();
+        appendName(body, displayName, HONOURARY_NAME_STYLE, emotes);
+        body.append(Component.literal(": ").setStyle(HONOURARY_RANK_STYLE))
+                .append(
+                        MessageBodyFormatter.formatMessageBody(
+                                message, HONOURARY_RANK_STYLE, emotes));
 
         LocalChatDispatch.dispatchBadged(Prepend.GUILD_HONOURARY, body, isSupporter, false);
     }
@@ -209,7 +215,9 @@ public final class ChatUtils {
 
         body.append(Component.literal(displayName).setStyle(ADMIN_NAME_STYLE))
                 .append(Component.literal(": ").setStyle(ADMIN_RANK_STYLE))
-                .append(MessageBodyFormatter.formatMessageBody(message, ADMIN_RANK_STYLE));
+                .append(
+                        MessageBodyFormatter.formatMessageBody(
+                                message, ADMIN_RANK_STYLE, ExtrasEmotes.applies()));
 
         LocalChatDispatch.dispatchBadged(Prepend.STAFF_CHANNEL, body, false, false);
     }
@@ -306,5 +314,18 @@ public final class ChatUtils {
      */
     public static String encodePillIfAscii(String text) {
         return PillCodec.encodeRemote(text);
+    }
+
+    /**
+     * Appends a sender's name in {@code style}, with its Unicode emoji drawn as emotes when
+     * {@code emotes} is set: a relayed Discord name can hold them.
+     */
+    private static void appendName(
+            MutableComponent body, String displayName, Style style, boolean emotes) {
+        if (emotes) {
+            EmoteFormatter.appendName(body, displayName, style);
+        } else {
+            body.append(Component.literal(displayName).setStyle(style));
+        }
     }
 }

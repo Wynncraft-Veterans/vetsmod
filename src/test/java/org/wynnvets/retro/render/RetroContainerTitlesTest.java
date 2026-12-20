@@ -87,7 +87,8 @@ class RetroContainerTitlesTest {
                         .withStyle(ChatFormatting.DARK_GRAY);
 
         assertEquals("Daily Rewards", RetroContainerTitles.readableTitle(title));
-        // U+0378 is unassigned inside the BMP, which PillCodec.isCustomGlyph would keep.
+        // U+0378 is unassigned inside the BMP, which PillCodec.isCustomGlyph would keep;
+        // readable has no plane bound, so it drops it.
         assertEquals(
                 "Bank",
                 RetroContainerTitles.readableTitle(Component.literal("Bank" + (char) 0x0378)),

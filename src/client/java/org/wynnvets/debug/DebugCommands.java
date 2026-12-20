@@ -21,6 +21,7 @@ import org.wynnvets.debug.anni.AnniDebugCommands;
 import org.wynnvets.debug.diagnostics.DiagnosticsHandler;
 import org.wynnvets.debug.diagnostics.GuildDiagnostics;
 import org.wynnvets.debug.dump.TabDumpHandler;
+import org.wynnvets.debug.emotes.EmoteDebugCommands;
 import org.wynnvets.debug.retro.RetroDebugCommands;
 import org.wynnvets.util.ConfigValueText;
 import org.wynnvets.util.ConfigValueText.Form;
@@ -81,6 +82,9 @@ import org.wynnvets.util.ConfigValueText.Verb;
  *       AnniRsvpClient#debugDump})</li>
  *   <li>{@code /wv debug trigger retroDump} — print retro's state to chat (delegated to
  *       {@link org.wynnvets.debug.retro.RetroDebugCommands#dump() RetroDebugCommands#dump})</li>
+ *   <li>{@code /wv debug trigger emotesDump} — print the emotes' state, table row counts and
+ *       vetscord emotes to chat (delegated to
+ *       {@link org.wynnvets.debug.emotes.EmoteDebugCommands#dump() EmoteDebugCommands#dump})</li>
  *   <li>{@code /wv debug tree anni …} — MWE/anni subsystem debug tree</li>
  *   <li>{@code /wv debug tree retro report [ingredients]} — the retro report on the retro pack
  *       drawn now</li>
@@ -193,7 +197,10 @@ public final class DebugCommands {
                                                         }))
                                 .then(
                                         ClientCommands.literal("retroDump")
-                                                .executes(ctx -> RetroDebugCommands.dump())))
+                                                .executes(ctx -> RetroDebugCommands.dump()))
+                                .then(
+                                        ClientCommands.literal("emotesDump")
+                                                .executes(ctx -> EmoteDebugCommands.dump())))
                 // Subsystem trees nest under `tree` — they're neither toggles
                 // nor triggers, so they don't belong at the top level alongside
                 // `set` / `trigger`.

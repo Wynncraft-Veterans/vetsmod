@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
  * <p>Its strip is <b>deliberately wider</b> than
  * {@code org.wynnvets.chat.PillCodec#isCustomGlyph}: it adds {@code SURROGATE}
  * and {@code FORMAT}, and its {@code UNASSIGNED} clause carries no
- * supplementary bound. The method normalises a Wynncraft {@code /find} response for prose
+ * plane bound. The method normalises a Wynncraft {@code /find} response for prose
  * comparison ({@code "currently on server WC12"}), where stripping more is the
  * point — nothing downstream reads a codepoint, only the words. Narrowing it to
  * the canonical predicate would change what {@code /find} recognises.</p>
@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
  * <p>{@link #strip_alsoRemovesBmpUnassignedFormatAndSurrogates()} is the only
  * case that discriminates against the canonical predicate, and all three of its
  * assertions do so — the BMP-unassigned probe, the FORMAT probe and the
- * SURROGATE probe, one per added clause. A <em>supplementary</em> unassigned
- * probe would not: it passes under either form, which is the trap
+ * SURROGATE probe, one per added clause. An unassigned probe in planes 4 to 13
+ * would not: it passes under either form, which is the trap
  * {@code MessageFanoutDispatcherTest} documents for the sibling strip.</p>
  *
  * <p>NOTE: {@link FindDispatcher} imports Minecraft and Wynntils, but its
@@ -39,7 +39,7 @@ class FindDispatcherTest {
     /** Unassigned and inside the BMP. The canonical predicate keeps this one. */
     private static final String BMP_UNASSIGNED = String.valueOf((char) 0x0378);
 
-    /** Unassigned and above the BMP. Both predicates strip this one. */
+    /** Unassigned in plane 13, where Wynncraft's markers live. Both predicates strip this one. */
     private static final String SUPPLEMENTARY_UNASSIGNED =
             new StringBuilder().appendCodePoint(0xD0002).toString();
 
@@ -87,12 +87,12 @@ class FindDispatcherTest {
 
     @Test
     void strip_alsoRemovesBmpUnassignedFormatAndSurrogates() {
-        // The three cells that make this strip wider. Each of these is kept by
+        // Three of the cells that make this strip wider. Each of these is kept by
         // PillCodec.isCustomGlyph and dropped here.
         assertEquals(
                 "ab",
                 FindDispatcher.stripFormattingAndPua("a" + BMP_UNASSIGNED + "b"),
-                "unbounded UNASSIGNED — the canonical predicate's cp > 0xFFFF would keep it");
+                "unbounded UNASSIGNED — the canonical predicate's plane bound would keep it");
         assertEquals(
                 "ab",
                 FindDispatcher.stripFormattingAndPua("a" + FORMAT_CHAR + "b"),

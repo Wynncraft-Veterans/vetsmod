@@ -302,15 +302,20 @@ public final class PillCodec {
      * resource pack draws as art rather than as text.
      *
      * <p>Two codepoint classes qualify: the Private Use Area, which is where
-     * the pill and badge glyphs live, and <b>supplementary</b> unassigned
-     * codepoints, which is where the width markers, kern markers and pill
-     * terminator live.</p>
+     * the pill and badge glyphs live, and unassigned codepoints in <b>planes 4
+     * to 13</b>, which is where the width markers, kern markers and pill
+     * terminator live. Wynncraft's space font keys them in planes 12 and 13.</p>
      *
-     * <p>The {@code > 0xFFFF} bound on the unassigned half is the load-bearing
-     * part and the one a careless reader drops. Unassigned codepoints inside
-     * the BMP turn up in ordinary text — a chat line carrying one would acquire
-     * a rank indicator it never had, or lose a character to a strip that should
-     * have left it alone. Wynncraft's markers are all above the BMP.</p>
+     * <p>The plane bound on the unassigned half is the load-bearing part and
+     * the one a careless reader drops. "Unassigned" is the JDK's answer, from
+     * the Unicode version it ships, and the text players and Discord send can be
+     * newer: to a JDK whose Unicode predates 17.0, U+1FA8A TROMBONE is
+     * unassigned. Unassigned BMP codepoints such as U+0378 turn up in ordinary
+     * text too. A chat line carrying either would acquire a rank indicator it
+     * never had, or lose a character to a strip that should have left it alone.
+     * Unicode allocates only in planes 0 to 3 and 14, and the JDK carries no
+     * data for planes 4 to 13, so there the answer is the same on every JDK and
+     * every Unicode version.</p>
      *
      * <p>Not the same question as {@link #isEncoded(String)}, which asks only
      * about {@code PRIVATE_USE} and deliberately says "no" to the markers this
@@ -318,8 +323,9 @@ public final class PillCodec {
      */
     public static boolean isCustomGlyph(int codePoint) {
         int type = Character.getType(codePoint);
+        int plane = codePoint >>> 16;
         return type == Character.PRIVATE_USE
-                || (type == Character.UNASSIGNED && codePoint > 0xFFFF);
+                || (type == Character.UNASSIGNED && plane >= 4 && plane <= 13);
     }
 
     /** Strips every codepoint {@link #isCustomGlyph(int)} classifies as resource-pack glyph art. */
@@ -344,7 +350,7 @@ public final class PillCodec {
      *
      * <p><b>Not {@link #isCustomGlyph(int)}, on purpose.</b> This tests
      * {@code PRIVATE_USE} and nothing else; {@code isCustomGlyph} adds
-     * supplementary {@code UNASSIGNED}. The server pill's width marker
+     * {@code UNASSIGNED} in planes 4 to 13. The server pill's width marker
      * (U+CFF00–U+CFFFF) and terminator (U+D0002) live in that second class, so
      * adding the clause here would make {@link #encodeRemote(String)} read a
      * label carrying either marker as already encoded and hand it straight

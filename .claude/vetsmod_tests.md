@@ -15,8 +15,9 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 
 - [`org.wynnvets`](#orgwynnvets) — [`LocaleFoldTripwireTest`](#localefoldtripwiretest), [`WynncraftGateTripwireTest`](#wynncraftgatetripwiretest)
 - [`org.wynnvets.api`](#orgwynnvetsapi) — [`InboundAckRouterTest`](#inboundackroutertest), [`MojangApiTest`](#mojangapitest), [`PendingAcksTest`](#pendingackstest), [`SerializedSenderTest`](#serializedsendertest), [`V1ApiManagerFramesTest`](#v1apimanagerframestest), [`V1ApiManagerOutboundAuthTest`](#v1apimanageroutboundauthtest), [`WsClientLossTest`](#wsclientlosstest)
-- [`org.wynnvets.chat`](#orgwynnvetschat) — [`BannedCharsTest`](#bannedcharstest), [`ChatHookGateTest`](#chathookgatetest), [`ClickSafetyTest`](#clicksafetytest), [`GuildChatLineTest`](#guildchatlinetest), [`LegacyTextParserTest`](#legacytextparsertest), [`MessageBodyFormatterTest`](#messagebodyformattertest), [`NickResolverTest`](#nickresolvertest), [`OutboundDisplayHandlerTest`](#outbounddisplayhandlertest), [`PillCodecTest`](#pillcodectest), [`PrependTest`](#prependtest), [`RankDisplayMapTest`](#rankdisplaymaptest)
+- [`org.wynnvets.chat`](#orgwynnvetschat) — [`BannedCharsTest`](#bannedcharstest), [`ChatHookGateTest`](#chathookgatetest), [`ClickSafetyTest`](#clicksafetytest), [`GuildChatLineTest`](#guildchatlinetest), [`GuildLineBodyTest`](#guildlinebodytest), [`LegacyTextParserTest`](#legacytextparsertest), [`MessageBodyFormatterTest`](#messagebodyformattertest), [`NickResolverTest`](#nickresolvertest), [`OutboundDisplayHandlerTest`](#outbounddisplayhandlertest), [`PillCodecTest`](#pillcodectest), [`PrependTest`](#prependtest), [`RankDisplayMapTest`](#rankdisplaymaptest)
 - [`org.wynnvets.chat.dispatcher`](#orgwynnvetschatdispatcher) — [`DispatchCoordinatorTest`](#dispatchcoordinatortest), [`FindDispatcherTest`](#finddispatchertest), [`GuildChatDispatcherTest`](#guildchatdispatchertest), [`MessageFanoutDispatcherTest`](#messagefanoutdispatchertest)
+- [`org.wynnvets.chat.emote`](#orgwynnvetschatemote) — [`EmojiTableTest`](#emojitabletest), [`EmoteFormatterTest`](#emoteformattertest), [`EmoteResolverTest`](#emoteresolvertest)
 - [`org.wynnvets.chat.spoiler`](#orgwynnvetschatspoiler) — [`SpoilerCodecTest`](#spoilercodectest)
 - [`org.wynnvets.commands`](#orgwynnvetscommands) — [`CautionCommandsTest`](#cautioncommandstest), [`CommandCompletionSyncTest`](#commandcompletionsynctest), [`CommandRegistryTest`](#commandregistrytest), [`HelpCommandsTest`](#helpcommandstest), [`InviteGateTest`](#invitegatetest)
 - [`org.wynnvets.config`](#orgwynnvetsconfig) — [`NamedColorTest`](#namedcolortest), [`ShippedConfigTest`](#shippedconfigtest), [`VetsConfigDefaultsTest`](#vetsconfigdefaultstest), [`VetsConfigKeysTest`](#vetsconfigkeystest), [`VetsConfigSchemaTest`](#vetsconfigschematest)
@@ -26,6 +27,7 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 - [`org.wynnvets.distribute.distributor`](#orgwynnvetsdistributedistributor) — [`GraidsDistributorTest`](#graidsdistributortest), [`MemberSlotPresserTest`](#memberslotpressertest), [`ObjectivesDistributorTest`](#objectivesdistributortest), [`RandomDistributorTest`](#randomdistributortest), [`SplitDistributorTest`](#splitdistributortest)
 - [`org.wynnvets.distribute.recipients`](#orgwynnvetsdistributerecipients) — [`NameResolverTest`](#nameresolvertest), [`NoAspectsFilterTest`](#noaspectsfiltertest)
 - [`org.wynnvets.extras`](#orgwynnvetsextras) — [`ExtrasCommandsTest`](#extrascommandstest)
+- [`org.wynnvets.extras.emotes`](#orgwynnvetsextrasemotes) — [`EmotesCommandTest`](#emotescommandtest)
 - [`org.wynnvets.extras.panorama`](#orgwynnvetsextraspanorama) — [`PanoramaCommandTest`](#panoramacommandtest)
 - [`org.wynnvets.extras.sudoku`](#orgwynnvetsextrassudoku) — [`SudokuBoardTest`](#sudokuboardtest), [`SudokuClientTest`](#sudokuclienttest), [`SudokuGridTest`](#sudokugridtest)
 - [`org.wynnvets.fetcher.lookup`](#orgwynnvetsfetcherlookup) — [`MojangCooldownTest`](#mojangcooldowntest), [`PlayerLookupTest`](#playerlookuptest)
@@ -459,7 +461,7 @@ Test: [`ClickSafetyTest.java`](../src/test/java/org/wynnvets/chat/ClickSafetyTes
 
 Test: [`GuildChatLineTest.java`](../src/test/java/org/wynnvets/chat/GuildChatLineTest.java) · Subject: [`GuildChatLine`](../src/client/java/org/wynnvets/chat/GuildChatLine.java)
 
-`GuildChatLine` splits a guild chat line of the form `<rank glyphs> <display name>: <body>` into rank indicator, display name and body, through two entry points: `parse` (name and trimmed body, null-safe) and `parseServerLine` (name, rank indicator and a body offset into the original string). The suite pins the header scan both share (name is the trimmed text between the last custom glyph and the first colon), that `parse` rejects null and both reject empty input, then the three cells where the two parsers deliberately differ: return shape, rank-indicator retention, and whitespace skipping before the body. What `parseServerLine` does with null is not pinned: its one caller never passes it. The fixtures use a private-use rank glyph, a supplementary unassigned code point (counts as a glyph) and a BMP unassigned code point (does not), and the file ties the glyph bound to `PillCodecTest`'s predicate test.
+`GuildChatLine` splits a guild chat line of the form `<rank glyphs> <display name>: <body>` into rank indicator, display name and body, through two entry points: `parse` (name and trimmed body, null-safe) and `parseServerLine` (name, rank indicator and a body offset into the original string). The suite pins the header scan both share (name is the trimmed text between the last custom glyph and the first colon), that `parse` rejects null and both reject empty input, then the three cells where the two parsers deliberately differ: return shape, rank-indicator retention, and whitespace skipping before the body. What `parseServerLine` does with null is not pinned: its one caller never passes it. The fixtures use a private-use rank glyph, an unassigned code point in plane 13 (counts as a glyph), a BMP unassigned code point (does not) and a Unicode 17 emoji (does not), and the file ties the glyph bound to `PillCodecTest`'s predicate test.
 
 - **`bothReadTheNameBetweenTheLastGlyphAndTheColon`**: For a glyph, space, `Metrafish: hello there` line, `parse` gives username `Metrafish` and message `hello there`, and `parseServerLine` also gives username `Metrafish`.
   - `shared`, the result of `GuildChatLine.parse(line)` with `line` = `PUA + " Metrafish: hello there"` (`PUA` is U+E062, a private-use rank glyph), is not null.
@@ -473,10 +475,11 @@ Test: [`GuildChatLineTest.java`](../src/test/java/org/wynnvets/chat/GuildChatLin
 - **`theScanTakesTheLastGlyphNotTheFirst`**: With a glyph, `junk`, a second glyph, then `Metrafish: hi`, only the text after the final glyph is the name.
   - `shared` = `GuildChatLine.parse(PUA + "junk" + PUA + " Metrafish: hi")` is not null.
   - `shared.username()` equals `"Metrafish"` (the name starts after the last glyph, not the first).
-- **`supplementaryUnassignedCountsAsAGlyphButBmpUnassignedDoesNot`**: A leading U+D0002 yields username `Metrafish`, while a leading unassigned BMP character (U+0378) makes `parse` return null.
-  - `viaSupplementary` = `GuildChatLine.parse(SUPPLEMENTARY_UNASSIGNED + " Metrafish: hi")` is not null; `SUPPLEMENTARY_UNASSIGNED` is U+D0002, unassigned and above the BMP.
+- **`unassignedCountsAsAGlyphOnlyInWynncraftsPlanes`**: A leading U+D0002 yields username `Metrafish`, while a leading unassigned BMP character (U+0378) or the Unicode 17 emoji U+1FA8A makes `parse` return null.
+  - `viaSupplementary` = `GuildChatLine.parse(SUPPLEMENTARY_UNASSIGNED + " Metrafish: hi")` is not null; `SUPPLEMENTARY_UNASSIGNED` is U+D0002, unassigned, in plane 13.
   - `viaSupplementary.username()` equals `"Metrafish"`.
   - `GuildChatLine.parse(BMP_UNASSIGNED + " Metrafish: hi")` is null; `BMP_UNASSIGNED` is U+0378, unassigned but inside the BMP, so it is not a rank glyph and no glyph precedes the colon.
+  - `GuildChatLine.parse(NEWER_EMOJI + " Metrafish: hi")` is null; `NEWER_EMOJI` is U+1FA8A, a Unicode 17 emoji that a JDK predating it calls unassigned, so it is text and no glyph precedes the colon.
 - **`aLineWithNoGlyphBeforeTheColonIsRejected`**: `Metrafish: hi` returns null from both parsers.
   - `GuildChatLine.parse("Metrafish: hi")` is null.
   - `GuildChatLine.parseServerLine("Metrafish: hi")` is null.
@@ -529,6 +532,18 @@ Test: [`GuildChatLineTest.java`](../src/test/java/org/wynnvets/chat/GuildChatLin
   - `server` = `GuildChatLine.parseServerLine(line)` with `line` = `PUA + " Metrafish:   "` is not null.
   - `server.bodyCharStart()` equals `line.length()` (the space skip stops at the end of the string).
 
+### `GuildLineBodyTest`
+
+Test: [`GuildLineBodyTest.java`](../src/test/java/org/wynnvets/chat/GuildLineBodyTest.java) · Subject: [`GuildLineBody`](../src/client/java/org/wynnvets/chat/GuildLineBody.java)
+
+`GuildLineBody.baseStyle` is the style `GuildEmoteRewriter` draws a rebuilt native body in. The body keeps the server's colour only when its plain fragments agree on one: by the time a rewriter sees a native line, Wynntils' mention highlighting has split the player's name out in its own colour, and taking that colour would paint the whole body. Each line is a dark aqua `Rank Name: ` header and the body after it, cut at the header's length, with a white fallback so the fallback is told apart from the aqua body.
+
+- **`aBodyInOneStyle_keepsIt`**: An aqua `hello there` gives the aqua style.
+- **`aBodyWynntilsSplitForAMention_fallsBack_ratherThanTakingTheMentionColour`**: A yellow `Steve` then an aqua ` did you see this` gives the fallback.
+- **`anInteractiveFragment_suchAsAnItemShare_doesNotCount`**: Aqua `look at `, a light purple `[Item]` with a hover, and aqua ` nice` give the aqua style.
+- **`blankFragmentsDoNotCount`**: An unstyled space then an aqua `hello` gives the aqua style.
+- **`aBodyWithNoPlainFragment_fallsBack`**: A header alone gives the fallback.
+
 ### `LegacyTextParserTest`
 
 Test: [`LegacyTextParserTest.java`](../src/test/java/org/wynnvets/chat/LegacyTextParserTest.java) · Subject: [`LegacyTextParser`](../src/client/java/org/wynnvets/chat/LegacyTextParser.java)
@@ -560,7 +575,7 @@ Test: [`LegacyTextParserTest.java`](../src/test/java/org/wynnvets/chat/LegacyTex
 
 Test: [`MessageBodyFormatterTest.java`](../src/test/java/org/wynnvets/chat/MessageBodyFormatterTest.java) · Subject: [`MessageBodyFormatter`](../src/client/java/org/wynnvets/chat/MessageBodyFormatter.java)
 
-`MessageBodyFormatter` turns a chat message body into a component: it drops the banned hard set, strips the server's wrap-continuation markers, draws an inline prefix marker as the separator glyph, and links URLs. The suite pins `formatMessageBody` with golden `Component.toString()` strings (Minecraft's own form, so a Minecraft update may need them regenerated), the `isWrapStructure` predicate, and the package-private `stripServerContinuations` called directly, including an exhaustive property test. Bodies given to `formatMessageBody` contain only markers and URLs, because other text goes to the spoiler formatter, which needs `VetsConfig` and cannot initialise in a test.
+`MessageBodyFormatter` turns a chat message body into a component: it drops the banned hard set, strips the server's wrap-continuation markers, draws an inline prefix marker as the separator glyph, and links URLs. The suite pins `formatMessageBody` with golden `Component.toString()` strings (Minecraft's own form, so a Minecraft update may need them regenerated), the `isWrapStructure` predicate, and the package-private `stripServerContinuations` called directly, including an exhaustive property test. Bodies given to `formatMessageBody` contain only markers and URLs, because other text goes to the spoiler formatter, which needs `VetsConfig` and cannot initialise in a test. That also keeps the `emotes` overload's true path, `formatMessageBody(…, true)`, out of this suite: `SpoilerFormatter.appendWithSpoilers` reads `VetsConfig` in its first statement (`SpoilerFormatter.java:37`), before it reaches the emote call. `EmoteFormatterTest` and an in-game pass cover that path, and the goldens here are unchanged by it, since the two-argument form passes `false`.
 
 - **`formatMessageBody_nullOrEmpty_isEmpty`**: A null body and an empty body both render as `empty`.
   - `format(null, AQUA)`, which is `MessageBodyFormatter.formatMessageBody(null, AQUA).toString()` with `AQUA` = `Style.EMPTY` coloured aqua, equals `"empty"`.
@@ -698,19 +713,26 @@ Test: [`OutboundDisplayHandlerTest.java`](../src/test/java/org/wynnvets/chat/Out
 
 Test: [`PillCodecTest.java`](../src/test/java/org/wynnvets/chat/PillCodecTest.java) · Subject: [`PillCodec`](../src/client/java/org/wynnvets/chat/PillCodec.java)
 
-`PillCodec` encodes and decodes the private-use-area "pill" sequences that draw rank badges in Wynncraft guild chat and in vetsmod's own output: `encodeRemote` (a string frame), `encodeLocal` (a two-tone component), `decodeServerPill`, and the predicates `isCustomGlyph` and `isEncoded`. The suite pins the wire format, in particular that `isCustomGlyph` accepts supplementary unassigned code points while `isEncoded` deliberately accepts only private-use ones, and that decoding fails closed on any unrecognised glyph. All code points are restated numerically in the test, not read from the subject's fields, so a renumbering fails the tests. The class-level `AfterEach` restores the JVM default locale after the Turkish-locale cases, and the encoders build real `Component` and `Style` objects.
+`PillCodec` encodes and decodes the private-use-area "pill" sequences that draw rank badges in Wynncraft guild chat and in vetsmod's own output: `encodeRemote` (a string frame), `encodeLocal` (a two-tone component), `decodeServerPill`, and the predicates `isCustomGlyph` and `isEncoded`. The suite pins the wire format, in particular that `isCustomGlyph` accepts unassigned code points in planes 4 to 13, Wynncraft's markers, but not in the planes Unicode allocates in, while `isEncoded` deliberately accepts only private-use ones, and that decoding fails closed on any unrecognised glyph. All code points are restated numerically in the test, not read from the subject's fields, so a renumbering fails the tests. The class-level `AfterEach` restores the JVM default locale after the Turkish-locale cases, and the encoders build real `Component` and `Style` objects.
 
 - **`isCustomGlyph_acceptsPrivateUseInEveryPlane`**: Private-use code points in the BMP (U+E000, U+F8FF) and both supplementary planes (U+F0000, U+100000) count as custom glyphs.
   - `PillCodec.isCustomGlyph(LOWER_ALPHABET_BASE)` is true; `LOWER_ALPHABET_BASE` is 0xE000 (BMP private use).
   - `PillCodec.isCustomGlyph(0xF8FF)` is true.
   - `PillCodec.isCustomGlyph(0xF0000)` is true.
   - `PillCodec.isCustomGlyph(0x100000)` is true.
-- **`isCustomGlyph_acceptsSupplementaryUnassignedButNotBmpUnassigned`**: The terminator U+D0002, width marker U+CFF00 and kern marker U+CFFFF count, while unassigned BMP points U+0378 and U+0379 do not.
+- **`isCustomGlyph_acceptsUnassignedInPlanesFourToThirteenButNotBmpUnassigned`**: The terminator U+D0002, width marker U+CFF00 and kern marker U+CFFFF count, as do the first code point of plane 4 and the last of plane 13, while unassigned BMP points U+0378 and U+0379 do not.
   - `PillCodec.isCustomGlyph(SERVER_PILL_CLOSE)` is true; `SERVER_PILL_CLOSE` is 0xD0002.
   - `PillCodec.isCustomGlyph(SERVER_WIDTH_MIN)` is true; `SERVER_WIDTH_MIN` is 0xCFF00.
   - `PillCodec.isCustomGlyph(SERVER_KERN_MARKER)` is true; `SERVER_KERN_MARKER` is 0xCFFFF.
+  - `PillCodec.isCustomGlyph(0x40000)` is true (the first code point of plane 4).
+  - `PillCodec.isCustomGlyph(0xDFFFF)` is true (the last of plane 13, a key in Wynncraft's space font).
   - `PillCodec.isCustomGlyph(0x0378)` is false (unassigned, inside the BMP).
   - `PillCodec.isCustomGlyph(0x0379)` is false.
+- **`isCustomGlyph_rejectsUnassignedInThePlanesUnicodeAssignsIn`**: Unassigned code points in planes 1, 3 and 14, the planes Unicode allocates in, are text and not custom glyphs.
+  - `PillCodec.isCustomGlyph(0x1FA8A)` is false: U+1FA8A TROMBONE, Unicode 17, unassigned to a JDK that predates it.
+  - `PillCodec.isCustomGlyph(0x1FFFF)` is false: a plane 1 noncharacter, unassigned on every JDK for good, so the case still discriminates after a JDK upgrade.
+  - `PillCodec.isCustomGlyph(0x3FFFE)` is false: plane 3, the CJK extensions' plane.
+  - `PillCodec.isCustomGlyph(0xEFFFE)` is false: plane 14, tags and variation selectors.
 - **`isCustomGlyph_rejectsOrdinaryText`**: Letters, a digit, a space, U+2064 (a format character) and an assigned emoji are not custom glyphs.
   - `PillCodec.isCustomGlyph('a')` is false.
   - `PillCodec.isCustomGlyph('Z')` is false.
@@ -864,10 +886,10 @@ Test: [`FindDispatcherTest.java`](../src/test/java/org/wynnvets/chat/dispatcher/
   - `stripFormattingAndPua(U+00A7 + "agreen " + U+00A7 + "rtext")` equals `"green text"`.
 - **`strip_keepsATrailingSectionSignBecauseThereIsNoCodeAfterIt`**: A trailing `§` with nothing after it is kept, because the pair-skip needs a following character and U+00A7 is not in a stripped category.
   - `stripFormattingAndPua("text" + U+00A7)` equals `"text" + U+00A7`, the trailing U+00A7 kept.
-- **`strip_removesPrivateUseAndSupplementaryUnassigned`**: A PUA glyph and a supplementary-plane unassigned code point between `a` and `b` are both removed, giving `"ab"`; the canonical predicate would strip these too.
+- **`strip_removesPrivateUseAndSupplementaryUnassigned`**: A PUA glyph and an unassigned code point in plane 13 between `a` and `b` are both removed, giving `"ab"`; the canonical predicate would strip these too.
   - `stripFormattingAndPua("a" + U+E062 + "b")` equals `"ab"`, where U+E062 is a private-use rank glyph.
-  - `stripFormattingAndPua("a" + U+D0002 + "b")` equals `"ab"`, where U+D0002 is an unassigned supplementary code point.
-- **`strip_alsoRemovesBmpUnassignedFormatAndSurrogates`**: A BMP-unassigned character, a zero-width space and a lone surrogate each placed between `a` and `b` is removed, giving `"ab"`; these are the three cases the canonical predicate keeps, so this pins the wider strip.
+  - `stripFormattingAndPua("a" + U+D0002 + "b")` equals `"ab"`, where U+D0002 is unassigned and in plane 13, where Wynncraft's markers live.
+- **`strip_alsoRemovesBmpUnassignedFormatAndSurrogates`**: A BMP-unassigned character, a zero-width space and a lone surrogate each placed between `a` and `b` is removed, giving `"ab"`; these are three of the cases the canonical predicate keeps, so this pins the wider strip.
   - `stripFormattingAndPua("a" + U+0378 + "b")` equals `"ab"`, where U+0378 is unassigned and in the BMP.
   - `stripFormattingAndPua("a" + U+200B + "b")` equals `"ab"`, where U+200B is a FORMAT character.
   - `stripFormattingAndPua("a" + U+D800 + "b")` equals `"ab"`, where U+D800 is an unpaired surrogate.
@@ -936,7 +958,7 @@ Test: [`MessageFanoutDispatcherTest.java`](../src/test/java/org/wynnvets/chat/di
   - `normalizeForEchoComparison("a" + U+200B + "b")` equals `"ab"` (format char stripped).
   - `normalizeForEchoComparison("a" + U+D800 + "b")` equals `"ab"` (unpaired surrogate stripped).
   - `normalizeForEchoComparison("a" + U+D0002 + "b")` equals `"ab"` (unassigned supplementary code point, the plane-13 pill terminator, stripped).
-- **`normalize_stripsUnassignedCodepointsInsideTheBmpToo`**: A BMP-unassigned character (U+0378) is also removed, which shows the unassigned clause has no supplementary-plane bound.
+- **`normalize_stripsUnassignedCodepointsInsideTheBmpToo`**: A BMP-unassigned character (U+0378) is also removed, which shows the unassigned clause has no plane bound.
   - `normalizeForEchoComparison("a" + U+0378 + "b")` equals `"ab"` (U+0378 is unassigned and inside the BMP, so the unassigned strip is not limited to code points above U+FFFF).
 - **`normalize_keepsEmojiBecauseTheyAreOtherSymbolNotPrivateUse`**: A padlock emoji prefix survives normalisation: `padlock + " Hi"` becomes `padlock + "hi"`.
   - With `padlock` the string for U+1F510, `normalizeForEchoComparison(padlock + " Hi")` equals `padlock + "hi"` (emoji kept, space dropped, case folded).
@@ -974,6 +996,137 @@ Test: [`MessageFanoutDispatcherTest.java`](../src/test/java/org/wynnvets/chat/di
   - `containsNormalizedPayload("you " + SEP + " holidaze: HEL" + U+E003 + "LO there", "hello")` is true (glyphs, spaces and case ignored).
 - **`containsNormalizedPayload_fallsThroughToTheTokenSubsequence`**: `"hello, world, friend"` matches payload `"hello, friend"`, which only the token-subsequence step can accept.
   - `containsNormalizedPayload("hello, world, friend", "hello, friend")` is true (matched by the token-subsequence path).
+
+## `org.wynnvets.chat.emote`
+
+### `EmojiTableTest`
+
+Test: [`EmojiTableTest.java`](../src/test/java/org/wynnvets/chat/emote/EmojiTableTest.java) · Subject: [`EmojiTable`](../src/client/java/org/wynnvets/chat/emote/EmojiTable.java), the shipped `emoji.tsv` and `emotes.tsv`, the `vetsmod:emoji` font and its sheets
+
+The shipped emote files, read as the game reads them: the two tables through `EmojiTable.parse` (a package-private seam) and the font and its sheets from the test classpath, which holds `src/client/resources` (the tables and `retro/credits.txt`) and `src/main/resources` (the font). A bad regeneration or a bad hand edit fails here rather than in game: a row the parser rejects, a glyph with no cell, a cell that would advance more than eight units, a stand-in codepoint outside vetsmod's range, a vetscord emote with no art, credits missing. Helpers: `real()` parses `emotes.tsv` and `emoji.tsv`; `cells(font)` returns every cell codepoint of a font's bitmap providers after checking each provider's `height` and `ascent` equal 8, every `chars` row is as long as the first, the sheet decodes with alpha and a size that is a whole number of pixels per unit with square cells, no codepoint has two cells, and `checkCell` for each cell. `checkCell` fails on a visible pixel in the top unit or one that is not white, requires some pixel with alpha above 1, and asserts the rightmost non-transparent column makes a trimmed width of seven units and the advance Minecraft's `BitmapProvider` formula gives, `(int) (0.5 + trimmed * (8 / cellPx)) + 1`, equals 8.
+
+- **`theShippedTablesParse_andAreWhatTheGameLoads`**: Both real tables parse, and the game's own load reads the same rows.
+  - `real().rows()` is not empty.
+  - `real().rows()` equals `EmojiTable.get().rows()`, so the game's load did not fall back to none.
+- **`theNamesTheEmoteTestsUseAreDiscords`**: The names the other emote tests rely on resolve to the sequences they expect.
+  - `byName("slight_smile").sequence()` equals U+1F642, `"smile"` U+1F604, `"eyes"` U+1F440, `"thumbsup"` U+1F44D and `"man_technologist"` U+1F468 U+200D U+1F4BB.
+  - `byName("smile")` equals `byName("SMILE")`: names fold.
+- **`aBareTextPresentationCharacterIsNoRow_onlyItsEmojiForm`**: A character whose default presentation is text is matched only with U+FE0F.
+  - For each of U+00A9, U+00AE, U+203C, U+2122, U+2764, `1` and `#`: `longest(text, 0, length)` is null.
+  - `longest(U+2764 U+FE0F, 0, 2)` is not null, and its row's `name()` equals `"heart"`.
+- **`aVetscordEmoteWinsANameOverDiscord_andComesFirst`**: A parsed custom row `<TAB>F400<TAB>vetsheart eyes`, with the real `emoji.tsv`, takes the name `eyes`.
+  - `byName("Eyes")` is custom, its `render()` equals U+F400 and its `name()` equals `"vetsheart"`.
+  - `rows().get(0)` is custom: vetscord emotes come first.
+  - `longest(U+1F440, 0, 2)` is not null and its row is not custom: Discord's eyes still match as Unicode.
+- **`aMalformedRowFailsTheWholeParse`**: Each of ten bad documents makes `EmojiTable.parse` throw `IllegalArgumentException`.
+  - Two columns; four columns; lowercase hex; a colon inside a name; two spaces between names; a ZWJ sequence whose render is `E000`, outside `U+F000–F3FF`; a custom row whose render is `F000`, outside `U+F400–F5FF`; a custom row with no names; a duplicate sequence; a duplicate name differing only in case (`a` and `A`).
+- **`commentsAndBlankLinesAreSkipped`**: A document of a comment, a blank line and a commented-out row parses to no rows.
+  - `parse("# a comment\n\n#\tF400\tcommented\n").rows()` is empty.
+- **`everyVetscordEmoteRowIsCustom_withItsOwnCodepoint`**: Every row of the shipped `emotes.tsv` is custom and none shares a codepoint with another. It passes with no rows while the file holds only comments.
+  - For each row: `custom()` is true, and `renders.add(row.render())` is true.
+- **`everyPrivateUseCodepointIsInVetsmodsOwnRange`**: The private-use tripwire.
+  - For each real row and each codepoint of its `sequence`: not private use, so chat's private use is never matched.
+  - For each drawable row that is not single: its render's first codepoint is in `U+F400–F5FF` for a custom row and `U+F000–F3FF` for any other.
+  - Every private-use codepoint of a cell in `emoji.json` is in `U+F000–F3FF`.
+- **`vetsmodsRangeMissesThePillsTheSpoilersAndArethusa`**: The range is disjoint from the codecs, referenced by their constants.
+  - `CUSTOM_LAST` is below `0xF8FF`, the end of the BMP's private use area, so planes 15 and 16 are never reached.
+  - `SEQUENCE_LAST` is below `CUSTOM_FIRST`.
+  - For each of `PillCodec.LOWER_ALPHABET_BASE`, `DIGIT_BASE` and `UPPER_ALPHABET_BASE`: the base plus `0x100` is below `SEQUENCE_FIRST`.
+  - `SpoilerCodec.SPOILER_START` and `SPOILER_END` are above `CUSTOM_LAST`.
+- **`everyGlyphTheTableDrawsHasACell`**: Every codepoint the table renders has a cell.
+  - For each row that is not custom and is drawable, and each codepoint of its `render()` other than U+FE0F and the five tones: `cells(emoji.json)` contains it.
+- **`theSpaceProviderComesFirst_andDrawsTheSelectorAndTheTonesAsNothing`**: The first provider of `emoji.json` is the space provider.
+  - Its `type` equals `"space"`.
+  - Each advance key is one codepoint, and the advances map equals U+FE0F and U+1F3FB to U+1F3FF, each at 0.
+- **`everySheetsCellsAreEightUnitsWithTheWidthPinned`**: `cells(emoji.json)` is not empty. The geometry assertions are `cells` and `checkCell`'s.
+- **`unifontIsTheOnlyFallback_andTheLast`**: The font ends in a reference to Unifont, and has no other.
+  - The last provider's `type` equals `"reference"` and its `id` equals `"minecraft:include/unifont"`.
+  - The number of `reference` providers equals 1.
+- **`everyVetscordEmoteHasACellInTheEmoteFont`**: With no `emote.json`, no custom row exists; with one, it is art only and draws every custom row.
+  - With `emote.json` absent: the custom rows equal an empty list.
+  - Otherwise: each provider's `type` equals `"bitmap"`, and `cells(emote.json)` contains each row's first render codepoint.
+- **`creditsCarryTheWordingTheTermsRequire`**: The credits the three sources' terms require are shipped and mirrored.
+  - `retro/credits.txt` contains the headings `Noto Emoji: https://github.com/googlefonts/noto-emoji`, `discord_emoji: https://github.com/xCykrix/discord_emoji` and `Unicode emoji data: https://www.unicode.org/`.
+  - It contains `SIL Open Font License, Version 1.1`, `MIT License` and `UNICODE LICENSE V3`.
+  - `README.md`, read from the working directory, contains the three headings.
+
+### `EmoteFormatterTest`
+
+Test: [`EmoteFormatterTest.java`](../src/test/java/org/wynnvets/chat/emote/EmoteFormatterTest.java) · Subject: [`EmoteFormatter`](../src/client/java/org/wynnvets/chat/emote/EmoteFormatter.java) and the [`EmoteScanner`](../src/client/java/org/wynnvets/chat/emote/EmoteScanner.java) rules it applies
+
+Over the real `emoji.tsv`: which text becomes a span, a stand-in or a pending segment, which stays text, and how a span is styled. Two patterns are copied from other mods, so a change to either shows here: Wynntils' `END_OF_HEADER_PATTERN` (`.*:\s?`, v5.0.0-beta.1), which a pending segment must not match, and WynnExtras' `HOVER_PLAYER_PATTERN` (`^([A-Za-z0-9_]{3,16})(?:\n|$)`, origin/builder 839aeee), which no hover may match. Helpers: `append(text)` is the children of a root built with `EmoteFormatter.append(root, text, BASE)`, `BASE` being the aqua style; `only(text)` asserts one part; `hover(span)` is its `ShowText` string; `assertSpan(span, text, hover)` checks the text, the `vetsmod:emoji` font, the aqua colour and the hover; `assertText(text)` checks `containsEmote` is false and the run is one literal in `BASE`; `assertStandIn(glyph)` checks it is one codepoint in `U+F000–F3FF`.
+
+- **`aSingleEmojiKeepsItsOwnText_inTheEmojiFontAndTheLinesColour`**: `hi <U+1F642>!` is three parts.
+  - There are 3 parts; the first is `hi ` in `BASE`; the second is a span of U+1F642 with the hover `:slight_smile:\nNoto Emoji`; the third is `!`.
+- **`aSingleTakesTheSelectorAfterIt`**: U+2B50 U+FE0F is one span of its own text with the hover `:star:\nNoto Emoji`, and U+2764 U+FE0F one with `:heart:\nNoto Emoji`.
+- **`aTonedEmojiIsOneSpan_ofItsOwnText`**: U+1F44D U+1F3FC is one span of its own text, hover `:thumbsup_tone2:\nNoto Emoji`.
+- **`anyOtherSequenceBecomesOneStandIn`**: ZWJ, flag and keycap sequences draw one stand-in.
+  - U+1F468 U+200D U+1F4BB is a stand-in, and a span of `renderOf("man_technologist")` with the hover `:man_technologist:\nNoto Emoji`.
+  - The US flag pair is a span of `renderOf("flag_us")` with `:flag_us:\nNoto Emoji`.
+  - `1` U+FE0F U+20E3 is a span of `renderOf("one")` with `:one:\nNoto Emoji`, and a stand-in.
+- **`aStandaloneTone_whichDiscordHasNoNameFor_isNamedByItsCodepoint`**: A sequence with no Discord name hovers with its codepoints.
+  - U+1F3FB is a stand-in whose hover equals `U+1F3FB\nNoto Emoji`.
+  - `1` U+20E3 (unqualified) is a span of `renderOf("one")` with the hover `U+0031 U+20E3\nNoto Emoji`.
+- **`aTextPresentationCharacterStaysText_untilASelectorFollowsIt`**: `‼ © ® ™` and `❤ 1 # *` are text (`assertText`); U+203C U+FE0F is a span of its own text with the hover `:bangbang:\nNoto Emoji`.
+- **`emoticonsStayText`**: `:)`, `:(`, `:D`, `:P`, `;)`, `:'(`, `<3`, `xD` and `:) :(` are each text.
+- **`privateUseTextIsUntouched`**: U+F000, U+F3FF, U+F400, U+E001 and U+F600 followed by ` :`, U+F000 and `:` are text.
+- **`aKnownTokenBecomesAPendingSegment_whichTheResolverWillDraw`**: `hi :smile: there` is three parts.
+  - There are 3 parts, the first `hi `, the last ` there`.
+  - The middle part's text equals `:smile:` plus the joiner `MARKER`, its font equals `PENDING_FONT`, its colour is aqua and it has no hover (the resolver gives it one).
+  - `EmoteFormatter.emittedAny()` is true.
+- **`tokensAreMatchedWhateverTheirCase`**: `:SMILE:` is one part whose text equals `:SMILE:` plus `MARKER`.
+- **`anUnknownName_aTimeAndABareColonPairStayText`**: `:notanemote:`, `12:30:45`, `a::b`, `::` and `: smile :` are each text.
+- **`aClosingColonReopensTheNextCandidate_andNoWordBoundaryIsNeeded`**: `x:zz:smile:` is two parts.
+  - There are 2 parts: `x:zz` as text, then `:smile:` plus `MARKER` in `PENDING_FONT`.
+- **`aTokenFoundStartsTheSearchAfresh_soItsClosingColonOpensNothing`**: `a:b:smile:` is three parts, because `:b:` is a Discord name.
+  - They are `a`, `:b:` plus `MARKER`, and `smile:`.
+- **`aSkinToneTokenFoldsIntoTheTokenBeforeIt`**: `:thumbsup::skin-tone-3:` is one part whose text equals itself plus `MARKER`.
+- **`tokensAndUnicodeMix_eachInItsOwnPart`**: U+1F642, `:eyes:`, U+1F642 are three parts, in the emoji font, `PENDING_FONT` and the emoji font.
+- **`aNameGetsItsUnicodeEmoji_butNoTokens`**: `EmoteFormatter.appendName` on U+1F642 and `:smile:` gives two parts.
+  - The first is a span of U+1F642 with the hover `:slight_smile:\nNoto Emoji`; the second is `:smile:` as text, in `BASE`.
+- **`aPendingSegmentDoesNotEndAHeaderForWynntils`**: A pending segment is safe where the bare token is not.
+  - `END_OF_HEADER_PATTERN` matches the bare `:eyes:`.
+  - For each of `:eyes:`, `:smile:` and `:thumbsup::skin-tone-3:`: the segment's text does not match it.
+- **`aColonBeforeAnEmote_goesInAPendingSegment_soNoPartEndsAHeaderForWynntils`**: Cut off before an emote, a part ending in a colon would read as a header's end.
+  - For `hey Steve, look: ` then U+1F642 and ` nice`, for `hey Steve, look: :eyes: cool`, and for `hey Steve, look:` then U+1F642: no part's text matches `END_OF_HEADER_PATTERN`.
+  - `look: ` then U+1F642 is 3 parts: `look` in `BASE`, `: ` plus `MARKER` in `BASE` with `PENDING_FONT`, and the span of U+1F642 with the hover `:slight_smile:\nNoto Emoji`.
+- **`aColonAfterTheLastEmoteStaysAsTheWholeLineWouldHaveIt`**: U+1F642 then ` look:` is 2 parts, the second ` look:` in `BASE`.
+- **`noHoverReadsAsAPlayersNameToWynnExtras`**: For U+1F642, U+1F3FB, `1` U+20E3, the ZWJ technologist and U+1F44D U+1F3FC.
+  - The hover's `HOVER_PLAYER_PATTERN.matcher(hover).find()` is false, and the hover starts with `:` or `U+`.
+- **`aSpanIsNeverBold_sinceABoldGlyphAdvancesFurther`**: In a bold, italic base style, a span is not bold and is still italic.
+- **`aRunWithNoEmoteIsOneLiteral_inItsOwnStyle`**: A plain sentence, and the empty string, are text (`assertText`).
+- **`theGlyphForTheDumpIsTheRowsRender`**: `EmoteFormatter.glyph(row)` for `man_technologist`.
+  - Its text equals the row's `render()`, and its font equals the emoji font.
+- **`thePendingFontDrawsTheJoinerAsNothing_andTheRestAsDefault`**: `emote_pending.json` is what `PENDING_FONT` names.
+  - `PENDING_FONT` equals `vetsmod:emote_pending`.
+  - Every byte of the file is ASCII, so the joiner is an escape.
+  - It has two providers; the first is `space` with exactly one advance, `MARKER`, equal to 0; the second is a `reference` to `minecraft:default`.
+  - `MARKER` equals U+2060.
+
+### `EmoteResolverTest`
+
+Test: [`EmoteResolverTest.java`](../src/test/java/org/wynnvets/chat/emote/EmoteResolverTest.java) · Subject: [`EmoteResolver`](../src/client/java/org/wynnvets/chat/emote/EmoteResolver.java)
+
+The pending segments `EmoteFormatter` builds become emotes, or plain text again, and every other node is kept as it came, over the real `emoji.tsv`. Lines are built as vetsmod builds them, through `EmoteFormatter.append` into an aqua base, except where a test stands in for what wynnmod or the wrap does to a line first. Helpers: `pending(text)` is a literal of the text plus the joiner in the pending font, `unmarked(text)` the same without the joiner (the first piece of a token the wrap split), `drawn(root)` every node in document order with the style it draws in, `glyph(root)` the one node drawn in the emoji font, and `anyPending(root)` whether any node still draws in the pending font.
+
+- **`aPendingTokenBecomesItsGlyph_inTheLinesColourWithItsHover`**: `hi :smile: there` resolves to `hi <U+1F604> there`.
+  - The resolved string equals that; the glyph node's text equals U+1F604, its colour is aqua and its hover equals `:smile:\nNoto Emoji`.
+  - `anyPending(resolved)` is false.
+- **`aColonKeptApartBeforeAToken_isPlainTextAgain_andTheTokenStillResolves`**: `look: :smile: and look::smile:` resolves to `look: <U+1F604> and look:<U+1F604>`, with nothing pending and no `MARKER` left.
+- **`aTokenNoRowDraws_isTextAgain_withoutItsJoiner`**: A pending `:notanemote:` resolves to the text `:notanemote:`, no pending node is left, and the last node's colour is aqua.
+- **`aTokenTheWrapSplitAcrossALineBreak_stillResolves_whereItStarts`**: `look `, an unmarked `:smi`, a newline, two spaces and a pending `le: ok` resolve to `look <U+1F604>\n   ok`, with nothing pending.
+- **`pendingTextAGapWithoutALineBreakSplits_isNotJoined`**: An unmarked `:smi`, a plain space and a pending `le:` resolve to `:smi le:`, with nothing pending.
+- **`segmentsARebuildMerged_eachResolve`**: One pending node holding `:smile:`, the joiner, `:eyes:` and the joiner resolves to U+1F604 U+1F440, with two nodes in the emoji font.
+- **`everyOtherNodeIsKeptAsTheSameObject_anObjectIncluded`**: A line of an `AtlasSprite` object, a bold name and `: ` then `:eyes:`.
+  - The resolved line's first child is the same object as the sprite, the second the same as the name, and the third the same as the original's third.
+- **`aGlyphIsNeverBold_evenInABoldLine`**: In a bold root, the glyph's style is not bold.
+- **`aLineWithNothingPendingIsReturnedAsIs_soResolvingTwiceChangesNothing`**: Resolving is idempotent.
+  - `resolve(plain)` is the same object as `plain`, a literal with no emote.
+  - `resolve(once)` is the same object as `once`, where `once` is the resolved `hi :smile: and <U+1F642>`.
+- **`aSegmentWynnmodReplaced_isLeftAlone`**: A first child in the `wynnmod:texture` font and ` and :eyes:` appended.
+  - The resolved first child is the same object, and the string ends with U+1F440.
+- **`aSkinToneTokenDrawsTheTonedEmoji`**: `:thumbsup::skin-tone-3:` resolves to a glyph node of U+1F44D U+1F3FD with the hover `:thumbsup::skin-tone-3:\nNoto Emoji`.
+- **`aSequenceTokenDrawsItsStandIn`**: `:man_technologist:` resolves to a glyph node equal to that row's `render()`.
 
 ## `org.wynnvets.chat.spoiler`
 
@@ -1046,9 +1199,11 @@ Test: [`SpoilerCodecTest.java`](../src/test/java/org/wynnvets/chat/spoiler/Spoil
   - `decodeContent(U+F700 U+F6FF U+F6FF U+F6FF U+F643)` equals `"A"`: an escape with all three digits in range but value above U+FFFF is dropped as all four units, not leaving three U+00FD chars.
 - **`roundTrip_highestBmpCharStillDecodes`**: A spoiler holding U+FFFF round-trips, showing the largest value an escape may carry still decodes.
   - `decodeToDiscord(encodeSpoilers("||" + U+FFFF + "||"))` equals `"||" + U+FFFF + "||"` (the largest value an escape can carry, digits 3, 3, 1).
-- **`roundTrip_dropsASupplementaryUnassignedGlyph`**: A supplementary unassigned glyph (U+CFFFC) inside a spoiler is dropped by the encoder, and the round trip yields the clean text.
+- **`roundTrip_dropsASupplementaryUnassignedGlyph`**: An unassigned glyph in plane 12 (U+CFFFC) inside a spoiler is dropped by the encoder, and the round trip yields the clean text.
   - `encoded` = `encodeSpoilers("||a" + U+CFFFC + "b||")` (U+CFFFC written as the surrogate pair DAFF DFFC) equals `encodeSpoilers("||ab||")`: the encoder dropped it (the decoder would too, so only this pins the encode side).
   - `decodeToDiscord(encoded)` equals `"||ab||"`.
+- **`roundTrip_keepsAnEmojiNewerThanTheJdk`**: U+1FA8A, a Unicode 17 emoji unassigned to JDK 25, round-trips unchanged.
+  - `decodeToDiscord(encodeSpoilers("||ok " + U+1FA8A + "||"))` equals the input; U+1FA8A is built from its code point, not typed as an escape.
 - **`roundTrip_keepsAnEmoji`**: An assigned supplementary character, the emoji U+1F600, round-trips unchanged.
   - `decodeToDiscord(encodeSpoilers("||ok " + U+1F600 + "||"))` equals the input.
 - **`roundTrip_dropsALoneSurrogate`**: An unpaired high surrogate is dropped by the encoder, and the round trip yields the clean text.
@@ -1297,7 +1452,7 @@ Test: [`ShippedConfigTest.java`](../src/test/java/org/wynnvets/config/ShippedCon
 
 Test: [`VetsConfigDefaultsTest.java`](../src/test/java/org/wynnvets/config/VetsConfigDefaultsTest.java) · Subject: [`VetsConfigDefaults`](../src/client/java/org/wynnvets/config/VetsConfigDefaults.java)
 
-`VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. The suite pins every user-facing default against a frozen literal table in the test, and checks that each user key in `VetsConfigSchema.USER_CONFIG_KEYS` has a default of the right Java type, with the tri-state `handleSpoilers` left unset. Five internal defaults are pinned too: `retroTextures` and `extrasPanorama` start off, and `retroWynntilsSnapshot`, `retroPartsOff` and `sudokuProgress` start empty. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
+`VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. The suite pins every user-facing default against a frozen literal table in the test, and checks that each user key in `VetsConfigSchema.USER_CONFIG_KEYS` has a default of the right Java type, with the tri-state `handleSpoilers` left unset. Six internal defaults are pinned too: `retroTextures`, `extrasPanorama` and `extrasEmotes` start off, and `retroWynntilsSnapshot`, `retroPartsOff` and `sudokuProgress` start empty. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
 
 - **`userDefaults_areTheFirstRunValues`**: Each entry in the frozen user-default table (for example `printMOTD` true, `colorBlindMode` false, `legacyItemBackgroundGradientTopOpacity` 69) equals the value in `firstRunValues()`.
   - For each `(key, expected)` in the test's 30-entry `USER_DEFAULTS` table, from `legacyItemHighlighting` (true) to `moreReliableGuildCheck` (true): `VetsConfigDefaults.firstRunValues().get(key)` equals `expected`. Non-true entries: `colorBlindMode` false, `legacyItemBackgroundGradientTopOpacity` 69L, `legacyItemBackgroundGradientBottomOpacity` 100L, `vetsAnniRoleStyle` `"descriptive"`, `vetsAnniFlashIntensity` `"normal"`, `legacyItemBackgroundGradientTop` `"orange"`, `legacyItemBackgroundGradientBottom` `"crimson"`, `legacyItemForegroundSprite` `"box_gradient_2"`, `legacyItemForegroundColor` `"orange"`.
@@ -1317,6 +1472,8 @@ Test: [`VetsConfigDefaultsTest.java`](../src/test/java/org/wynnvets/config/VetsC
   - `firstRunValues().get("sudokuProgress")` equals `""`.
 - **`extrasPanorama_isOffOnAFirstRun`**: The main menu keeps its own panorama until `/wv extras panorama on`.
   - `firstRunValues().get("extrasPanorama")` equals `false`.
+- **`extrasEmotes_isOffOnAFirstRun`**: Vets chat keeps its emoji as sent until `/wv extras emotes on`, and the seed is what lets that command turn it on, since `VetsConfig.set` skips unknown keys.
+  - `firstRunValues().get("extrasEmotes")` equals `false`.
 - **`firstRunValues_includeTheDebugKeys`**: `firstRunValues()` contains the debug key `itemDump` with value `false`.
   - `firstRunValues().get("itemDump")` equals `Boolean.FALSE`.
 
@@ -1327,7 +1484,7 @@ Test: [`VetsConfigKeysTest.java`](../src/test/java/org/wynnvets/config/VetsConfi
 `VetsConfigKeys` is the list of string constants naming each setting as stored in `config.json`. Those names are the file format: renaming one makes existing values unreadable and they are dropped at the next save. The suite compares the constants against a frozen constant-to-name table, read by reflection over all public static final `String` fields, so an added, removed or renamed key fails, and it checks the on-disk names are distinct. The table, `EXPECTED`, is package-private: `VetsConfigSchemaTest` takes its key names from it.
 
 - **`everyKeyConstant_hasItsOnDiskName`**: The reflected map of constant name to string value equals the frozen expected table, in both content and key set.
-  - `keyConstants()`, the sorted map of every public static final `String` field of `VetsConfigKeys` (constant name to value), equals `new TreeMap<>(EXPECTED)`: the 50 frozen pairs from `VETS_AUTOMESSAGE` to `vetsAutomessage` through `LEGACY_ITEM_FOREGROUND_COLOR` to `legacyItemForegroundColor`.
+  - `keyConstants()`, the sorted map of every public static final `String` field of `VetsConfigKeys` (constant name to value), equals `new TreeMap<>(EXPECTED)`: the 51 frozen pairs from `VETS_AUTOMESSAGE` to `vetsAutomessage` through `LEGACY_ITEM_FOREGROUND_COLOR` to `legacyItemForegroundColor`.
 - **`onDiskNames_areDistinct`**: No two constants share the same on-disk name.
   - For each `name` in the values of `keyConstants()`: `seen.add(name)` is true, meaning no earlier constant has the same on-disk name.
 
@@ -1749,7 +1906,7 @@ Test: [`NoAspectsFilterTest.java`](../src/test/java/org/wynnvets/distribute/reci
 
 Test: [`ExtrasCommandsTest.java`](../src/test/java/org/wynnvets/extras/ExtrasCommandsTest.java) · Subject: [`ExtrasCommands`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java)
 
-`ExtrasCommands` builds `/wv extras`. The suite pins that every node, `extras`, `sudoku`, `panorama` and its `on` and `off`, runs when typed bare, and that no `requires` gates any of them. A node with no command of its own makes Brigadier report an unknown command, and Fabric forwards such a client command to the server, so a bare `/wv extras` would leave the client instead of printing its usage line. Several `/wv` subtrees are gated on the player's guild standing; this one is open to everyone. The tree is built with an `extras()` helper (`ExtrasCommands.buildCommandTree().build()`), and `names(node)` lists a node's child names in order. The commands themselves are not run, since an answer goes through Wynntils' chat.
+`ExtrasCommands` builds `/wv extras`. The suite pins that every node, `extras`, `sudoku`, `panorama` and `emotes`, and the `on` and `off` under the last two, runs when typed bare, and that no `requires` gates any of them. A node with no command of its own makes Brigadier report an unknown command, and Fabric forwards such a client command to the server, so a bare `/wv extras` would leave the client instead of printing its usage line. Several `/wv` subtrees are gated on the player's guild standing; this one is open to everyone. The tree is built with an `extras()` helper (`ExtrasCommands.buildCommandTree().build()`), and `names(node)` lists a node's child names in order. The commands themselves are not run, since an answer goes through Wynntils' chat.
 
 - **`bothNodesRunWhenTypedBare`**: `extras` and its `sudoku` child each have a command of their own.
   - `extras.getName()` equals `"extras"`.
@@ -1762,11 +1919,29 @@ Test: [`ExtrasCommandsTest.java`](../src/test/java/org/wynnvets/extras/ExtrasCom
   - `names(panorama)` equals `List.of("on", "off")`.
   - For each `leaf` in `on` and `off`: `panorama.getChild(leaf).getCommand()` is not null.
   - For each `leaf` in `on` and `off`: `names(panorama.getChild(leaf))` equals `List.of()`.
+- **`theEmotesAndTheirOnAndOffRunWhenTypedBare`**: `emotes` and its `on` and `off` each have a command of their own, and the two have no children.
+  - `emotes` (`extras().getChild("emotes")`) is not null.
+  - `emotes.getCommand()` is not null: a bare `emotes` says whether they are on.
+  - `names(emotes)` equals `List.of("on", "off")`.
+  - For each `leaf` in `on` and `off`: `emotes.getChild(leaf).getCommand()` is not null.
+  - For each `leaf` in `on` and `off`: `names(emotes.getChild(leaf))` equals `List.of()`.
 - **`everyoneCanPlay_soNothingGatesTheTree`**: No node has a requirement that can fail.
   - `extras.getRequirement().test(null)` is true.
   - `sudoku`'s `getRequirement().test(null)` is true.
-  - `panorama`'s `getRequirement().test(null)` is true.
-  - For each `leaf` in `on` and `off`: `panorama.getChild(leaf).getRequirement().test(null)` is true.
+  - For each `toggle` in `panorama` and `emotes`: `extras.getChild(toggle).getRequirement().test(null)` is true.
+  - For each `toggle` in `panorama` and `emotes`, and each `leaf` in `on` and `off`: `extras.getChild(toggle).getChild(leaf).getRequirement().test(null)` is true.
+
+## `org.wynnvets.extras.emotes`
+
+### `EmotesCommandTest`
+
+Test: [`EmotesCommandTest.java`](../src/test/java/org/wynnvets/extras/emotes/EmotesCommandTest.java) · Subject: [`EmotesCommand`](../src/client/java/org/wynnvets/extras/emotes/EmotesCommand.java)
+
+`EmotesCommand` builds `/wv extras emotes`, with `on` and `off`. The suite pins the text and the colour of the reply, `EmotesCommand.line(on)` (a package-private seam). The tree is `ExtrasCommandsTest`'s, and the command itself is not run: it writes the stored setting and answers through Wynntils' chat.
+
+- **`eachAnswerSaysWhetherTheyAreOnAndThatOnlyVetsChatGetsThem`**: `line(true).getString()` equals "Emotes are on: emoji, and emoji names between colons, draw as Noto Emoji in vets chat." and `line(false).getString()` equals "Emotes are off: vets chat shows emoji as the server sends them."
+- **`bothAnswersAreGreen`**: For each of on and off, `line(on).getStyle().getColor()` equals `TextColor.fromLegacyFormat(ChatFormatting.GREEN)`.
+- **`noAnswerHoldsAWordBetweenColons_whichWouldReadAsAShortcode`**: For each of on and off, the text does not match `.*:[A-Za-z0-9_+-]+:.*`.
 
 ## `org.wynnvets.extras.panorama`
 
@@ -5338,7 +5513,7 @@ Test: [`RetroContainerTitlesTest.java`](../src/test/java/org/wynnvets/retro/rend
   - `readableTitle(Component.literal(" - "))` is null.
 - **`glyphsFormattingCodesAndExtraSpacesAreStrippedFromText`**: `"  \uE005 §6Daily\uDAFF\uDFF0   Rewards "` in dark gray.
   - `readableTitle(title)` equals `"Daily Rewards"`.
-  - `readableTitle(Component.literal("Bank" + (char) 0x0378))` equals `"Bank"`: U+0378 is unassigned inside the BMP, which `PillCodec.isCustomGlyph` would keep; this is the case that discriminates `readable`'s missing `> 0xFFFF` bound.
+  - `readableTitle(Component.literal("Bank" + (char) 0x0378))` equals `"Bank"`: U+0378 is unassigned inside the BMP, which `PillCodec.isCustomGlyph` would keep; this is the case that discriminates `readable`'s missing plane bound.
 - **`theFirstMatchingRowDecidesAndKeepKeepsWynncraftsLabel`**: Rows `AccountBankContainer` (`Account Bank`), `Account.*` (`Not this one`) and `Blacksmith.*` (`keep`).
   - `title(rows, "AccountBankContainer", inFont(BANK_GLYPHS, "x"))` equals `"Account Bank"`: the first matching row.
   - `title(rows, "BlacksmithSellContainer", Component.literal("Blacksmith"))` is null: `keep`, even over a readable title.

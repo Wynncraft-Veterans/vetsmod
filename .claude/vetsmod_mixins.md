@@ -1,22 +1,22 @@
 ---
 name: vetsmod Mixins Reference
-description: All 27 registered entries (22 mixins + 5 accessors) across two configs — target, inject point, purpose, rationale. Organized by subpackage (chat, command, extras, legacy, retro, accessors) and the top-level mixins.
+description: All 28 registered entries (23 mixins + 5 accessors) across two configs — target, inject point, purpose, rationale. Organized by subpackage (chat, command, extras, legacy, retro, accessors) and the top-level mixins.
 type: project
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
 # vetsmod Mixins Reference
 
-27 registered entries — 22 mixins plus five accessor interfaces — all client-side (under `src/client/java/org/wynnvets/mixin/client/`), in two configs: 26 in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json) and `LaurelBarMixin` alone in the non-required [vetsmod.laurels.mixins.json](../src/client/resources/vetsmod.laurels.mixins.json). Grouped by subpackage below.
+28 registered entries — 23 mixins plus five accessor interfaces — all client-side (under `src/client/java/org/wynnvets/mixin/client/`), in two configs: 27 in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json) and `LaurelBarMixin` alone in the non-required [vetsmod.laurels.mixins.json](../src/client/resources/vetsmod.laurels.mixins.json). Grouped by subpackage below.
 
 Every injector asks `ServerConnectionListener.onWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
 
-## Chat (3)
+## Chat (4)
 
 ### ChatLogMixin
 [ChatLogMixin](../src/client/java/org/wynnvets/mixin/client/chat/ChatLogMixin.java)
 - **Target:** `@Mixin(ChatComponent.class)`
 - **Method:** one `@Inject` on `addServerSystemMessage(Component)` and `addClientSystemMessage(Component)` at `@At("HEAD")`, `cancellable=true`, `require=2`
-- **Purpose:** Main chat pipeline hook. Runs once per line, on the HUD component only (after the Wynncraft gate, `ChatHookGate.shouldRun` skips Wynntils Chat Tabs' per-tab re-adds), then streamer-mode observe → log → guild state detect → mod-initiated response suppression → five-rewriter chain → a line left on screen is counted toward the `Prepend` badge dedup (`LocalChatDispatch.countServerLine`). The observe call is **first**, before logging and before the internal-dispatch check; [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §"ChatLogMixin — the system-message hooks" owns the full step list; player chat and disguised chat go to `addPlayerMessage`, which is not hooked
+- **Purpose:** Main chat pipeline hook. Runs once per line, on the HUD component only (after the Wynncraft gate, `ChatHookGate.shouldRun` skips Wynntils Chat Tabs' per-tab re-adds), then streamer-mode observe → log → guild state detect → mod-initiated response suppression → six-rewriter chain → a line left on screen is counted toward the `Prepend` badge dedup (`LocalChatDispatch.countServerLine`). The observe call is **first**, before logging and before the internal-dispatch check; [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §"ChatLogMixin — the system-message hooks" owns the full step list; player chat and disguised chat go to `addPlayerMessage`, which is not hooked
 - **Why:** Centralizes chat interception; blocks mod-internal dispatch loops (ThreadLocal `INTERNAL_CHAT_DISPATCH`); suppresses `/gu stats`, `/gu rank`, `/v`, `/find` echo feedback (the `/gu rank` test, `isStaffRankCheckMessage`, delegates to `GuildStateManager.isStaffRankReply`, so it hides the same three replies `StaffRankChecker` recognises, the guildless one included); delegates to rewriters
 
 ### AnimatedChatMixin
@@ -25,6 +25,13 @@ Every injector asks `ServerConnectionListener.onWynncraft()` before it does anyt
 - **Method:** `addMessageToDisplayQueue(GuiMessage)` — HEAD + RETURN injections
 - **Purpose:** On HEAD, snapshot the *identity* of the current first line; on RETURN, walk forward to that same reference to count what was prepended and wrap those lines with `AnimatedGradientSequence`. It does **not** read the `ThreadLocal<AnimConfig>` that `beginAnimation()` sets — every wrapper is built from `AnimatedGradientSequence.effectiveDefaultStart()`/`effectiveDefaultEnd()`/`DEFAULT_CYCLE_TIME_MS`. Custom colours passed to `beginAnimation` are therefore ignored; the only caller happens to pass exactly those defaults.
 - **Why:** Enables smooth time-based gradient animation on newly-inserted chat lines without running a separate tick loop
+
+### EmoteResolveMixin
+[EmoteResolveMixin](../src/client/java/org/wynnvets/mixin/client/chat/EmoteResolveMixin.java)
+- **Target:** `@Mixin(ChatComponent.class)`
+- **Method:** `@ModifyVariable(at = @At("STORE"))` on the one `GuiMessage` local of the private `addMessage(Component, MessageSignature, GuiMessageSource, GuiMessageTag)`; the handler is `vetsmod$resolveEmotes`. Checked against the 26.4 client jar with javap, not yet run in game
+- **Purpose:** Rebuilds the stored `GuiMessage` around `EmoteResolver.resolve(content)`, which turns the pending `:name:` segments of `/wv extras emotes` into glyphs ([vetsmod_extras.md](vetsmod_extras.md) "The emotes" owns the feature). It does nothing off Wynncraft (`onWynncraft()`) and until `EmoteFormatter.emittedAny()` is true, which a pending segment's first build sets, so a player who has never turned emotes on pays one read per line. It has no `try`/`catch`, by design: a throw reaches `addMessage`
+- **Why:** The resolve has to come after wynnmod's `@ModifyArg` on the `GuiMessage` constructor (its `EmojiFeature`, priority 12000), so that a token wynnmod replaced has lost its pending font and is skipped, and wynnmod's emoji win. Storing the resolved line means every later read uses it: the message list, a refresh or rescale, the log and narration. The mixin targets the class, so it runs on vanilla's component and on each of Wynntils' Chat Tabs components, and the resolve is idempotent, so a Chat Tabs history replay is safe
 
 ### GuildChatCommandMixin
 [GuildChatCommandMixin](../src/client/java/org/wynnvets/mixin/client/chat/GuildChatCommandMixin.java)
@@ -152,7 +159,8 @@ These seven live directly under `mixin/client/` rather than a subpackage. They'r
 - **Target:** `@Mixin(CommandSuggestions.class)` (Brigadier client-side suggestion box)
 - **Methods:** `extractUsage(GuiGraphicsExtractor)` HEAD cancellable, `formatChat(String, int)` HEAD cancellable returning null
 - **Purpose:** Suppresses Brigadier's command-error text (e.g. "Unknown or incomplete command") and grey argument-usage hints (everything `extractUsage` draws from the `commandUsage` list) and the red `UNPARSED_STYLE` highlight on the input box while [`QueueStateManager.isInQueue()`](../src/client/java/org/wynnvets/queue/QueueStateManager.java) is true
-- **Why:** The Wynncraft queue server registers almost no commands, so most typed commands (`/g`, etc.) light up red even though vetsmod is intercepting them client-side via `GuildChatCommandMixin`. Returning `null` from `formatChat` causes the input box to use the default white formatter.
+- **Why:** The Wynncraft queue server registers almost no commands, so most typed commands (`/g`, etc.) light up red even though vetsmod is intercepting them client-side via `GuildChatCommandMixin`. Returning `null` from `formatChat` makes `EditBox.applyFormat` skip that formatter and try the next one; `ChatScreen` adds its own first and `CommandSuggestions`' last, so the text falls back to unstyled (white). The same holds on 1.21.11 and 26.4 (`applyFormat` keeps the null-skip and the `FormattedCharSequence.forward(text, Style.EMPTY)` fallback).
+- **wynnmod:** 2.4.5 (1.21.11 only) hooks this class for its `:emoji` autocomplete: `updateCommandInfo` and `showSuggestions`, `SuggestionsList`'s render, and `EditBox.applyFormat` (HEAD, cancelling only to draw an emoji preview, which is unstyled, so the input still is not red). None of them is on `extractUsage`, `renderUsage` or `formatChat`, so the two do not conflict (checked against the 1.21.11 bytecode, 2026-12-17). When wynnmod ships a 26.x build, re-check that it still hooks neither `extractUsage` nor `formatChat` and still previews through `applyFormat`; if it moved into `formatChat`, our queue `null` would hide its preview, and the fix would go on vetsmod's side, gated on `org.wynnvets.util.ModCompat.WYNNMOD_PRESENT`.
 
 ### QueueTitleMixin
 [QueueTitleMixin](../src/client/java/org/wynnvets/mixin/client/QueueTitleMixin.java)

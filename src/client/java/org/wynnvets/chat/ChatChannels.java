@@ -27,9 +27,20 @@ public final class ChatChannels {
     public static GuildChatLine.Parsed guildLine(Component line, String text) {
         GuildChatLine.Parsed parsed = GuildChatLine.parse(text);
         if (parsed == null) return null;
-        if (channelOf(StyledText.fromComponent(line)) != RecipientType.GUILD) return null;
+        if (!isGuild(line)) return null;
         return new GuildChatLine.Parsed(
                 NickResolver.realUsernameOrFallback(line, parsed.username()), parsed.message());
+    }
+
+    /**
+     * Whether a line came through the guild channel: the player's own guild, whichever guild
+     * that is.
+     *
+     * @param line the chat component
+     * @return {@code true} for a line of guild chat
+     */
+    public static boolean isGuild(Component line) {
+        return channelOf(StyledText.fromComponent(line)) == RecipientType.GUILD;
     }
 
     /**

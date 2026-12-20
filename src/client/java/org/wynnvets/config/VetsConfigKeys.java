@@ -104,6 +104,15 @@ public final class VetsConfigKeys {
      *  {@link VetsConfigSchema#USER_CONFIG_KEYS}, so the egg stays unlisted. Internal. */
     public static final String EXTRAS_PANORAMA = "extrasPanorama";
 
+    // ── The emotes easter egg ────────────────────────────────────────────
+
+    /** Whether {@code /wv extras emotes} is on: emoji and Discord shortcodes in vets chat then
+     *  draw in Noto Emoji Bold, while the mod is unlocked
+     *  ({@link org.wynnvets.extras.emotes.ExtrasEmotes ExtrasEmotes}). Written only by that
+     *  command, and read as each line is built, so it needs no reload. Absent from
+     *  {@link VetsConfigSchema#USER_CONFIG_KEYS}, so the egg stays unlisted. Internal. */
+    public static final String EXTRAS_EMOTES = "extrasEmotes";
+
     // ── User-facing configuration keys (toggled via /wv config) ─────────────
     // Not every key declared below is user-facing: USER_CONFIG_KEYS is the
     // list /wv config reaches.

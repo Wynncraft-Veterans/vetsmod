@@ -300,6 +300,15 @@ connections are pruned. The broadcaster loop dequeues, records traffic, checks
 the disabled toggle, and broadcasts — messages are consumed even when
 `outbound` is disabled, just not sent.
 
+**Emoji in chat `message` fields.** A `bridge` frame's `message` carries a custom Discord emoji as
+`:name:`, static or animated, with the id dropped: temporary-server rewrites `<:name:id>` and
+`<a:name:id>` before it builds the frame, and Unicode emoji pass through as the raw characters. A
+client that does not draw emotes shows `:name:` as text; vetsmod draws it with `/wv extras emotes`
+on ([vetsmod_extras.md](vetsmod_extras.md) "The emotes"). The other direction is the server's
+alone: an inbound chat `message` goes to every client unchanged, and only the copy posted to Discord
+has its `:name:` tokens turned into emoji ([server_discord_bot.md](server_discord_bot.md) §8;
+temporary-server `v1_protocol.md` §1.6 and §2.3 are authoritative).
+
 ## 2. REST endpoints
 
 No **HTTP** route requires authentication except one. (The two WebSocket

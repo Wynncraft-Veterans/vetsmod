@@ -1,6 +1,6 @@
 ---
 name: vetsmod Chat Pipeline
-description: Complete chat pipeline — ChatLogMixin hook, rewriter chain, dispatcher system, OutboundDisplayHandler, PillFormatter, SpoilerCodec, state/caches
+description: Complete chat pipeline — ChatLogMixin hook, rewriter chain (GuildEmoteRewriter included), dispatcher system, OutboundDisplayHandler, PillFormatter, SpoilerCodec, the emote fonts and PUA range, state/caches
 type: project
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
@@ -10,11 +10,11 @@ The vetsmod chat system is a multi-stage pipeline that intercepts each chat mess
 
 ## 1. High-level flow
 
-**Incoming (server → client):** vanilla `ChatComponent.addServerSystemMessage(Component)` or `addClientSystemMessage(Component)` (a `ClientboundPlayerChatPacket` and disguised chat reach `addPlayerMessage` instead, never these; the hook runs once, on the HUD component (`minecraft.gui.hud.chat`), and Wynntils' Chat Tabs' per-tab re-adds are skipped by `ChatHookGate`) → `ChatLogMixin` HEAD → `ChatHookGate` → streamer-mode observation → log → guild state detection → suppression checks (/gu stats, /gu rank, /v, /find) → rewriter chain → fall through to vanilla (or cancelled if a rewriter consumed it).
+**Incoming (server → client):** vanilla `ChatComponent.addServerSystemMessage(Component)` or `addClientSystemMessage(Component)` (a `ClientboundPlayerChatPacket` and disguised chat reach `addPlayerMessage` instead, never these; the hook runs once, on the HUD component (`minecraft.gui.hud.chat`), and Wynntils' Chat Tabs' per-tab re-adds are skipped by `ChatHookGate`) → `ChatLogMixin` HEAD → `ChatHookGate` → streamer-mode observation → log → guild state detection → suppression checks (/gu stats, /gu rank, /v, /find) → rewriter chain → fall through to vanilla (or cancelled if a rewriter consumed it). Then, as vanilla stores the line (`ChatComponent.addMessage`), `EmoteResolveMixin` turns any pending `:name:` segment of `/wv extras emotes` into its glyph (§11).
 
 **Outbound (user → server):** `ClientPacketListener.sendCommand()` → `GuildChatCommandMixin` HEAD → `GuildChatDispatcher.intercept()` for the prefixes in [vetsmod_commands.md](vetsmod_commands.md) §2's table, `/g`, `/wg` and `/v` among them. `/msg` is not among them.
 
-**Remote push (WebSocket → client):** `V1ApiManager` outbound listener → `OutboundDisplayHandler.onOutboundMessage()` → display gates, UUID dedup, self suppression, Returners' own `guild` frames dropped outside a queue → `ChatUtils.sendHonouraryChatMessage()` when this client is honourary-unlocked, else `ChatUtils.sendGuildChatMessage()`. A `warning` frame branches off to `WarningFrameRenderer` before the gates (it arrives only on an authenticated outbound socket, a confirmed member tier), and a staff `‼` alert to `StaffGuildAlertRewriter` after them; `bridge` frames are only recorded here, for `WynntilsEventListener`'s echo check. Full order in §5.
+**Remote push (WebSocket → client):** `V1ApiManager` outbound listener → `OutboundDisplayHandler.onOutboundMessage()` → display gates, UUID dedup, self suppression, Returners' own `guild` frames dropped outside a queue → `ChatUtils.sendHonouraryChatMessage()` when this client is honourary-unlocked, else `ChatUtils.sendGuildChatMessage()`. A `warning` frame branches off to `WarningFrameRenderer` before the gates (it arrives only on an authenticated outbound socket, a confirmed member tier), and a staff `‼` alert to `StaffGuildAlertRewriter` after them; `bridge` frames are only recorded here, for `WynntilsEventListener`'s echo check. Full order in §5. With `/wv extras emotes` on, those senders draw each line's emoji and `:name:` tokens through the formatter's `emotes` flag (§6).
 
 ## 2. ChatLogMixin — the system-message hooks
 
@@ -36,10 +36,11 @@ The vetsmod chat system is a multi-stage pipeline that intercepts each chat mess
    2. `StaffGuildAlertRewriter.tryRewrite()`
    3. `StaffChannelMessageRewriter.tryRewrite()`
    4. `ServerGuildChatRewriter.tryRewrite()`
-   5. `SpoilerRewriter.tryRewrite()`
+   5. `GuildEmoteRewriter.tryRewrite()`
+   6. `SpoilerRewriter.tryRewrite()`
 10. A line no step cancelled reaches the end of the pass and is counted toward the `Prepend` badge dedup: `LocalChatDispatch.countServerLine(message)` (§8). It skips a line seen while `isInternalDispatch()` is set (that one was counted by its dispatch), and a line that was cancelled and re-displayed is counted once, by the re-display
 
-Each rewriter returns `true` to cancel the vanilla event (consumed).
+Each rewriter returns `true` to cancel the vanilla event (consumed). `SpoilerRewriter` runs last on purpose: the two rewriters before it that rebuild a guild line (4 and 5) already decode its spoilers, through `GuildLineBody` and `MessageBodyFormatter.formatMessageBody`.
 
 `WarningFrameRenderer` is not part of this chain: `OutboundDisplayHandler` calls it for server-pushed `warning` frames (§5).
 
@@ -66,7 +67,21 @@ Extracts sender from: click event (`/msg <name>`), hover text (via `NickResolver
 ### ServerGuildChatRewriter
 [ServerGuildChatRewriter](../src/client/java/org/wynnvets/chat/rewriter/ServerGuildChatRewriter.java)
 
-Rewrites VETS guild chat lines (gated on `GuildStateManager.isVetsGuildChat()`) whose sender's raw rank pill maps to a different display label (`RankDisplayMap.displayFor`), or whose sender is a supporter (via `SupportersPoller.isSupporter()`) while `showSupporterGlints` is on. The supporter path without a remap re-renders with animated gradient pill: flattens the component tree through `NickResolver.flattenComponent`, keeps the leaves whose resolved style uses the `banner/pill` font, marks background glyphs with animation sentinel color (replaced at render time by `AnimatedChatMixin`), preserves dark letters. Which span carries the font is what that selection turns on, so the inheritance direction is pinned in `NickResolverTest`, not assumed.
+Rewrites VETS guild chat lines (gated on `GuildStateManager.isVetsGuildChat()`) whose sender's raw rank pill maps to a different display label (`RankDisplayMap.displayFor`), or whose sender is a supporter (via `SupportersPoller.isSupporter()`) while `showSupporterGlints` is on. The supporter path without a remap re-renders with animated gradient pill: flattens the component tree through `NickResolver.flattenComponent`, keeps the leaves whose resolved style uses the `banner/pill` font, marks background glyphs with animation sentinel color (replaced at render time by `AnimatedChatMixin`), preserves dark letters. Which span carries the font is what that selection turns on, so the inheritance direction is pinned in `NickResolverTest`, not assumed. The body comes from `GuildLineBody.extract` (below), with emotes when `ExtrasEmotes.applies()` and `ChatChannels.isGuild(component)`.
+
+### GuildEmoteRewriter
+[GuildEmoteRewriter](../src/client/java/org/wynnvets/chat/rewriter/GuildEmoteRewriter.java)
+
+Draws the emotes of `/wv extras emotes` ([vetsmod_extras.md](vetsmod_extras.md) "The emotes") in a VETS guild line the rewriters before it left as the server sent it: a Recruit's, an unknown rank's, a supporter's while glints are off, the player's own `/g` echo, and a line with a spoiler. `tryRewrite(component, messageString)` returns `false` at the first check that fails, in this order: `ExtrasEmotes.applies()` and `GuildStateManager.isVetsGuildChat()`; `GuildChatLine.parseServerLine` is not null; `EmoteFormatter.containsEmote(body)`; `ChatChannels.isGuild(component)`. The cheap string checks come first, so a line with no emote never reaches the channel lookup.
+
+It cuts the line at `parseServerLine`'s `bodyCharStart`. The header is kept fragment by fragment (`GuildLineBody.header`), so the name keeps its nick hover and Wynntils still reads the line as guild chat. The body is `GuildLineBody.extract(…, GuildLineBody.baseStyle(…, ChatUtils.RANK_STYLE), true)`: the server's body colour: the one style the body's plain fragments share, or `RANK_STYLE` when they differ (by then Wynntils' mention highlighting has split the player's name out in its own colour, and it highlights the name anew when the rebuilt line passes it again), interactive fragments such as an item share kept, server continuations stripped, spoilers decoded. A line with a spoiler and an emote therefore never reaches `SpoilerRewriter`, whose path across fragments drops an item's hover. The result goes out through `LocalChatDispatch.dispatchToChat(line, Prepend.GUILD.blockIndicatorStyle())`, which gives the wrap markers the guild badge's style and adds no badge of its own, since the line already has the server's.
+
+Two trade-offs, both shared by `ServerGuildChatRewriter`'s lines: the re-dispatch passes Wynntils again, so a mention in the line chimes twice, and `LocalChatDispatch`'s `execute` from inside a packet's task queues (§13), so the line can land after a later line of the same batch. Bridge forwarding is unaffected, because it reads the raw Wynntils event earlier.
+
+### GuildLineBody
+[GuildLineBody](../src/client/java/org/wynnvets/chat/GuildLineBody.java)
+
+A native guild line cut where its body starts, for the two rewriters that rebuild one, `ServerGuildChatRewriter` and `GuildEmoteRewriter`. Each method flattens the line through `NickResolver.flattenComponent` and splits the fragment the offset falls inside. `header(root, bodyCharStart)` is the fragments before the body, each in its own resolved style; `baseStyle(root, bodyCharStart, fallback)` is the one style the body's fragments that are neither interactive nor wrap structure share, else the fallback; `extract(root, bodyCharStart, defaultStyle, emotes)` is the body, with click and hover fragments kept and the rest through `MessageBodyFormatter.formatMessageBody(…, emotes)` (§6). `extract` is the old private `ServerGuildChatRewriter.extractBodyComponent`, moved here with the `emotes` parameter; it keeps a hover fragment that holds a newline and a marker verbatim, as it always did.
 
 ### SpoilerRewriter
 [SpoilerRewriter](../src/client/java/org/wynnvets/chat/rewriter/SpoilerRewriter.java)
@@ -105,7 +120,7 @@ name as the sender's reads the line through `ChatChannels.guildLine`.
 Who a line is from, by the channel Wynntils says it came through
 (`Handlers.Chat.getRecipientType`). `guildLine(line, text)` is `GuildChatLine.parse` for a
 line from the guild channel, with the sender's real name (`NickResolver`), and `null` for
-any other; the two rewriters above read their lines with it. `serverText(line)` is the
+any other; the two rewriters above read their lines with it. `isGuild(line)` is the channel test alone, public, and what `guildLine` asks: a line `GuildChatLine` can parse is not proof of guild chat, so the emote call sites in `ServerGuildChatRewriter` and `GuildEmoteRewriter` ask it too. `serverText(line)` is the
 text of a line the server itself wrote, without badge, glyph art and formatting, or `null`
 for a line of glyph art alone and for a line in a channel whose text players choose that
 has a name and a colon (`GLOBAL`, `LOCAL`, `GUILD`, `PARTY`, `PRIVATE`, `SHOUT`, `PETS`).
@@ -116,11 +131,11 @@ them. (The `/find` check reads the whole line, from its start.)
 ### NickResolver
 [NickResolver](../src/client/java/org/wynnvets/chat/NickResolver.java)
 
-The repo's real-name and component-flattening authority. **Five** rewriters call
-it and none keeps a copy: all of §3's five. Three reach `flattenComponent`
+The repo's real-name and component-flattening authority. **Six** rewriters call
+it and none keeps a copy: all of §3's six. Three reach `flattenComponent`
 directly (`ServerGuildChatRewriter`, `SpoilerRewriter`,
-`StaffChannelMessageRewriter`); the other two arrive through
-`realUsernameOrFallback`.
+`StaffChannelMessageRewriter`) and `GuildEmoteRewriter` does through
+`GuildLineBody`; the other two arrive through `realUsernameOrFallback`.
 
 - `realUsernameOrFallback(root, fallback)` — the first hover that gives a real
   name wins, else the fallback. `EncourageUpdateRewriter`,
@@ -155,7 +170,7 @@ and it affected only that one rewriter. The copy is gone.
 
 Pipe regex: `\|\|(.+?)\|\|` (non-greedy). Predicates: `containsPipeSpoiler()`, `containsEncodedSpoiler()`.
 
-`SpoilerFormatter.appendWithSpoilers()` renders PUA blocks as green `[Spoiler]` labels with hover text showing decoded content, banned characters dropped. Gated by `VetsConfigKeys.HANDLE_SPOILERS` (tri-state: null=default=on).
+`SpoilerFormatter.appendWithSpoilers()` renders PUA blocks as green `[Spoiler]` labels with hover text showing decoded content, banned characters dropped. Its `emotes` argument also draws the emotes of the plain text between blocks (§6); a spoiler's hover text never gets them. Gated by `VetsConfigKeys.HANDLE_SPOILERS` (tri-state: null=default=on).
 
 ### Banned characters
 
@@ -173,7 +188,7 @@ Pipe regex: `\|\|(.+?)\|\|` (non-greedy). Predicates: `containsPipeSpoiler()`, `
 | `OutboundDisplayHandler`, the received `username` and `message` | both; a `bridge` line's `message` loses the hard set only | another player's or a Discord author's text, from a client or server that may not strip it. A temporary-server from `d17643f` on strips the soft set from game-originated lines and from non-admin Discord text, and lets Discord admins send it on purpose, so a bridge body keeps it; an older server leaves it in game-originated lines, which is why this site still strips both sets itself. No Minecraft name can hold either set, and a Discord name loses only characters that would break or spoof the render; a name left empty drops the line |
 | `MessageBodyFormatter.formatMessageBody` | hard | chat bodies only; names, pills, the MOTD and other server text don't pass through it |
 
-`decodeContent` decodes an escape only when its three digits are in U+F602–U+F6FF and its value is at most U+FFFF; any other escape is dropped whole, all four code units, so a hand-written block can produce only what the encoder writes. The range and value checks make it stricter than temporary-server's Python mirror, which still decodes as clients before this change did. A newer client's decoded text is always a subsequence of what the old decoder gives, so the mirror stays a conservative check. temporary-server's encoder writes one escape per code point, so a character above U+FFFF in a Discord spoiler (most emoji) arrives as one escape above U+FFFF and decodes to nothing, while the rest of the spoiler still decodes. The exception is a block temporary-server's `strip_banned` re-encoded because it also held a hard-set character: that cuts the escape to its low 16 bits, so it decodes to a BMP character. vetsmod's own encoder writes a supplementary character as two surrogate escapes, which do decode, so both sides also drop a supplementary custom glyph (`PillCodec.isCustomGlyph`: private use, or unassigned above U+FFFF, where Wynncraft's markers live) and any unpaired surrogate; emoji and other assigned supplementary characters survive. Dropping more keeps the decoded text a subsequence of the mirror's. A spoiler whose content is all banned characters encodes as an empty block, which Discord shows as `[Spoiler: ]`.
+`decodeContent` decodes an escape only when its three digits are in U+F602–U+F6FF and its value is at most U+FFFF; any other escape is dropped whole, all four code units, so a hand-written block can produce only what the encoder writes. The range and value checks make it stricter than temporary-server's Python mirror, which still decodes as clients before this change did. A newer client's decoded text is always a subsequence of what the old decoder gives, so the mirror stays a conservative check. temporary-server's encoder writes one escape per code point, so a character above U+FFFF in a Discord spoiler (most emoji) arrives as one escape above U+FFFF and decodes to nothing, while the rest of the spoiler still decodes. The exception is a block temporary-server's `strip_banned` re-encoded because it also held a hard-set character: that cuts the escape to its low 16 bits, so it decodes to a BMP character. vetsmod's own encoder writes a supplementary character as two surrogate escapes, which do decode, so both sides also drop a supplementary custom glyph (`PillCodec.isCustomGlyph`: private use, or unassigned in planes 4 to 13, where Wynncraft's markers live) and any unpaired surrogate; emoji survive, one newer than the JDK's Unicode included. Dropping more keeps the decoded text a subsequence of the mirror's. A spoiler whose content is all banned characters encodes as an empty block, which Discord shows as `[Spoiler: ]`.
 
 ## 5. OutboundDisplayHandler
 
@@ -198,8 +213,8 @@ Key methods:
 - `sendLocalMessage(Component)` / `sendLocalMessage(Component, Prepend)` / `sendLocalMessageNewBlock(Component)` — a badged line; this and every guild-style sender below pass their `Prepend` to `LocalChatDispatch.dispatchBadged()`, which chooses the badge on the render thread
 - `beginNewBlock()` — queues `Prepend.resetDedup()` on the render thread (`McUtils.mc().execute`), so the next badge is the full one and the reset stays in order with the dispatches queued after it; `CheckReportRenderer` and `CautionCommands` call it at the start of a response
 - `clickSuggest(text, suggestion, hover, color)` — a button that fills the chat box, for the player to send with Enter
-- `sendGuildChatMessage()` — `<badge> <pill> <username>: <body>`
-- `sendGuildChatMessageRed()` — red guild-chat styling with the `Prepend.STAFF_CHANNEL` badge; reached only through `sendStaffChannelMessage()` (the `/v` staff-channel look)
+- `sendGuildChatMessage()` — `<badge> <pill> <username>: <body>`; with `ExtrasEmotes.applies()` the body draws its emotes, and the name its Unicode emoji only (a `:name:` in a name stays text), and `sendHonouraryChatMessage()` does the same
+- `sendGuildChatMessageRed()` — red guild-chat styling with the `Prepend.STAFF_CHANNEL` badge; reached only through `sendStaffChannelMessage()` (the `/v` staff-channel look); its body draws emotes under the same gate, its name never does
 - `sendStaffChannelMessage()` — staff-style with special pill
 
 Styles: `RANK_STYLE` = aqua, `NAME_STYLE` = dark aqua, `ADMIN_RANK_STYLE` = red.
@@ -209,7 +224,7 @@ Styles: `RANK_STYLE` = aqua, `NAME_STYLE` = dark aqua, `ADMIN_RANK_STYLE` = red.
 [MessageBodyFormatter](../src/client/java/org/wynnvets/chat/MessageBodyFormatter.java) formats a message body for the senders above and for the rewriters that rebuild a server line.
 
 Key methods (`stripServerContinuations` is a helper, package-private only for its test, not an entry point):
-- `formatMessageBody()` — drops the banned hard set (§4), strips server continuation markers, makes URLs clickable, formats spoilers
+- `formatMessageBody()` — drops the banned hard set (§4), strips server continuation markers, makes URLs clickable, formats spoilers. The three-argument overload takes `emotes`: the plain text between URLs and spoilers then goes through `EmoteFormatter.append` as well (via `SpoilerFormatter.appendWithSpoilers(…, emotes)` and its private `appendPlain`), which draws Unicode emoji as spans and known `:name:` tokens as pending segments. The caller decides, `ExtrasEmotes.applies()` on a vets line. The two-argument form passes `false`, so `LegacyTextParser`, the MOTD and the goldens are unchanged
 - `stripServerContinuations()` — removes `\n + marker` sequences
 - `isWrapStructure()` — whether a fragment is only wrap structure (a lone newline or a prefix marker)
 
@@ -217,7 +232,7 @@ URL regex (`URL_PATTERN`, case-insensitive): `(?<!§)(https?://\S+|[A-Za-z0-9][A
 
 `CHAT_PREFIX_STYLE` references custom `chat/prefix` font for the inline separator and the continuation markers.
 
-`MessageBodyFormatterTest` pins `formatMessageBody` on bodies made only of markers, URLs and banned hard-set characters, because any other text reaches `VetsConfig` through the spoiler formatter, and pins `stripServerContinuations` directly, including a check over every short string of marker pieces that no newline is left before a marker.
+`MessageBodyFormatterTest` pins `formatMessageBody` on bodies made only of markers, URLs and banned hard-set characters, because any other text reaches `VetsConfig` through the spoiler formatter (`formatMessageBody(…, true)` is out of reach for the same reason, and `EmoteFormatterTest` and an in-game pass cover that path), and pins `stripServerContinuations` directly, including a check over every short string of marker pieces that no newline is left before a marker.
 
 ### LegacyTextParser
 
@@ -302,10 +317,21 @@ Batch `/find <username>` dispatcher. `enqueueFindBatch(usernames, resultFuture)`
 | `chat/prefix` | Guild badge, alerts, block markers | `\uDAFF\uDFFC` (guild badge) |
 | `banner/pill` | Server-rendered rank pills | background (aqua) + foreground (dark) composite |
 | Spoiler PUA | Encoded spoilers | `\uF600`/`\uF601` delimiters, `\uF602–\uF700` content |
+| `vetsmod:emoji` | Unicode emoji in vets lines, with `/wv extras emotes` on | Noto Emoji Bold bitmaps: a single emoji draws as its own codepoints, any other sequence as one stand-in in `U+F000–F3FF`. Falls back to `minecraft:include/unifont` ([vetsmod_extras.md](vetsmod_extras.md)) |
+| `vetsmod:emote` | vetscord emotes | One codepoint each in `U+F400–F5FF`, no fallback. The font file does not exist until the first custom emote is added |
+| `vetsmod:emote_pending` | A known `:name:` token until `EmoteResolver` runs | The token's text plus `U+2060`, drawn as plain `minecraft:default` text with the joiner at zero width |
+
+**The emote range, `U+F000–F5FF`.** A sequence no single codepoint spells (a ZWJ, flag, keycap or tag-flag sequence, or a skin tone standing alone) is drawn as one private-use stand-in, so it advances one glyph like any other. `U+F000–F3FF` is the generator's, assigned in sorted order, and `U+F400–F5FF` is for vetscord emotes, written by hand in `emotes.tsv`. They are display-only and may change between releases. The hygiene rules, pinned by `EmojiTableTest`:
+
+- **Only in displayed lines, inside spans of the two emote fonts.** Never on the wire: bridge forwarding reads the raw Wynntils event before any rewrite, WS lines are display-only, and outbound text is what the player typed. A table row's own sequence never contains private use, and `EmoteScanner` matches only table sequences, so private-use text already in a line is left alone.
+- **Planes 15 and 16 are never used.** Arethusa and Wynncraft's spacing glyphs live there.
+- **Clear of every codepoint a vetsmod codec reads by value,** since those readers ignore fonts: pills, frames and badges (`U+E000–E088`, through `PillCodec`, `Prepend`, `BannedChars` and `StaffGuildAlertRewriter`), the separator `U+E003`, and spoilers (`U+F600–F7xx`, `SpoilerCodec`). The test compares the range against those constants directly.
+- **wynnmod is not a constraint.** Glyphs are looked up per font, so its `U+F000` in `wynnmod:texture` and ours in `vetsmod:emoji` are unrelated. Its codepoints are handed out at runtime from one counter that starts at `U+E000`, so they are not a contract we could share, and precedence comes from `EmoteResolveMixin` running after wynnmod's replacement, not from the codepoints.
+- **No `PillCodec.isCustomGlyph` / `stripCustomGlyphs` caller reads a line that holds a stand-in.** `isCustomGlyph` is true for them (private use), so each caller was checked: `ChatChannels.serverText` is skipped for internal dispatch; `GuildChatLine` and `EncourageUpdateRewriter` read raw server lines; `OutboundDisplayHandler` normalises raw socket text; `WynntilsEventListener` and `UrlWrapJoiner` skip internal dispatch; `PillFormatter` and `GradientTextBuilder` see only rank-pill text; `SpoilerCodec` reads encoded payloads. The internal-dispatch skips hold because no Wynntils build for this branch replays a dispatched line on a later tick: `ChatPageDetector`, which did (Wynntils 4.0.2, for multi-line lines while NPC-dialogue extraction was on), was removed in 4.1.0 (2026-04-04). A build that brought replays back would hand `WynntilsEventListener.onGuildChat` any vets line as shown, stand-ins and pending `:name:` + `U+2060` segments included, and the bridge-echo record, which holds the frame's raw text, would not match it. A future caller that strips custom glyphs from a built vets line would drop the stand-ins.
 
 Rank-letter glyphs aren't `chat/prefix`: vetsmod's own pills render in the default font (uppercase `\uE040–\uE059`), and the server's rank pill uses `banner/pill`. See [vetsmod_pua_pills.md](vetsmod_pua_pills.md).
 
-`PillCodec` owns both halves of this: the pill sequences, and the predicate for whether a codepoint is glyph art at all — `isCustomGlyph(int)`, seven call sites across six classes, three deliberate non-callers. Both are documented in [vetsmod_pua_pills.md](vetsmod_pua_pills.md).
+`PillCodec` owns both halves of this: the pill sequences, and the predicate for whether a codepoint is glyph art at all — `isCustomGlyph(int)`, seven call sites across six classes, four deliberate non-callers. Both are documented in [vetsmod_pua_pills.md](vetsmod_pua_pills.md).
 
 **Top-level `chat/` classes described elsewhere.** `ClickSafety`, which takes the clicks that act at once out of a server's component, and `DiscordTimestamps`, which expands Discord's `<t:EPOCH:STYLE>` markup client-side, are described with its one caller, `/wv return`, in [vetsmod_commands.md](vetsmod_commands.md) §1. `RankDisplayMap` maps a raw Wynncraft guild rank to what vetsmod shows for it: `displayFor` gives the display label from the 2026-07 permission restructure (Returner, Steward) and returns a rank it does not know unchanged, and `vTagFor` gives the tag on a `/v` staff-channel pill (`ChatUtils.buildStaffPillComponent`). [vetsmod_pua_pills.md](vetsmod_pua_pills.md) §"Where decoding happens" shows where `ServerGuildChatRewriter` applies it, after the pill decode that tries `ChatLogger`'s rank map first. `ChatLogger`'s logging is step 2 of §2's list, and `WarningFrameRenderer` is the `warning`-frame path in §5.
 
@@ -319,13 +345,17 @@ Rank-letter glyphs aren't `chat/prefix`: vetsmod's own pills render in the defau
 | `/msg\s+([A-Za-z0-9_]{1,16})` | `StaffChannelMessageRewriter.MSG_COMMAND_PATTERN` | Click→recipient |
 | `([A-Za-z0-9_]{1,16})\s*$` | `StaffChannelMessageRewriter.USERNAME_AT_END` | Username-at-end |
 | `⚠⚠⚠ If you had vetsmod.*` (and the older `⚠⚠⚠ If you are using vetsmod.*`) | `EncourageUpdateRewriter.ENCOURAGE_PATTERN` | Version nag |
+| `:name:`, a scan rule rather than a regex | `EmoteScanner.scan` | wynnmod's `EmojiFeature.injectEmojis` rules, so both mods agree on what a token is: a run is scanned only if it has at least two colons, no word boundary is needed, the closing colon of an unknown name opens the next candidate, a found token restarts the search, and `:x::skin-tone-N:` folds into one token. Lookup is case-folded with `Locale.ROOT`, vetscord names before Discord's |
+| `.*:\s?` | Wynntils `END_OF_HEADER_PATTERN`, copied in `EmoteFormatterTest` | Where Wynntils' mention and coordinate highlighting stop scanning a line. A pending segment ends in `U+2060`, so it never matches; nor does the text before an emote, whose trailing colon and one space, if it has them, go in a pending segment of their own |
+| `^([A-Za-z0-9_]{3,16})(?:\n\|$)` | WynnExtras `HOVER_PLAYER_PATTERN`, copied in `EmoteFormatterTest` (origin/builder 839aeee) | A hover that reads as a player's name opens that player's profile on a click. An emote's hover starts with `:` or `U+`, so it never matches |
 
 ## 13. Thread safety
 
-`ChatLogMixin` and its rewriter chain run on the render thread. `WarningFrameRenderer.render` and `StaffGuildAlertRewriter.tryRewriteOutbound` do not: `OutboundDisplayHandler` calls them on the thread that delivers the outbound socket's frames, and their output reaches chat only through `LocalChatDispatch`'s own `Minecraft.execute` bounce to the render thread. `DispatchCoordinator` serializes the `/v` fan-out and the `/find` lookups on a single-threaded executor; each command itself is queued from the render thread. Suppression state protected by `Object` locks (`SUPPRESSION_ACK_LOCK`, `FIND_RESPONSE_LOCK`). Dedup caches are plain collections read and written inside `synchronized` blocks (`OutboundDisplayHandler`'s three each have their own lock object). `Prepend`'s badge dedup state is not locked: it is confined to the render thread, because senders pass the `Prepend` and `LocalChatDispatch.dispatchBadged` chooses the badge, resets and counts inside its `minecraft.execute` task. `Minecraft.execute` runs a task inline only when called on the render thread outside any running task (packet handling is a running task, so a call from it queues), and queues it otherwise, in FIFO order.
+`ChatLogMixin` and its rewriter chain run on the render thread. `WarningFrameRenderer.render` and `StaffGuildAlertRewriter.tryRewriteOutbound` do not: `OutboundDisplayHandler` calls them on the thread that delivers the outbound socket's frames, and their output reaches chat only through `LocalChatDispatch`'s own `Minecraft.execute` bounce to the render thread. `DispatchCoordinator` serializes the `/v` fan-out and the `/find` lookups on a single-threaded executor; each command itself is queued from the render thread. Suppression state protected by `Object` locks (`SUPPRESSION_ACK_LOCK`, `FIND_RESPONSE_LOCK`). Dedup caches are plain collections read and written inside `synchronized` blocks (`OutboundDisplayHandler`'s three each have their own lock object). `Prepend`'s badge dedup state is not locked: it is confined to the render thread, because senders pass the `Prepend` and `LocalChatDispatch.dispatchBadged` chooses the badge, resets and counts inside its `minecraft.execute` task. `Minecraft.execute` runs a task inline only when called on the render thread outside any running task (packet handling is a running task, so a call from it queues), and queues it otherwise, in FIFO order. `ChatUtils`' senders build their line, `EmoteFormatter` calls included, on the thread that called them, which for a WS frame is the socket's delivery thread, so `EmojiTable` can be loaded for the first time there. It is loaded once, behind a holder class whose initialisation publishes it, and is immutable after; `EmoteFormatter`'s `emitted` flag is volatile. `EmoteResolveMixin` runs wherever `ChatComponent.addMessage` does.
 
 ## 14. Feature gates
 
 - `PRINT_BRIDGE_MESSAGES` — display of all WebSocket-relayed chat, not only bridge; server-pushed `warning` frames bypass it (default true)
 - `SHOW_SUPPORTER_GLINTS` — enable animated gradient pill (default true)
 - `HANDLE_SPOILERS` — tri-state: null=default(on)/true/false
+- `EXTRAS_EMOTES` — `/wv extras emotes`, default false, internal and command-owned, not in `/wv config`. Every call site asks `ExtrasEmotes.applies()`, which is `isOn() && GuildStateManager.isUnlocked()`, as it builds the line, so a toggle needs no reload and lines already in chat keep how they were drawn. The call sites: `ChatUtils`' `sendGuildChatMessage`, `sendHonouraryChatMessage` and `sendGuildChatMessageRed`; `StaffGuildAlertRewriter`, outbound, and native too with `isVetsGuildChat()`; `ServerGuildChatRewriter` and `GuildEmoteRewriter`, both with `ChatChannels.isGuild`. WS lines are also behind `shouldDisplayMessages`. Never given emotes: local, shout, party, private, pets, another guild's chat, the MOTD, and `SpoilerRewriter`'s non-guild lines. `EmoteResolveMixin` is gated on `onWynncraft()` and `EmoteFormatter.emittedAny()` instead

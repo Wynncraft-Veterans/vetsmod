@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import org.wynnvets.chat.emote.EmoteFormatter;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
@@ -22,20 +23,24 @@ public final class SpoilerFormatter {
     /**
      * Appends text to the parent component, replacing PUA-encoded spoiler
      * blocks with hoverable spoiler labels.  Non-spoiler segments are
-     * appended as plain literals with the given style.
+     * appended as plain literals with the given style, with their emotes when
+     * {@code emotes} is set ({@link org.wynnvets.chat.emote.EmoteFormatter#append
+     * EmoteFormatter.append}); a spoiler's hover text never gets them.
      *
      * @param parent    the component to append to
      * @param text      the raw text that may contain PUA-encoded spoiler blocks
      * @param textStyle the style applied to non-spoiler text
+     * @param emotes    whether to draw the non-spoiler text's emotes
      */
-    public static void appendWithSpoilers(MutableComponent parent, String text, Style textStyle) {
+    public static void appendWithSpoilers(
+            MutableComponent parent, String text, Style textStyle, boolean emotes) {
         if (Boolean.FALSE.equals(VetsConfig.getTriState(VetsConfigKeys.HANDLE_SPOILERS))) {
-            parent.append(Component.literal(text).setStyle(textStyle));
+            appendPlain(parent, text, textStyle, emotes);
             return;
         }
 
         if (!SpoilerCodec.containsEncodedSpoiler(text)) {
-            parent.append(Component.literal(text).setStyle(textStyle));
+            appendPlain(parent, text, textStyle, emotes);
             return;
         }
 
@@ -46,12 +51,12 @@ public final class SpoilerFormatter {
         while (cursor < text.length()) {
             int start = text.indexOf(SpoilerCodec.SPOILER_START, cursor);
             if (start < 0) {
-                parent.append(Component.literal(text.substring(cursor)).setStyle(textStyle));
+                appendPlain(parent, text.substring(cursor), textStyle, emotes);
                 break;
             }
             int end = text.indexOf(SpoilerCodec.SPOILER_END, start + 1);
             if (end < 0) {
-                parent.append(Component.literal(text.substring(cursor)).setStyle(textStyle));
+                appendPlain(parent, text.substring(cursor), textStyle, emotes);
                 break;
             }
 
@@ -64,8 +69,7 @@ public final class SpoilerFormatter {
                 emitEnd = start - SpoilerCodec.WRAPPER_PREFIX.length();
             }
             if (emitEnd > cursor) {
-                parent.append(
-                        Component.literal(text.substring(cursor, emitEnd)).setStyle(textStyle));
+                appendPlain(parent, text.substring(cursor, emitEnd), textStyle, emotes);
             }
 
             String encoded = text.substring(start + 1, end);
@@ -80,6 +84,15 @@ public final class SpoilerFormatter {
             if (cursor < text.length() && text.charAt(cursor) == ']') {
                 cursor++;
             }
+        }
+    }
+
+    private static void appendPlain(
+            MutableComponent parent, String text, Style textStyle, boolean emotes) {
+        if (emotes) {
+            EmoteFormatter.append(parent, text, textStyle);
+        } else {
+            parent.append(Component.literal(text).setStyle(textStyle));
         }
     }
 }

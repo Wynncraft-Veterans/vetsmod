@@ -15,7 +15,8 @@ import org.wynnvets.chat.spoiler.SpoilerFormatter;
 /**
  * Formats a chat message body: drops {@link BannedChars}' hard set, joins the lines the server
  * wrapped by stripping its continuation markers, draws an inline prefix marker as the separator
- * glyph, renders encoded spoilers and makes URLs clickable. It also holds the prefix-marker
+ * glyph, renders encoded spoilers, makes URLs clickable and, when its caller asks, draws the
+ * emotes of the plain text. It also holds the prefix-marker
  * glyphs, the {@code chat/prefix} style the separator and continuation markers are drawn in, and
  * the test for a fragment that is only wrap structure.
  */
@@ -71,6 +72,23 @@ public final class MessageBodyFormatter {
      * @return a fully formatted component ready for display
      */
     public static MutableComponent formatMessageBody(String message, Style textStyle) {
+        return formatMessageBody(message, textStyle, false);
+    }
+
+    /**
+     * As {@link #formatMessageBody(String, Style)}, and with {@code emotes} the plain text, not
+     * URLs or spoilers, also gets its emotes
+     * ({@link org.wynnvets.chat.emote.EmoteFormatter#append EmoteFormatter.append}). The caller
+     * decides: {@link org.wynnvets.extras.emotes.ExtrasEmotes#applies() ExtrasEmotes.applies()} on
+     * a vets line.
+     *
+     * @param message   the raw message text (may be {@code null})
+     * @param textStyle the default style applied to non-marker text
+     * @param emotes    whether to draw the plain text's emotes
+     * @return a fully formatted component ready for display
+     */
+    public static MutableComponent formatMessageBody(
+            String message, Style textStyle, boolean emotes) {
         // Hard set only: the soft set holds glyphs Wynncraft's own lines use, and those
         // lines are formatted here too.
         String bodyText = message == null ? "" : BannedChars.stripHard(message);
@@ -81,7 +99,7 @@ public final class MessageBodyFormatter {
         while (cursor < bodyText.length()) {
             MarkerMatch match = nextPrefixMarker(bodyText, cursor);
             if (match == null) {
-                appendTextWithUrls(formatted, bodyText.substring(cursor), textStyle);
+                appendTextWithUrls(formatted, bodyText.substring(cursor), textStyle, emotes);
                 break;
             }
 
@@ -90,7 +108,8 @@ public final class MessageBodyFormatter {
             // separator glyph in chat/prefix font, preserving the original
             // visual intent.
             if (markerStart > cursor) {
-                appendTextWithUrls(formatted, bodyText.substring(cursor, markerStart), textStyle);
+                appendTextWithUrls(
+                        formatted, bodyText.substring(cursor, markerStart), textStyle, emotes);
             }
             formatted.append(
                     Component.literal(PRIVATE_SEPARATOR_GLYPH).setStyle(prefixStyleFor(textStyle)));
@@ -160,16 +179,25 @@ public final class MessageBodyFormatter {
      * Appends a text segment to a parent component, making URLs clickable with
      * {@link ClickEvent.OpenUrl} and passing the text between them through
      * {@link SpoilerFormatter#appendWithSpoilers SpoilerFormatter.appendWithSpoilers}
-     * (encoded spoiler blocks).
+     * (encoded spoiler blocks), with no emotes.
      */
     // Package-private for LegacyTextParser, which links each run of legacy-styled text.
     static void appendTextWithUrls(MutableComponent parent, String text, Style textStyle) {
+        appendTextWithUrls(parent, text, textStyle, false);
+    }
+
+    /**
+     * As {@link #appendTextWithUrls(MutableComponent, String, Style)}, with the text between the
+     * URLs given its emotes when {@code emotes} is set.
+     */
+    private static void appendTextWithUrls(
+            MutableComponent parent, String text, Style textStyle, boolean emotes) {
         Matcher matcher = URL_PATTERN.matcher(text);
         int lastEnd = 0;
         while (matcher.find()) {
             if (matcher.start() > lastEnd) {
                 SpoilerFormatter.appendWithSpoilers(
-                        parent, text.substring(lastEnd, matcher.start()), textStyle);
+                        parent, text.substring(lastEnd, matcher.start()), textStyle, emotes);
             }
             String url = matcher.group();
             try {
@@ -183,9 +211,9 @@ public final class MessageBodyFormatter {
             lastEnd = matcher.end();
         }
         if (lastEnd == 0) {
-            SpoilerFormatter.appendWithSpoilers(parent, text, textStyle);
+            SpoilerFormatter.appendWithSpoilers(parent, text, textStyle, emotes);
         } else if (lastEnd < text.length()) {
-            SpoilerFormatter.appendWithSpoilers(parent, text.substring(lastEnd), textStyle);
+            SpoilerFormatter.appendWithSpoilers(parent, text.substring(lastEnd), textStyle, emotes);
         }
     }
 

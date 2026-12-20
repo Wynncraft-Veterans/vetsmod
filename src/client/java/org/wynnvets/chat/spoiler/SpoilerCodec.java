@@ -178,9 +178,9 @@ public final class SpoilerCodec {
 
     /**
      * Drops what a spoiler must never carry above the Basic Multilingual Plane: a custom glyph
-     * ({@link PillCodec#isCustomGlyph(int)}: private use, or unassigned above U+FFFF, where
-     * Wynncraft's markers live) and any surrogate left unpaired. Emoji and other assigned
-     * supplementary characters survive. An escape carries at most U+FFFF, but two escapes can
+     * ({@link PillCodec#isCustomGlyph(int)}: private use, or unassigned in planes 4 to 13, where
+     * Wynncraft's markers live) and any surrogate left unpaired. Emoji survive, one newer than
+     * the JDK's Unicode included. An escape carries at most U+FFFF, but two escapes can
      * spell a surrogate pair, which is how such a glyph would otherwise get through; dropping it
      * here keeps the decoder's range as it is, so temporary-server's mirror stays conservative.
      */

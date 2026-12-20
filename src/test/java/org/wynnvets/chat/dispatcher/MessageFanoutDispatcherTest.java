@@ -144,7 +144,7 @@ class MessageFanoutDispatcherTest {
     @Test
     void normalize_stripsUnassignedCodepointsInsideTheBmpToo() {
         // This is what makes the UNASSIGNED clause *unbounded*: the canonical
-        // isCustomGlyph qualifies it with `cp > 0xFFFF`. The supplementary probe
+        // isCustomGlyph qualifies it with a plane bound. The plane-13 probe
         // above passes under either form; only this one discriminates the bound.
         // U+0378 is unassigned and inside the BMP.
         assertEquals(

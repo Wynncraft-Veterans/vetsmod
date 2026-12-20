@@ -13,10 +13,11 @@ import org.junit.jupiter.api.Test;
  * <p>Everything above the first divergence heading exercises the shared header scan: find the
  * last custom glyph before the first colon, take the trimmed run between it and the colon as the
  * display name. A "custom glyph" is {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int)
- * PillCodec.isCustomGlyph}, and these cases exercise the supplementary bound in it from the
- * caller's side;
- * {@link PillCodecTest#isCustomGlyph_acceptsSupplementaryUnassignedButNotBmpUnassigned()}
- * pins the same bound at the predicate itself. {@link GuildChatLine#parse} also returns
+ * PillCodec.isCustomGlyph}, and these cases exercise the plane bound in it from the caller's
+ * side;
+ * {@link PillCodecTest#isCustomGlyph_acceptsUnassignedInPlanesFourToThirteenButNotBmpUnassigned()}
+ * and {@link PillCodecTest#isCustomGlyph_rejectsUnassignedInThePlanesUnicodeAssignsIn()} pin the
+ * same bound at the predicate itself. {@link GuildChatLine#parse} also returns
  * {@code null} for {@code null} and empty input, as its parameter documentation says.</p>
  *
  * <p>Everything below pins the three cells where the two parsers disagree:</p>
@@ -42,12 +43,16 @@ class GuildChatLineTest {
     /** A rank pill glyph — PRIVATE_USE, the ordinary case. */
     private static final String PUA = String.valueOf((char) 0xE062);
 
-    /** The pill terminator — UNASSIGNED and above the BMP, so it also counts. */
+    /** The pill terminator, UNASSIGNED in plane 13 (Wynncraft's markers), so it counts. */
     private static final String SUPPLEMENTARY_UNASSIGNED =
             new StringBuilder().appendCodePoint(0xD0002).toString();
 
-    /** UNASSIGNED but inside the BMP, so the {@code cp > 0xFFFF} bound excludes it. */
+    /** UNASSIGNED but inside the BMP, so the plane bound excludes it. */
     private static final String BMP_UNASSIGNED = String.valueOf((char) 0x0378);
+
+    /** U+1FA8A TROMBONE, a Unicode 17 emoji: unassigned to a JDK that predates it, still text. */
+    private static final String NEWER_EMOJI =
+            new StringBuilder().appendCodePoint(0x1FA8A).toString();
 
     // ----- The shared header scan -----
 
@@ -83,10 +88,10 @@ class GuildChatLineTest {
     }
 
     @Test
-    void supplementaryUnassignedCountsAsAGlyphButBmpUnassignedDoesNot() {
-        // The predicate is PRIVATE_USE || (UNASSIGNED && cp > 0xFFFF). The
-        // supplementary bound is deliberate: unassigned BMP codepoints turn up
-        // in ordinary text, supplementary ones are Wynncraft's markers.
+    void unassignedCountsAsAGlyphOnlyInWynncraftsPlanes() {
+        // The predicate is PRIVATE_USE || (UNASSIGNED && 4 <= plane <= 13). The
+        // plane bound is deliberate: unassigned codepoints in the planes Unicode
+        // allocates in turn up in ordinary text, Wynncraft's markers do not.
         GuildChatLine.Parsed viaSupplementary =
                 GuildChatLine.parse(SUPPLEMENTARY_UNASSIGNED + " Metrafish: hi");
         assertNotNull(viaSupplementary);
@@ -95,6 +100,10 @@ class GuildChatLineTest {
         assertNull(
                 GuildChatLine.parse(BMP_UNASSIGNED + " Metrafish: hi"),
                 "an unassigned BMP codepoint is not a rank glyph");
+
+        assertNull(
+                GuildChatLine.parse(NEWER_EMOJI + " Metrafish: hi"),
+                "U+1FA8A is text, so no glyph precedes the colon");
     }
 
     @Test

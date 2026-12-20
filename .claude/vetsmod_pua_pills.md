@@ -163,17 +163,22 @@ server rank pill — the frame-scoping rule at the top of this doc, in practice.
 decoding: is this codepoint drawn by the resource pack rather than by the font?
 
 ```java
-type == PRIVATE_USE || (type == UNASSIGNED && cp > 0xFFFF)
+type == PRIVATE_USE || (type == UNASSIGNED && 4 <= plane <= 13)
 ```
 
 Two classes qualify. The PUA is where the pill and badge glyphs live. The
-**supplementary** unassigned planes are where the width markers, kern markers
-and the pill terminator live — the sequences above show all three.
+**unassigned planes 4 to 13** are where the width markers, kern markers and the
+pill terminator live — the sequences above show all three. Wynncraft's space
+font keys them in planes 12 and 13.
 
-**The `> 0xFFFF` bound is the load-bearing half.** Unassigned codepoints inside
-the BMP (U+0378, say) turn up in ordinary text; Wynncraft's markers never do.
-Drop the bound and a plain chat line acquires a rank indicator it never had, or
-loses a character to a strip that should have left it alone.
+**The plane bound is the load-bearing half.** "Unassigned" is the JDK's word,
+from the Unicode it ships, so an emoji newer than it (U+1FA8A, Unicode 17) is
+unassigned, and so is U+0378 in the BMP; both turn up in ordinary text, and
+Wynncraft's markers never do. Drop the bound and a plain chat line acquires a
+rank indicator it never had, or loses a character to a strip that should have
+left it alone. Unicode allocates only in planes 0 to 3 and 14 (its roadmap), and
+the JDK has no tables for planes 4 to 13, so there the answer is the same on
+every JDK and Unicode version.
 
 Six callers: `GuildChatLine.rankIndicatorEnd`,
 `PillFormatter.containsCustomFontGlyph`, `UrlWrapJoiner.stripPrefix`, `SpoilerCodec`,
@@ -181,7 +186,9 @@ Six callers: `GuildChatLine.rankIndicatorEnd`,
 (`WynntilsEventListener`, `ChatChannels`, `EncourageUpdateRewriter.stripWrapArtifacts`,
 `OutboundDisplayHandler.normalizeBridgeDedup`).
 
-**Three sites test `PRIVATE_USE` and deliberately do not call it.** Each carries
+vetsmod's own emote stand-ins, `U+F000–F5FF` in the `vetsmod:emoji` and `vetsmod:emote` fonts, are private use too, so `isCustomGlyph` is true for them. No caller above reads a line that holds one. The range, its hygiene rules and that check are owned by [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §11.
+
+**Four sites test `PRIVATE_USE` and deliberately do not call it.** Each carries
 the reason at its own declaration; the short version:
 
 | Site | How it differs | Why |
@@ -189,8 +196,9 @@ the reason at its own declaration; the short version:
 | `PillCodec.isEncoded` | `PRIVATE_USE` only, no `UNASSIGNED` clause | It gates `encodeRemote`'s passthrough. The width marker and terminator are UNASSIGNED, so widening it makes `encodeRemote` read a label carrying either as already encoded and hand it back raw |
 | `FindDispatcher.stripFormattingAndPua` | adds `SURROGATE`, `FORMAT`; `UNASSIGNED` unbounded | It normalises a `/find` response down to prose before matching. Nothing downstream reads a codepoint, so stripping more is the point |
 | `MessageFanoutDispatcher.normalizeForEchoComparison` | adds `CONTROL`, `FORMAT`, `SURROGATE`, unbounded `UNASSIGNED`, `isWhitespace` | The server's echo comes back re-wrapped, re-spaced and re-badged; anything invisible has to go before the two sides compare at all |
+| `RetroContainerTitles.readable` | adds `CONTROL`, `FORMAT`, `SURROGATE`, unbounded `UNASSIGNED` | It reduces a title to the text a player reads, and nothing downstream reads a codepoint |
 
-Read as a sweep that missed three sites, this table is the correction — which
+Read as a sweep that missed three of these sites (before `readable` existed), this table is the correction — which
 is how an earlier audit came to claim eleven copies of one predicate.
 
 ## Evidence

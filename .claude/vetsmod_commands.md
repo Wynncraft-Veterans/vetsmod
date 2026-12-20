@@ -35,7 +35,8 @@ and
 and `/wv extras` by
 [`ExtrasCommands.buildCommandTree`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java), which mounts
 [`SudokuCommand.buildCommandTree`](../src/client/java/org/wynnvets/extras/sudoku/SudokuCommand.java) and
-[`PanoramaCommand.buildCommandTree`](../src/client/java/org/wynnvets/extras/panorama/PanoramaCommand.java).
+[`PanoramaCommand.buildCommandTree`](../src/client/java/org/wynnvets/extras/panorama/PanoramaCommand.java) and
+[`EmotesCommand.buildCommandTree`](../src/client/java/org/wynnvets/extras/emotes/EmotesCommand.java).
 Those classes are the only builders. The classes their nodes call into, such as `HelpCommands`,
 `ConfigCommands`, `AnniRsvpCommand`, `AnniScrollspotCommand`, `AnniSnapshotDebugCommands`,
 `AnniHighlightDebugCommands` and `AnniDebugSuggestions`, register nothing.
@@ -294,6 +295,7 @@ The trigger leaves:
   waits for Wynncraft's pack), the reason it stopped if it did, the last generation's one-line summary (or "Not
   built this session."), a gray "Parts off: <part>, …" line while any is off, and, while retro has switched any,
   a gray "Wynntils settings switched: <feature> <setting> <value>, …" line read from `retroWynntilsSnapshot`.
+- `emotesDump` — `EmoteDebugCommands.dump`: "Emotes: on" or "off"; "Drawn in vets chat now: yes" or "no" (that is, `ExtrasEmotes.applies()`); "emoji.tsv: N single, N sequence, N none" and "emotes.tsv: N vetscord emotes" from `EmojiTable`'s rows; then each vetscord emote, with its glyph, `:name:`, "also <aliases>" and `U+XXXX`, or "No custom emotes."
 
 **The anni debug harness** under `/wv debug tree anni` has the literals `snapshot`, `guess`, `external`,
 `time`, `zone`, `flash`, `mode`, `scrollspot`, `alert`, `rsvp` and `registry`. Every node above a required
@@ -342,11 +344,14 @@ deliberately never listed in `/wv help`. [vetsmod_extras.md](vetsmod_extras.md) 
 
 | Command | Parse gate | Runtime gate | Handler | What it does | Side effects | Bugs |
 |---|---|---|---|---|---|---|
-| `/wv extras` | none | none | `CommandUsage.usage` | Prints the red usage line `/wv extras <sudoku\|panorama>` | none | none |
+| `/wv extras` | none | none | `CommandUsage.usage` | Prints the red usage line `/wv extras <sudoku\|panorama\|emotes>` | none | none |
 | `/wv extras sudoku` | none | none | `SudokuCommand.run` | Sends any result still unsent, the one kept aside first, fetches the day's puzzle and opens its board; red "Close this menu and run it again." over a menu | a `sudoku_submit` frame, `sudokuProgress` | none |
 | `/wv extras panorama` | none | none | `PanoramaCommand.answer` | Prints a line saying whether the Vetlas panorama is on (red once Vetlas has failed, yellow once its download has, else green): "The Vetlas panorama is off."; else, the first that applies: "…is on, but could not be drawn: it returns after a restart." once it has failed this session, "…is on, but could not be downloaded or read: the next start-up tries again." once its download, or reading its kept faces, has failed, "…is on, and shows once retro is off." while retro is on, "…is on: it shows behind the main menu once it is downloaded." while its faces are downloading or missing, else "…is on: it shows behind the main menu." | chat only | none |
 | `/wv extras panorama on` | none | none | `PanoramaCommand.set` → `ExtrasPanorama.setOn` | Stores `extrasPanorama` as true, starts downloading Vetlas's faces from i.wynnvets.org when they are not here (on Minecraft's download threads, whatever retro is), and prints the same line a bare `panorama` would. While retro is off, the panorama behind the main menu is Vetlas from the first draw once the faces are downloaded, with no reload | `extrasPanorama` | none |
 | `/wv extras panorama off` | none | none | `PanoramaCommand.set` → `ExtrasPanorama.setOn` | Stores `extrasPanorama` as false and prints "The Vetlas panorama is off."; the panorama is the packs' again from the next draw, and Vetlas's texture, if loaded, is released at the first panorama draw with no resource reload running | `extrasPanorama` | none |
+| `/wv extras emotes` | none | none | `EmotesCommand.answer` | Prints a green line, `EmotesCommand.line(on)`: "Emotes are on: emoji, and emoji names between colons, draw as Noto Emoji in vets chat." or "Emotes are off: vets chat shows emoji as the server sends them." | chat only | none |
+| `/wv extras emotes on` | none | none | `EmotesCommand.set` → `ExtrasEmotes.setOn` | Stores `extrasEmotes` as true and prints the same line a bare `emotes` would. Vets-scoped lines built from then on draw their emoji and `:name:` tokens in Noto Emoji, while the mod is unlocked ([vetsmod_extras.md](vetsmod_extras.md) "The emotes"); no reload, and lines already in chat stay as they were | `extrasEmotes` | none |
+| `/wv extras emotes off` | none | none | `EmotesCommand.set` → `ExtrasEmotes.setOn` | Stores `extrasEmotes` as false and prints "Emotes are off: vets chat shows emoji as the server sends them."; lines built from then on are as the server sent them | `extrasEmotes` | none |
 
 ### `/wv retro`
 

@@ -9,15 +9,17 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
+import org.wynnvets.chat.ChatChannels;
 import org.wynnvets.chat.ChatLogger;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.GuildChatLine;
+import org.wynnvets.chat.GuildLineBody;
 import org.wynnvets.chat.LocalChatDispatch;
-import org.wynnvets.chat.MessageBodyFormatter;
 import org.wynnvets.chat.NickResolver;
 import org.wynnvets.chat.PillCodec;
 import org.wynnvets.chat.Prepend;
 import org.wynnvets.chat.RankDisplayMap;
+import org.wynnvets.extras.emotes.ExtrasEmotes;
 import org.wynnvets.fetcher.polling.SupportersPoller;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
@@ -148,8 +150,11 @@ public final class ServerGuildChatRewriter {
             pill = buildGradientPill(pillFragments);
         }
 
+        // The line is VETS' own (checked above); its body gets emotes only if it is guild chat.
+        boolean emotes = ExtrasEmotes.applies() && ChatChannels.isGuild(component);
         MutableComponent messageBody =
-                extractBodyComponent(component, parsed.bodyCharStart(), ChatUtils.RANK_STYLE);
+                GuildLineBody.extract(
+                        component, parsed.bodyCharStart(), ChatUtils.RANK_STYLE, emotes);
 
         // Preserve the original name span's italic + hover for nicked players;
         // fall back to the flat NAME_STYLE for non-nicked supporters.
@@ -257,67 +262,6 @@ public final class ServerGuildChatRewriter {
                 // Foreground letters — keep dark
                 result.append(Component.literal(frag.text()).setStyle(DARK_FG_STYLE));
             }
-        }
-
-        return result;
-    }
-
-    // ── Message body extraction ───────────────────────────────────────
-
-    /**
-     * Extracts the message body from the original component tree, preserving
-     * click and hover events from interactive elements (links, items).
-     * Non-interactive text is processed through {@link MessageBodyFormatter#formatMessageBody}
-     * for marker stripping and URL detection.
-     *
-     * @param root           the original chat Component
-     * @param bodyCharStart  char offset in the flattened string where the body begins
-     * @param defaultStyle   style for non-interactive body text
-     * @return a component containing the message body with preserved interactivity
-     */
-    private static MutableComponent extractBodyComponent(
-            Component root, int bodyCharStart, Style defaultStyle) {
-        List<NickResolver.FlatPart> allFragments = new ArrayList<>();
-        NickResolver.flattenComponent(root, root.getStyle(), allFragments);
-
-        MutableComponent result = Component.empty();
-        StringBuilder accumulated = new StringBuilder();
-        int charOffset = 0;
-
-        for (NickResolver.FlatPart frag : allFragments) {
-            int fragEnd = charOffset + frag.text().length();
-            if (fragEnd <= bodyCharStart) {
-                charOffset = fragEnd;
-                continue;
-            }
-
-            String text;
-            if (charOffset < bodyCharStart) {
-                text = frag.text().substring(bodyCharStart - charOffset);
-            } else {
-                text = frag.text();
-            }
-
-            boolean isInteractive =
-                    frag.style().getClickEvent() != null || frag.style().getHoverEvent() != null;
-            if (isInteractive && !MessageBodyFormatter.isWrapStructure(text)) {
-                if (accumulated.length() > 0) {
-                    result.append(
-                            MessageBodyFormatter.formatMessageBody(
-                                    accumulated.toString(), defaultStyle));
-                    accumulated.setLength(0);
-                }
-                result.append(Component.literal(text).setStyle(frag.style()));
-            } else {
-                accumulated.append(text);
-            }
-
-            charOffset = fragEnd;
-        }
-
-        if (accumulated.length() > 0) {
-            result.append(
-                    MessageBodyFormatter.formatMessageBody(accumulated.toString(), defaultStyle));
         }
 
         return result;

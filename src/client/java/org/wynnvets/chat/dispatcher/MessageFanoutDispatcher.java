@@ -549,7 +549,9 @@ public final class MessageFanoutDispatcher {
      * {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int)
      * PillCodec.isCustomGlyph}.</b> On top of {@code PRIVATE_USE} it drops
      * {@code CONTROL}, {@code FORMAT}, {@code SURROGATE}, unassigned codepoints
-     * with no {@code > 0xFFFF} bound, and all whitespace. The echo comes back
+     * with no plane bound, and all whitespace. That also drops what the canonical
+     * predicate keeps outside the BMP: unassigned codepoints in the planes
+     * Unicode allocates in, such as an emoji newer than the JDK. The echo comes back
      * re-wrapped, re-spaced and re-badged, so anything invisible has to go before
      * the two sides can be compared at all. Pinned by
      * {@code MessageFanoutDispatcherTest.normalize_stripsUnassignedCodepointsInsideTheBmpToo},

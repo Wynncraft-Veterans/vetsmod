@@ -39,9 +39,10 @@ public class CommandSuggestionsMixin {
 
     /**
      * Prevents Brigadier from applying red {@code UNPARSED_STYLE} formatting
-     * to the command text in the input box.  Returning {@code null} tells the
-     * {@link net.minecraft.client.gui.components.EditBox} to use its default
-     * (white) formatter instead.
+     * to the command text in the input box.  Returning {@code null} makes
+     * {@link net.minecraft.client.gui.components.EditBox}'s {@code applyFormat}
+     * skip this formatter and try the next one; this is the last in the chain,
+     * so the text falls back to unstyled (white).
      */
     @Inject(
             method = "formatChat(Ljava/lang/String;I)Lnet/minecraft/util/FormattedCharSequence;",

@@ -124,19 +124,37 @@ class PillCodecTest {
     }
 
     @Test
-    void isCustomGlyph_acceptsSupplementaryUnassignedButNotBmpUnassigned() {
+    void isCustomGlyph_acceptsUnassignedInPlanesFourToThirteenButNotBmpUnassigned() {
         // The load-bearing half. Wynncraft's width marker, kern marker and pill
-        // terminator are all unassigned codepoints above the BMP, so they must
-        // count; unassigned codepoints inside the BMP turn up in ordinary text,
-        // so they must not. Drop the bound and a plain chat line carrying
-        // U+0378 acquires a rank indicator it never had — which is exactly what
+        // terminator are all unassigned codepoints in planes 12 and 13, so they
+        // must count; unassigned codepoints inside the BMP turn up in ordinary
+        // text, so they must not. Drop the bound and a plain chat line carrying
+        // U+0378 acquires a rank indicator it never had, which is exactly what
         // GuildChatLineTest pins from the other side.
         assertTrue(PillCodec.isCustomGlyph(SERVER_PILL_CLOSE), "U+D0002, the terminator");
         assertTrue(PillCodec.isCustomGlyph(SERVER_WIDTH_MIN), "U+CFF00, a width marker");
         assertTrue(PillCodec.isCustomGlyph(SERVER_KERN_MARKER), "U+CFFFF, the kern marker");
+        assertTrue(PillCodec.isCustomGlyph(0x40000), "the first codepoint of plane 4");
+        assertTrue(
+                PillCodec.isCustomGlyph(0xDFFFF),
+                "the last of plane 13, a key in Wynncraft's space font");
 
         assertFalse(PillCodec.isCustomGlyph(0x0378), "unassigned, but inside the BMP");
         assertFalse(PillCodec.isCustomGlyph(0x0379), "the codepoint next to it, likewise");
+    }
+
+    @Test
+    void isCustomGlyph_rejectsUnassignedInThePlanesUnicodeAssignsIn() {
+        // Unicode allocates only in planes 0 to 3 and 14, so an unassigned codepoint there is
+        // text a newer Unicode may already define, never Wynncraft art.
+        assertFalse(
+                PillCodec.isCustomGlyph(0x1FA8A),
+                "U+1FA8A TROMBONE, Unicode 17: unassigned to a JDK that predates it");
+        assertFalse(
+                PillCodec.isCustomGlyph(0x1FFFF),
+                "a plane 1 noncharacter, unassigned on every JDK for good");
+        assertFalse(PillCodec.isCustomGlyph(0x3FFFE), "plane 3, the CJK extensions' plane");
+        assertFalse(PillCodec.isCustomGlyph(0xEFFFE), "plane 14, tags and variation selectors");
     }
 
     @Test

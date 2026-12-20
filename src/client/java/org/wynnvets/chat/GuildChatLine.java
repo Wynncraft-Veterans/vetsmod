@@ -15,8 +15,9 @@ package org.wynnvets.chat;
  *
  * <p>{@link #parse} serves the rewriters that only need the name and the body
  * text ({@code EncourageUpdateRewriter}, {@code StaffGuildAlertRewriter}).
- * {@link #parseServerLine} serves {@code ServerGuildChatRewriter}, which
- * rebuilds the line from the original {@code Component} tree and therefore needs
+ * {@link #parseServerLine} serves {@code ServerGuildChatRewriter} and
+ * {@code GuildEmoteRewriter}, which rebuild the line from the original
+ * {@code Component} tree and therefore need
  * an offset into the untouched string rather than a cleaned-up copy. The two are
  * <b>not</b> interchangeable, and each of the last three rows below is
  * load-bearing:</p>
@@ -27,7 +28,7 @@ package org.wynnvets.chat;
  *   <tr>
  *     <td>{@code null} input</td>
  *     <td>returns {@code null}</td>
- *     <td>not accepted: its one caller never passes {@code null}, so it takes no
+ *     <td>not accepted: its two callers never pass {@code null}, so it takes no
  *         guard</td>
  *   </tr>
  *   <tr>
@@ -52,9 +53,9 @@ package org.wynnvets.chat;
  * </table>
  *
  * <p>The null row is not one of the differences anything relies on:
- * {@code ServerGuildChatRewriter} reaches {@link #parseServerLine} only from the
- * mixin, with a string it has already dereferenced, so it needs no guard and
- * would behave the same with one. The other three rows and
+ * {@code ServerGuildChatRewriter} and {@code GuildEmoteRewriter} reach
+ * {@link #parseServerLine} only from the mixin, with a string it has already
+ * dereferenced, so it needs no guard and would behave the same with one. The other three rows and
  * {@code GuildChatLineTest} are what stop a future "helpful" fix from quietly
  * unifying the two.</p>
  */
@@ -141,8 +142,8 @@ public final class GuildChatLine {
      * for a display name.
      *
      * <p>What counts as a custom glyph is {@link PillCodec#isCustomGlyph(int)};
-     * the supplementary bound in it is what stops an ordinary chat line from
-     * acquiring a rank indicator it never had.</p>
+     * the plane bound in it is what stops an ordinary chat line, an emoji newer
+     * than the JDK included, from acquiring a rank indicator it never had.</p>
      */
     private static int rankIndicatorEnd(String message, int colonIndex) {
         int lastGlyphEnd = -1;

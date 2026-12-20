@@ -12,6 +12,7 @@ import org.wynnvets.chat.ChatLogger;
 import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.dispatcher.DispatchCoordinator;
 import org.wynnvets.chat.rewriter.EncourageUpdateRewriter;
+import org.wynnvets.chat.rewriter.GuildEmoteRewriter;
 import org.wynnvets.chat.rewriter.ServerGuildChatRewriter;
 import org.wynnvets.chat.rewriter.SpoilerRewriter;
 import org.wynnvets.chat.rewriter.StaffChannelMessageRewriter;
@@ -48,8 +49,8 @@ import org.wynnvets.mwe.anni.mode.StreamerModeChatDetector;
  * check), logging to file, mod-initiated guild-check suppression, guild state
  * detection, staff-rank-check suppression, {@code /v} outbound feedback
  * suppression, {@code /find} response suppression, the internal-dispatch early
- * return, and then the five-rewriter chain: encourage-update, staff alerts,
- * staff channel, rank remaps and supporter gradients, spoilers. Messages
+ * return, and then the six-rewriter chain: encourage-update, staff alerts,
+ * staff channel, rank remaps and supporter gradients, emotes, spoilers. Messages
  * generated internally by the mod are passed through unmodified.</p>
  *
  * <p>{@code vetsmod_chat_pipeline.md} §"ChatLogMixin — the system-message
@@ -163,9 +164,17 @@ public class ChatLogMixin {
             return;
         }
 
+        // Draw the emotes of the remaining VETS guild chat lines, while /wv extras emotes
+        // applies; their spoilers are decoded with the body, as ServerGuildChatRewriter does.
+        if (GuildEmoteRewriter.tryRewrite(message, messageString)) {
+            ci.cancel();
+            return;
+        }
+
         // Rewrite remaining messages carrying PUA-encoded spoiler blocks (the encoded
         // form of ||spoiler|| markers). Lines ServerGuildChatRewriter consumed above
-        // (rank remaps, and supporters while glints are shown) never reach this point.
+        // (rank remaps, and supporters while glints are shown) and lines
+        // GuildEmoteRewriter drew emotes in never reach this point.
         if (SpoilerRewriter.tryRewrite(message, messageString)) {
             ci.cancel();
             return;

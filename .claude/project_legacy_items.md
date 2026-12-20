@@ -32,7 +32,7 @@ vetsmod visually highlights old-format Wynncraft items ("legacy items") with a g
 - [LegacyItemStyle](../src/client/java/org/wynnvets/config/LegacyItemStyle.java) — resolves gradient/sprite from config
 - [NamedColor](../src/client/java/org/wynnvets/config/NamedColor.java) — colour-name → RGB + alpha packing
 
-**Mixins (4 legacy-item-specific out of 27 registered):**
+**Mixins (4 legacy-item-specific out of 28 registered):**
 - [LegacyHighlightMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacyHighlightMixin.java) — `AbstractContainerScreen#updateQuickCrafting` + `extractContents` (captures hover context)
 - [LegacyHotbarMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacyHotbarMixin.java) — `Hud#extractSlot` (hands the hotbar slot to `LegacyHighlightPainter`; its whole body is that one call)
 - [LegacyItemTooltipMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacyItemTooltipMixin.java) — `GuiGraphicsExtractor#setTooltipForNextFrame` (rewrites the tooltips that reach it, chat items among them: tooltip + gold border)

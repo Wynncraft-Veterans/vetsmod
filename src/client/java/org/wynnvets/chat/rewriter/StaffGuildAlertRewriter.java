@@ -10,7 +10,9 @@ import org.wynnvets.chat.ChatChannels;
 import org.wynnvets.chat.GuildChatLine;
 import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.MessageBodyFormatter;
+import org.wynnvets.extras.emotes.ExtrasEmotes;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
+import org.wynnvets.guild.GuildStateManager;
 
 /**
  * Rewrites incoming guild chat alerts from staff that begin with the double-bang marker.
@@ -82,7 +84,9 @@ public final class StaffGuildAlertRewriter {
                         .append(Component.literal(" ").setStyle(bodyStyle))
                         .append(buildAlertPill())
                         .append(Component.literal(": ").setStyle(bodyStyle))
-                        .append(MessageBodyFormatter.formatMessageBody(alertMessage, bodyStyle));
+                        .append(
+                                MessageBodyFormatter.formatMessageBody(
+                                        alertMessage, bodyStyle, ExtrasEmotes.applies()));
 
         LocalChatDispatch.dispatchToChat(body, SHOUT_PREFIX_STYLE);
         return true;
@@ -113,6 +117,8 @@ public final class StaffGuildAlertRewriter {
         }
 
         Style bodyStyle = boldBody ? ALERT_BODY_BOLD_STYLE : ALERT_BODY_STYLE;
+        // Any guild's staff can alert their own guild: only an alert in VETS' gets emotes.
+        boolean emotes = ExtrasEmotes.applies() && GuildStateManager.isVetsGuildChat();
 
         MutableComponent body =
                 Component.empty()
@@ -120,7 +126,9 @@ public final class StaffGuildAlertRewriter {
                         .append(Component.literal(" ").setStyle(bodyStyle))
                         .append(buildAlertPill())
                         .append(Component.literal(": ").setStyle(bodyStyle))
-                        .append(MessageBodyFormatter.formatMessageBody(alertMessage, bodyStyle));
+                        .append(
+                                MessageBodyFormatter.formatMessageBody(
+                                        alertMessage, bodyStyle, emotes));
 
         LocalChatDispatch.dispatchToChat(body, SHOUT_PREFIX_STYLE);
         return true;

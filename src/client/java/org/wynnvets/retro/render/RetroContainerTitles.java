@@ -341,7 +341,9 @@ public final class RetroContainerTitles {
      * <p><b>Deliberately wider than
      * {@link org.wynnvets.chat.PillCodec#isCustomGlyph(int) PillCodec.isCustomGlyph}.</b> On top
      * of {@code PRIVATE_USE} it drops {@code CONTROL}, {@code FORMAT}, {@code SURROGATE} and
-     * unassigned code points with no {@code > 0xFFFF} bound. A title is reduced to the text a
+     * unassigned code points with no plane bound, so it also drops what the canonical
+     * predicate keeps outside the BMP: unassigned code points in the planes Unicode allocates in,
+     * such as an emoji newer than the JDK. A title is reduced to the text a
      * player reads, and nothing downstream reads a code point, so anything invisible goes. Pinned
      * by {@code RetroContainerTitlesTest.glyphsFormattingCodesAndExtraSpacesAreStrippedFromText},
      * whose unassigned character inside the BMP is the case that discriminates the bound.</p>
