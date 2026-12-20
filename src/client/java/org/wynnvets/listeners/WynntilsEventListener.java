@@ -23,8 +23,8 @@ import net.minecraft.network.chat.HoverEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.api.V1ApiManager;
 import org.wynnvets.chat.LocalChatDispatch;
-import org.wynnvets.chat.OutboundDisplayHandler;
 import org.wynnvets.chat.PillCodec;
+import org.wynnvets.chat.spoiler.SpoilerCodec;
 import org.wynnvets.guild.GuildLifecycle;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
@@ -236,39 +236,15 @@ public final class WynntilsEventListener {
         VetsLogger.debug(
                 "onGuildChat trueUsername [{}] (displayName was [{}])", trueUsername, displayName);
 
-        // Bridge echo suppression: if this message was recently displayed by
-        // the outbound handler as a bridge message, skip it. isInternalDispatch
-        // covers only work that runs synchronously inside LocalChatDispatch's own
-        // sendSystemMessage call. A Wynntils build that replays a line on a
-        // later tick escapes it (Wynntils 4.0.2's chat page detector did this
-        // for multi-line lines while NPC-dialogue extraction was on). This
-        // catch-all comparison, which strips whitespace and glyph art
-        // (OutboundDisplayHandler.wasBridgeEcho), also covers any Wynncraft
-        // server echo of a bridge message.
-        if (OutboundDisplayHandler.wasBridgeEcho(messageContent)) {
-            VetsLogger.debug(
-                    "onGuildChat: bridge echo suppressed for [{}] [{}]",
-                    trueUsername,
-                    messageContent);
-            return;
-        }
-
         // Resolve the sender's rank: try hover text first, then pill glyph
         // decoding, and finally the Wynntils guild model for the current player.
         String rank = resolveRank(unwrapped, plain, trueUsername);
-        // Client-side dedup: normalise by stripping glyph art, so two copies of a line that differ
-        // only in PUA content collide. Only the first within the TTL is sent.
-        boolean hadItemPua = containsSupplementaryPua(messageContent);
-        String stripped = PillCodec.stripCustomGlyphs(messageContent).replaceAll("  +", " ").trim();
-        // A pure-PUA message strips to empty, producing a "{user}\0" fingerprint
-        // that (a) collides with every other pure-PUA share from the same user
-        // and (b) is a prefix of every non-PUA message from that user — the
-        // hadItemPua prefix check in wasSentRecently() would then swallow the
-        // next plain-text line.  Fall back to the raw payload to avoid both.
-        String normalizedMsg = stripped.isEmpty() ? messageContent : stripped;
-        if (wasSentRecently(trueUsername, normalizedMsg)) {
+        // Client-side dedup: only the first copy of a line within the TTL is sent.
+        if (wasSentRecently(trueUsername, messageContent)) {
             VetsLogger.debug(
-                    "onGuildChat: duplicate suppressed for [{}] [{}]", trueUsername, normalizedMsg);
+                    "onGuildChat: duplicate suppressed for [{}] [{}]",
+                    trueUsername,
+                    messageContent);
             return;
         }
 
@@ -284,7 +260,7 @@ public final class WynntilsEventListener {
                 repairedMessage);
 
         V1ApiManager.sendInbound("guild", rank, trueUsername, repairedMessage);
-        recordSentFingerprint(trueUsername, normalizedMsg, hadItemPua);
+        recordSentFingerprint(trueUsername, messageContent);
     }
 
     /**
@@ -464,12 +440,38 @@ public final class WynntilsEventListener {
 
     // ── Client-side dedup helpers ──────────────────────────────────────
 
-    private static boolean wasSentRecently(String username, String normalizedMsg) {
-        String truncated =
-                normalizedMsg.length() > DEDUP_FINGERPRINT_MAX_CHARS
-                        ? normalizedMsg.substring(0, DEDUP_FINGERPRINT_MAX_CHARS)
-                        : normalizedMsg;
-        String fp = username.toLowerCase(Locale.ROOT) + "\0" + truncated;
+    /**
+     * What two copies of one line have in common: the sender, and the message without whitespace
+     * or the glyph art {@link PillCodec#isCustomGlyph(int)} accepts, since line wrapping adds both.
+     *
+     * <p>Two kinds of private use are what was said, not art, and stay, or different lines would
+     * match and the later one would not be relayed: an encoded spoiler's block, without which
+     * every spoiler is {@code [Spoiler:]}, and the glyphs of a message that is nothing else, such
+     * as a shared item. Without those an item share would be a bare {@code "{user}\0"}, a prefix
+     * of every line from that user, and the prefix check in {@code wasSentRecently} would swallow
+     * the next one.</p>
+     */
+    private static String fingerprint(String username, String message) {
+        StringBuilder all = new StringBuilder(message.length());
+        StringBuilder said = new StringBuilder(message.length());
+        message.codePoints()
+                .filter(cp -> !Character.isWhitespace(cp))
+                .forEach(
+                        cp -> {
+                            all.appendCodePoint(cp);
+                            if (SpoilerCodec.isSpoilerCodePoint(cp)
+                                    || !PillCodec.isCustomGlyph(cp)) {
+                                said.appendCodePoint(cp);
+                            }
+                        });
+        StringBuilder key = said.isEmpty() ? all : said;
+        key.setLength(Math.min(key.length(), DEDUP_FINGERPRINT_MAX_CHARS));
+        return username.toLowerCase(Locale.ROOT) + "\0" + key;
+    }
+
+    // Package-private for unit tests. See WynntilsEventListenerTest.
+    static boolean wasSentRecently(String username, String message) {
+        String fp = fingerprint(username, message);
         synchronized (sentDedupLock) {
             long now = System.currentTimeMillis();
             pruneSentFingerprints(now);
@@ -487,13 +489,10 @@ public final class WynntilsEventListener {
         return false;
     }
 
-    private static void recordSentFingerprint(
-            String username, String normalizedMsg, boolean hadItemPua) {
-        String truncated =
-                normalizedMsg.length() > DEDUP_FINGERPRINT_MAX_CHARS
-                        ? normalizedMsg.substring(0, DEDUP_FINGERPRINT_MAX_CHARS)
-                        : normalizedMsg;
-        String fp = username.toLowerCase(Locale.ROOT) + "\0" + truncated;
+    // Package-private for unit tests. See WynntilsEventListenerTest.
+    static void recordSentFingerprint(String username, String message) {
+        String fp = fingerprint(username, message);
+        boolean hadItemPua = containsSupplementaryPua(message);
         synchronized (sentDedupLock) {
             long now = System.currentTimeMillis();
             pruneSentFingerprints(now);

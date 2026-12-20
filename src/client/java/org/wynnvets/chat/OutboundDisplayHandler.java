@@ -52,13 +52,9 @@ public final class OutboundDisplayHandler {
 
     private static final int MAX_PENDING_SELF_MESSAGES = 50;
     private static final long SELF_MESSAGE_TTL_MS = TimeUnit.SECONDS.toMillis(30);
-    private static final long DEDUP_WINDOW_MS = TimeUnit.SECONDS.toMillis(10);
 
     private static final Deque<PendingSelfMessage> pendingSelfMessages = new ArrayDeque<>();
     private static final Object pendingSelfLock = new Object();
-    private static final Deque<RecentBridgeMessage> recentBridgeMessages = new ArrayDeque<>();
-    private static final Object recentBridgeLock = new Object();
-    private static final int MAX_RECENT_BRIDGE_MESSAGES = 200;
 
     private static Consumer<JsonObject> registeredListener;
 
@@ -150,9 +146,6 @@ public final class OutboundDisplayHandler {
             pendingSelfMessages.clear();
         }
 
-        synchronized (recentBridgeLock) {
-            recentBridgeMessages.clear();
-        }
         synchronized (recentUuidLock) {
             recentUuids.clear();
         }
@@ -236,16 +229,6 @@ public final class OutboundDisplayHandler {
         // render WS-delivered guild chat ourselves.
         if (seenNatively(type, GuildStateManager.isReturners(), QueueStateManager.isInQueue())) {
             return;
-        }
-
-        // Record bridge messages for echo suppression in onGuildChat.
-        // isInternalDispatch covers only work that runs synchronously inside
-        // LocalChatDispatch's own sendSystemMessage call; a Wynntils build that
-        // replays a line on a later tick would escape it. Recording the
-        // message here lets onGuildChat catch such a replay, and any
-        // Wynncraft server echo of it.
-        if ("bridge".equals(type)) {
-            recordBridgeOutbound(message);
         }
 
         // Staff messages with a display of their own: an /encourage broadcast
@@ -366,83 +349,10 @@ public final class OutboundDisplayHandler {
         }
     }
 
-    // ── Bridge echo suppression ─────────────────────────────────────
-
-    /**
-     * Checks whether a guild-chat message is an echo of a recently displayed
-     * bridge outbound message.  Comparison strips whitespace and every
-     * codepoint {@link PillCodec#isCustomGlyph(int)} accepts, so that
-     * Wynncraft line-wrap artefacts (spaces injected at wrap points) do not
-     * prevent a match.
-     *
-     * @param message the guild-chat message text
-     *     {@link org.wynnvets.listeners.WynntilsEventListener#onGuildChat
-     *     WynntilsEventListener.onGuildChat} extracted from a Wynntils
-     *     guild-chat event
-     * @return true if the message matches a recent bridge outbound
-     */
-    public static boolean wasBridgeEcho(String message) {
-        if (message == null || message.isEmpty()) {
-            return false;
-        }
-        String normalized = normalizeBridgeDedup(message);
-        synchronized (recentBridgeLock) {
-            long now = System.currentTimeMillis();
-            pruneExpiredBridgeMessages(now);
-            for (RecentBridgeMessage recent : recentBridgeMessages) {
-                if (recent.normalizedMessage.equals(normalized)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static void recordBridgeOutbound(String message) {
-        if (message == null || message.isEmpty()) {
-            return;
-        }
-        String normalized = normalizeBridgeDedup(message);
-        synchronized (recentBridgeLock) {
-            long now = System.currentTimeMillis();
-            pruneExpiredBridgeMessages(now);
-            if (recentBridgeMessages.size() >= MAX_RECENT_BRIDGE_MESSAGES) {
-                recentBridgeMessages.pollFirst();
-            }
-            recentBridgeMessages.addLast(new RecentBridgeMessage(normalized, now));
-        }
-    }
-
     /** {@code text} with each run of white space, line breaks included, as one space. */
     // Package-private for unit tests. See OutboundDisplayHandlerTest.
     static String oneLine(String text) {
         return text.replaceAll("\\s+", " ").trim();
-    }
-
-    /**
-     * Normalizes a message for bridge echo dedup by stripping whitespace
-     * ({@link Character#isWhitespace(int)}) and every codepoint
-     * {@link PillCodec#isCustomGlyph(int)} classifies as resource-pack glyph
-     * art. This allows matching despite Wynncraft line-wrap spaces and PUA
-     * badge/pill differences.
-     */
-    private static String normalizeBridgeDedup(String text) {
-        StringBuilder sb = new StringBuilder();
-        PillCodec.stripCustomGlyphs(text)
-                .codePoints()
-                .filter(cp -> !Character.isWhitespace(cp))
-                .forEach(sb::appendCodePoint);
-        return sb.toString();
-    }
-
-    private static void pruneExpiredBridgeMessages(long nowMs) {
-        while (!recentBridgeMessages.isEmpty()) {
-            RecentBridgeMessage head = recentBridgeMessages.peekFirst();
-            if (head == null || nowMs - head.createdAtMs <= DEDUP_WINDOW_MS) {
-                return;
-            }
-            recentBridgeMessages.pollFirst();
-        }
     }
 
     private static final class PendingSelfMessage {
@@ -453,16 +363,6 @@ public final class OutboundDisplayHandler {
         PendingSelfMessage(String username, String message, long createdAtMs) {
             this.username = username;
             this.message = message;
-            this.createdAtMs = createdAtMs;
-        }
-    }
-
-    private static final class RecentBridgeMessage {
-        final String normalizedMessage;
-        final long createdAtMs;
-
-        RecentBridgeMessage(String normalizedMessage, long createdAtMs) {
-            this.normalizedMessage = normalizedMessage;
             this.createdAtMs = createdAtMs;
         }
     }

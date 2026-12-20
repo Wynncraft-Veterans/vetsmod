@@ -55,6 +55,21 @@ class SpoilerCodecTest {
     }
 
     @Test
+    void isSpoilerCodePoint_coversABlockAndNothingOutsideIt() {
+        // NUL and U+00FD are the ends of the direct range; the CJK character takes an escape.
+        String content = (char) 0 + "x" + (char) 0xFD + (char) 0x4E2D;
+        String encoded = SpoilerCodec.encodeSpoilers("||" + content + "||");
+        String block =
+                encoded.substring(
+                        SpoilerCodec.WRAPPER_PREFIX.length(),
+                        encoded.length() - SpoilerCodec.WRAPPER_SUFFIX.length());
+        assertEquals(2 + 3 + 4, block.length(), "two delimiters, three direct, one escape");
+        assertTrue(block.codePoints().allMatch(SpoilerCodec::isSpoilerCodePoint));
+        assertFalse(SpoilerCodec.isSpoilerCodePoint(0xF5FF), "the last emote stand-in");
+        assertFalse(SpoilerCodec.isSpoilerCodePoint(0xF701));
+    }
+
+    @Test
     void roundTrip_simpleAsciiSpoiler() {
         String original = "||hello||";
         assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));

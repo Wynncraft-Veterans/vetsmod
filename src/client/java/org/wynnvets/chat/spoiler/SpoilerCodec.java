@@ -83,6 +83,11 @@ public final class SpoilerCodec {
         return start >= 0 && text.indexOf(SPOILER_END, start + 1) > start;
     }
 
+    /** Whether {@code codePoint} is one an encoded spoiler block is written in. */
+    public static boolean isSpoilerCodePoint(int codePoint) {
+        return codePoint >= SPOILER_START && codePoint <= ESCAPE;
+    }
+
     /**
      * Replaces all {@code ||spoiler||} markers in a message with PUA-encoded form.
      * Returns the message unchanged if no markers are found.

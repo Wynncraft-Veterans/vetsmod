@@ -38,7 +38,7 @@ When you add, rename or delete a test, or change what it asserts, update its ent
 - [`org.wynnvets.guild`](#orgwynnvetsguild) — [`GuildCheckResultTest`](#guildcheckresulttest), [`GuildCheckerOwnerTest`](#guildcheckerownertest), [`RegistrationTierTest`](#registrationtiertest), [`ReturnersReauthTest`](#returnersreauthtest), [`StaffRankCheckerTest`](#staffrankcheckertest)
 - [`org.wynnvets.items`](#orgwynnvetsitems) — [`ItemDefinitionsTest`](#itemdefinitionstest), [`LegacyLoreTextTest`](#legacyloretexttest), [`LegacyTooltipRendererTest`](#legacytooltiprenderertest), [`ScreenshotLatchTest`](#screenshotlatchtest)
 - [`org.wynnvets.laurels`](#orgwynnvetslaurels) — [`LaurelCommandsTest`](#laurelcommandstest), [`LaurelMetricTest`](#laurelmetrictest), [`StreakCrawlTest`](#streakcrawltest)
-- [`org.wynnvets.listeners`](#orgwynnvetslisteners) — [`PartyRosterListenerTest`](#partyrosterlistenertest), [`RankChangeListenerTest`](#rankchangelistenertest), [`UrlWrapJoinerTest`](#urlwrapjoinertest)
+- [`org.wynnvets.listeners`](#orgwynnvetslisteners) — [`PartyRosterListenerTest`](#partyrosterlistenertest), [`RankChangeListenerTest`](#rankchangelistenertest), [`UrlWrapJoinerTest`](#urlwrapjoinertest), [`WynntilsEventListenerTest`](#wynntilseventlistenertest)
 - [`org.wynnvets.logging`](#orgwynnvetslogging) — [`VetsLoggerTest`](#vetsloggertest)
 - [`org.wynnvets.mwe.anni`](#orgwynnvetsmweanni) — [`AnniPartyReporterTest`](#annipartyreportertest)
 - [`org.wynnvets.mwe.anni.aggressive`](#orgwynnvetsmweanniaggressive) — [`GhostsPromptHandlerTest`](#ghostsprompthandlertest)
@@ -1175,6 +1175,9 @@ Test: [`SpoilerCodecTest.java`](../src/test/java/org/wynnvets/chat/spoiler/Spoil
   - `encodeSpoilers(plain)` equals `plain`, where `plain` is `"no markers here"`.
 - **`encodeSpoilers_wrapsContentWithVisiblePrefix`**: Encoding `"a ||x|| b"` gives the exact wire form, written numerically: the visible wrapper around U+F600, `x` encoded directly, and U+F601.
   - `SpoilerCodec.encodeSpoilers("a ||x|| b")` equals `"a [Spoiler: "` + U+F600 + U+F67A + U+F601 + `"] b"`, where U+F67A is U+F602 + 0x78 (`x`).
+- **`isSpoilerCodePoint_coversABlockAndNothingOutsideIt`**: Every codepoint of an encoded block is a spoiler codepoint. The content is U+0000, `x`, U+00FD (the ends of the direct range) and U+4E2D, which takes an escape.
+  - The block is 9 chars long: two delimiters, three direct, four for the escape.
+  - `isSpoilerCodePoint(0xF5FF)` and `isSpoilerCodePoint(0xF701)` are false.
 - **`roundTrip_simpleAsciiSpoiler`**: `"||hello||"` decodes back to itself after `encodeSpoilers` then `decodeToDiscord`.
   - `decodeToDiscord(encodeSpoilers("||hello||"))` equals `"||hello||"`.
 - **`roundTrip_multipleSpoilersPreservesSurroundingText`**: `"before ||a|| middle ||bb|| end"` round-trips unchanged, keeping the text between and around the blocks.
@@ -3371,6 +3374,16 @@ Test: [`UrlWrapJoinerTest.java`](../src/test/java/org/wynnvets/listeners/UrlWrap
 - **`nullInputsPassThrough`**: A null raw line returns the message; a null message returns null.
   - `join(null, "text")` equals `"text"`.
   - `join(raw, null)` is null.
+
+### `WynntilsEventListenerTest`
+
+Test: [`WynntilsEventListenerTest.java`](../src/test/java/org/wynnvets/listeners/WynntilsEventListenerTest.java) · Subject: [`WynntilsEventListener`](../src/client/java/org/wynnvets/listeners/WynntilsEventListener.java)
+
+`onGuildChat` relays each native guild line once: `recordSentFingerprint` remembers what a sender said and `wasSentRecently` asks whether the next line is a second copy of it. A line it wrongly matches is not relayed to Discord. The two are package-private. Their state is static, so each test has a sender of its own.
+
+- **`aCopyThatDiffersInWrappingIsNotSentAgain`**: A copy with a line break and U+E001 in it matches, whatever the case of the sender's name, and the same words from another sender do not.
+- **`twoSpoilersFromOneSenderAreTwoLines`**: After `||boss is at X||`, `||omw||` from the same sender does not match and the first spoiler does.
+- **`theLineAfterAnItemShareIsItsOwn`**: After an item share alone, plain text and another item from the same sender do not match, and the same item does.
 
 ## `org.wynnvets.logging`
 

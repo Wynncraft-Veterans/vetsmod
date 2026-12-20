@@ -180,11 +180,12 @@ left it alone. Unicode allocates only in planes 0 to 3 and 14 (its roadmap), and
 the JDK has no tables for planes 4 to 13, so there the answer is the same on
 every JDK and Unicode version.
 
-Six callers: `GuildChatLine.rankIndicatorEnd`,
+Seven callers: `GuildChatLine.rankIndicatorEnd`,
 `PillFormatter.containsCustomFontGlyph`, `UrlWrapJoiner.stripPrefix`, `SpoilerCodec`,
-`GradientTextBuilder` and `PillCodec.stripCustomGlyphs`, which strips them all
-(`WynntilsEventListener`, `ChatChannels`, `EncourageUpdateRewriter.stripWrapArtifacts`,
-`OutboundDisplayHandler.normalizeBridgeDedup`).
+`GradientTextBuilder`, `WynntilsEventListener.fingerprint`, which keeps an encoded
+spoiler's, and `PillCodec.stripCustomGlyphs`, which strips them all
+(`WynntilsEventListener.onGuildChat`, `ChatChannels`,
+`EncourageUpdateRewriter.stripWrapArtifacts`).
 
 vetsmod's own emote stand-ins, `U+F000–F5FF` in the `vetsmod:emoji` and `vetsmod:emote` fonts, are private use too, so `isCustomGlyph` is true for them. No caller above reads a line that holds one. The range, its hygiene rules and that check are owned by [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §11.
 

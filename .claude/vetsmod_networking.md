@@ -298,7 +298,7 @@ The key normalizer is one field applied at **both** ingest and lookup. That is t
 
 [ServerConnectionListener](../src/client/java/org/wynnvets/listeners/ServerConnectionListener.java)
 - Fabric `ClientPlayConnectionEvents.JOIN` → when `onWynncraft()` holds, connect WebSockets, run the pollers whose data is stale (`PollingService.pollStaleNow`) and register the outbound handler (Wynntils' `Managers.Connection` state is not `DISCONNECTED`: for a Wynncraft host it has already left `DISCONNECTED` when Fabric's join fires, and it stays out of it across a world transfer). That is all it does. On any other server, and in singleplayer, it does nothing, and the pollers skip every run; no socket connects at launch either, so the first Wynncraft join waits one connect and auth round trip for the anni snapshot and the staff state. Every hook uses the same test ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
-- Fabric `ClientPlayConnectionEvents.DISCONNECT` → reset guild state, reset `newTooltipStylesAvailable`, disconnect WebSockets, unregister the outbound handler, and clear `OutboundDisplayHandler`'s three dedup/suppression caches
+- Fabric `ClientPlayConnectionEvents.DISCONNECT` → reset guild state, reset `newTooltipStylesAvailable`, disconnect WebSockets, unregister the outbound handler, and clear `OutboundDisplayHandler`'s two dedup/suppression caches
 
 [WynntilsEventListener](../src/client/java/org/wynnvets/listeners/WynntilsEventListener.java):
 - `@SubscribeEvent WorldStateEvent` → on WORLD state, call `GuildLifecycle.onEnteredWorld()`
@@ -307,11 +307,10 @@ The key normalizer is one field applied at **both** ingest and lookup. That is t
   1. Extract username + message via `GUILD_CHAT_PATTERN` (`^\s*(.+?):\s+(.+)$`)
   2. Strip PUA badge glyphs
   3. Extract real username from hover ("X's real name is Y")
-  4. Bridge echo suppression
-  5. Resolve rank from hover → pill glyph decode → Wynntils guild model
-  6. Client-side dedup: fingerprint `username\0normalizedMsg`, 100-entry deque, 5s TTL
-  7. URL join: `UrlWrapJoiner.join(rawPlain, messageContent)` reads the line as it arrived, before Wynntils' unwrap. A break is a hard URL break (Wynncraft split a URL wider than a line in place) when the last token before the `\n` holds a URL (contains `http://` or `https://`, so `(https://…` counts, unless the bracket or quote before the scheme also closes at the token's end, as in `(https://…)`, which marks the URL complete) or continues a chain, no space precedes the `\n`, and the next line starts, after its wrap prefix, with a non-space; the fragments are glued in the unwrapped text, and a chain continues only while a fragment fills its line. A word wrap leaves the URL and the words after it alone. Known residue: a URL ending exactly at a wrap point where Wynncraft also dropped the space before the next word merges with that word
-  8. `V1ApiManager.sendInbound("guild", rank, username, message)`
+  4. Resolve rank from hover → pill glyph decode → Wynntils guild model
+  5. Client-side dedup: 100-entry deque, 5s TTL. The fingerprint is the sender and the message without whitespace or `PillCodec.isCustomGlyph` art; an encoded spoiler's block stays, and so do the glyphs of a message that is nothing else (an item share), or different lines would match and the later one would not be relayed
+  6. URL join: `UrlWrapJoiner.join(rawPlain, messageContent)` reads the line as it arrived, before Wynntils' unwrap. A break is a hard URL break (Wynncraft split a URL wider than a line in place) when the last token before the `\n` holds a URL (contains `http://` or `https://`, so `(https://…` counts, unless the bracket or quote before the scheme also closes at the token's end, as in `(https://…)`, which marks the URL complete) or continues a chain, no space precedes the `\n`, and the next line starts, after its wrap prefix, with a non-space; the fragments are glued in the unwrapped text, and a chain continues only while a fragment fills its line. A word wrap leaves the URL and the words after it alone. Known residue: a URL ending exactly at a wrap point where Wynncraft also dropped the space before the next word merges with that word
+  7. `V1ApiManager.sendInbound("guild", rank, username, message)`
 
 [LegacyHighlightEventListener](../src/client/java/org/wynnvets/listeners/LegacyHighlightEventListener.java):
 - `SlotRenderEvent.Pre` at `EventPriority.LOWEST` (runs AFTER Wynntils' `ItemHighlightFeature` at HIGH, overriding it)
@@ -330,7 +329,7 @@ The key normalizer is one field applied at **both** ingest and lookup. That is t
 **Outbound (WebSocket → user sees it):**
 1. Server pushes JSON via outbound WS
 2. `WsClient.handleText()` → `V1ApiManager` → `OutboundDisplayHandler.onOutboundMessage()`
-3. A `warning` frame goes to `WarningFrameRenderer` and skips the rest (it arrives only on an authenticated outbound socket, §1). Any other frame: display gates, UUID dedup (10s TTL), self-suppression (30s TTL); Returners' `guild` frames drop unless queued, and `bridge` frames are recorded (10s TTL) for `WynntilsEventListener`'s echo check, which runs there, not in this flow
+3. A `warning` frame goes to `WarningFrameRenderer` and skips the rest (it arrives only on an authenticated outbound socket, §1). Any other frame: display gates, UUID dedup (10s TTL), self-suppression (30s TTL); Returners' `guild` frames drop unless queued
 4. On a `guild` or `queue` frame, a staff `/encourage` broadcast goes to `EncourageUpdateRewriter` and a staff `‼` alert to `StaffGuildAlertRewriter`; otherwise `ChatUtils.sendHonouraryChatMessage()` (honourary-unlocked viewer) or `sendGuildChatMessage()` formats + displays
 
 ## 7.1 MWE/anni frames
