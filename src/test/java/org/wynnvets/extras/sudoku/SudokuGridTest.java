@@ -37,10 +37,8 @@ class SudokuGridTest {
 
     @Test
     void aPuzzleWithoutASolutionHasNone() {
-        assertNull(
-                solve(
-                        "110000000000000000000000000000000000000000000"
-                                + "000000000000000000000000000000000000"));
+        // The first row lacks only a 9, in its last cell, and the row below has that column's 9.
+        assertNull(solve("123456780" + "000000009" + "0".repeat(63)));
     }
 
     @Test

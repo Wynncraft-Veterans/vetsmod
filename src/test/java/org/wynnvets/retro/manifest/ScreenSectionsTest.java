@@ -20,13 +20,6 @@ import org.wynnvets.retro.manifest.ScreenSections.SlotValue;
 class ScreenSectionsTest {
 
     @Test
-    void aSlotFillFallbackIsTrueOrFalse() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> parse("slot_fills:\n  - {title: 'a', slots: all, fallback: 'yes'}\n"));
-    }
-
-    @Test
     void glyphTitlesAreKeyedByCodePointAndAMalformedOneFailsTheParse() {
         assertEquals(
                 Map.of(0xE006, "Merchant"),
@@ -145,7 +138,6 @@ class ScreenSectionsTest {
                         "{container: 'A', slots: some}",
                         "{container: 'A', slots: all, unless: '('}",
                         "{container: 'A', slots: ['4 5']}",
-                        "{container: 'A', slots: everything}",
                         "{container: 'A', row: [1]}",
                         "{container: 'A(', rows: [1]}",
                         "{container: 'A', except: [1]}",
@@ -156,7 +148,8 @@ class ScreenSectionsTest {
                         "{container: 'A', rows: [1], glass: grey}",
                         "{container: 'A', rows: [1], glass: tinted}",
                         "{container: 'A', rows: [1], glass: [gray]}",
-                        "{container: 'A', rows: [1], open: 'yes'}")) {
+                        "{container: 'A', rows: [1], open: 'yes'}",
+                        "{title: 'A', slots: all, fallback: 'yes'}")) {
             assertThrows(
                     IllegalArgumentException.class,
                     () -> parse("slot_fills:\n  - " + row + "\n"),

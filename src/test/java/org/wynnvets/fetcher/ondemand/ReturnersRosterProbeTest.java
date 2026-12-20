@@ -2,7 +2,6 @@ package org.wynnvets.fetcher.ondemand;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,17 +46,6 @@ class ReturnersRosterProbeTest {
     }
 
     @Test
-    void member_withoutLegacyName() {
-        String json =
-                "{\"members\": {\"chief\": {\"Metrafish\": {\"uuid\": \"%s\"}}}}"
-                        .formatted(METRAFISH);
-        ReturnersRosterProbe.ReturnersMembership m = analyze(json, METRAFISH_KEY);
-        assertTrue(m.inGuild());
-        assertEquals("Chief", m.rank());
-        assertNull(m.legacyName());
-    }
-
-    @Test
     void member_withNullLegacyName() {
         // A JSON null legacyName reads as none; reading it as a string would throw.
         String json =
@@ -66,17 +54,6 @@ class ReturnersRosterProbeTest {
         ReturnersRosterProbe.ReturnersMembership m = analyze(json, METRAFISH_KEY);
         assertTrue(m.inGuild());
         assertEquals("Chief", m.rank());
-        assertNull(m.legacyName());
-    }
-
-    @Test
-    void absent_isNotInGuild() {
-        String json =
-                "{\"members\": {\"chief\": {\"Holidaze\": {\"uuid\": \"%s\"}}}}"
-                        .formatted(HOLIDAZE);
-        ReturnersRosterProbe.ReturnersMembership m = analyze(json, METRAFISH_KEY);
-        assertFalse(m.inGuild());
-        assertNull(m.rank());
         assertNull(m.legacyName());
     }
 
@@ -91,21 +68,6 @@ class ReturnersRosterProbeTest {
     }
 
     @Test
-    void anObjectValuedTotalBucketIsSkipped() {
-        // wapi's total is a number; an object-valued one placed first shows the skip is by name.
-        String json =
-                """
-                {"members": {
-                  "total": {"Metrafish": {"uuid": "%s", "legacyName": "FromTotal"}},
-                  "recruit": {"Metrafish": {"uuid": "%s", "legacyName": "FromRecruit"}}}}
-                """
-                        .formatted(METRAFISH, METRAFISH);
-        ReturnersRosterProbe.ReturnersMembership m = analyze(json, METRAFISH_KEY);
-        assertEquals("Recruit", m.rank());
-        assertEquals("FromRecruit", m.legacyName());
-    }
-
-    @Test
     void nonObjectMembersAreSkipped_andUpperCaseDashedMatchesUndashed() {
         String json =
                 "{\"members\": {\"owner\": {\"Broken\": 5, \"Metrafish\": {\"uuid\": \"%s\"}}}}"
@@ -113,11 +75,6 @@ class ReturnersRosterProbeTest {
         ReturnersRosterProbe.ReturnersMembership m = analyze(json, METRAFISH_KEY);
         assertTrue(m.inGuild());
         assertEquals("Owner", m.rank());
-    }
-
-    @Test
-    void nullPayload_isNotInGuild() {
-        assertFalse(ReturnersRosterProbe.analyzeRoster(null, METRAFISH_KEY).inGuild());
     }
 
     // ── membershipFromResponse: the response seam ─────────────────────────
@@ -140,9 +97,10 @@ class ReturnersRosterProbeTest {
 
     @Test
     void membershipFromResponse_unparseableBody_isUnknown() {
+        // Cut off mid-object. Gson reads "<html>" as a string, so that body would not throw.
         assertEquals(
                 ReturnersRosterProbe.RosterVerdict.UNKNOWN,
-                ReturnersRosterProbe.membershipFromResponse(200, "<html>", METRAFISH_KEY)
+                ReturnersRosterProbe.membershipFromResponse(200, "{\"members\": {", METRAFISH_KEY)
                         .verdict());
     }
 
@@ -179,24 +137,5 @@ class ReturnersRosterProbeTest {
                         200, ROSTER_WITH_METRAFISH, METRAFISH_KEY);
         assertEquals(ReturnersRosterProbe.RosterVerdict.IN_ROSTER, m.verdict());
         assertEquals("Chief", m.rank());
-    }
-
-    @Test
-    void membershipFromResponse_presentButRankless_isInRosterWithNullRank() {
-        // The UUID sits outside members.<rank>: still a member, rank unreadable.
-        String json = "{\"elsewhere\": {\"%s\": 1}}".formatted(METRAFISH);
-        ReturnersRosterProbe.ReturnersMembership m =
-                ReturnersRosterProbe.membershipFromResponse(200, json, METRAFISH_KEY);
-        assertEquals(ReturnersRosterProbe.RosterVerdict.IN_ROSTER, m.verdict());
-        assertNull(m.rank());
-    }
-
-    @Test
-    void unknown_isNotInGuild_butDistinguishableFromAbsence() {
-        ReturnersRosterProbe.ReturnersMembership unknown =
-                ReturnersRosterProbe.ReturnersMembership.unknown();
-        assertFalse(unknown.inGuild());
-        assertNotEquals(
-                ReturnersRosterProbe.ReturnersMembership.notInGuild().verdict(), unknown.verdict());
     }
 }

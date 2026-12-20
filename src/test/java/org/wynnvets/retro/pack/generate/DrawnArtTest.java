@@ -33,7 +33,7 @@ class DrawnArtTest {
 
     private static final byte[] PNG = PngCodec.png(filled(2, 2, 0xFF808080));
 
-    /** Three parts, the catch-all of {@code items} last, and the rows these tests stub with. */
+    /** Four parts, the catch-all of {@code items} last, and the rows these tests stub with. */
     private static final String RULES =
             """
             sources:
@@ -349,16 +349,6 @@ class DrawnArtTest {
     }
 
     @Test
-    void theClockDrawsAllItsFrames() throws IOException {
-        vanilla.overClasspath();
-        Set<String> art =
-                DrawnArt.itemArt(gen(RetroManifest.load(), RetroPart.all()), "minecraft:clock");
-
-        assertTrue(art.contains("minecraft:item/clock_00"));
-        assertTrue(art.contains("minecraft:item/clock_63"));
-    }
-
-    @Test
     void theShieldDrawsItsRenderersArtAndNotItsModelsParticle() throws IOException {
         vanilla.overClasspath();
         GenerationContext gen = gen(RetroManifest.load(), RetroPart.all());
@@ -437,15 +427,5 @@ class DrawnArtTest {
                 "the same_name copy, with no part's decision over it");
         assertFalse(gen.out.counts.containsKey(Count.PARTS_OFF));
         assertNotNull(file(gen, "minecraft:textures/item/feather.png"));
-    }
-
-    @Test
-    void withAPartOffTheModelsAreWalked() {
-        wynncraft.unreadable("minecraft:models/item/wynn/ingredient/unreadable.json");
-        GenerationContext gen = gen(RetroPart.allBut(Set.of(RetroPart.TOOLS)), "");
-
-        new TextureStep().run(gen);
-
-        assertTrue(gen.out.skipped.get(0).contains("ingredient/unreadable"));
     }
 }

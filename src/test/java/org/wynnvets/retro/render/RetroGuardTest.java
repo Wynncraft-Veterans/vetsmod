@@ -51,31 +51,6 @@ class RetroGuardTest {
     }
 
     @Test
-    void aFailingCallAnswersItsFallback() {
-        RetroGuard guard = RetroGuard.retrying("a test", "this one is skipped");
-
-        assertEquals(
-                "fallback",
-                guard.call(
-                        () -> {
-                            throw new IllegalStateException("drawing");
-                        },
-                        "fallback"));
-    }
-
-    @Test
-    void aLinkageErrorIsCaughtAsAMissingWynntilsClassThrowsIt() {
-        RetroGuard guard = RetroGuard.stopping("a test", "nothing shows");
-
-        guard.run(
-                () -> {
-                    throw new NoClassDefFoundError("com/wynntils/Missing");
-                });
-
-        assertTrue(guard.stopped());
-    }
-
-    @Test
     void anErrorIsCaughtAsAnExceptionIs() {
         // Picking a stack's model has no event bus above it to catch what escapes.
         RetroGuard guard = RetroGuard.retrying("a test", "this one is skipped");

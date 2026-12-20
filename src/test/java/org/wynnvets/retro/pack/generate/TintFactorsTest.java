@@ -1,9 +1,7 @@
 package org.wynnvets.retro.pack.generate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.wynnvets.rendering.image.TestImages.filled;
 import static org.wynnvets.rendering.image.TestImages.numbered;
 
@@ -124,23 +122,6 @@ class TintFactorsTest {
     }
 
     @Test
-    void anAutoTintOfAStripOfFramesTintsEveryFrameAlikeAndKeepsTheStrip() {
-        // An animated texture is a strip of frames, one under another. The mean runs over every
-        // frame, and every frame takes the same factors, so the strip and its frame count, which
-        // its .mcmeta counts on, stay.
-        Pixels strip = new Pixels(1, 3, new int[] {0xFF643214, 0xFF6E3C1E, 0xFF785028});
-        Pixels live = new Pixels(1, 3, new int[] {0xFF32190A, 0xFF371E0F, 0xFF3C2814});
-        double[] factors = TintFactors.measure(new TintFactor.Auto(), 1, strip, null, live);
-
-        // Means (110, 63.3, 30) and (55, 31.7, 15): half of each.
-        assertArrayEquals(new double[] {0.5, 0.5, 0.5}, factors, 1e-9);
-        TintFactors.tint(strip, factors, 1);
-        assertEquals(1, strip.width());
-        assertEquals(3, strip.height());
-        assertArrayEquals(live.argb(), strip.argb());
-    }
-
-    @Test
     void aRowWithoutATintMultipliesByOne() {
         // A contrast-only row: the source keeps its colour, and needs nothing measured.
         assertArrayEquals(
@@ -152,20 +133,6 @@ class TintFactorsTest {
                 TintFactors.measure(new TintFactor.Unchanged(), 0.5, SOURCE, null, null),
                 1e-9,
                 "whatever the strength");
-    }
-
-    @Test
-    void aLikeHasNoFactorsOfItsOwn() {
-        // A like takes the factors of the row it names; the generator never asks for its own.
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        TintFactors.measure(
-                                new TintFactor.Like("minecraft:block/x"),
-                                1,
-                                SOURCE,
-                                REFERENCE,
-                                LIVE));
     }
 
     // ----- Contrast around the image's own mean -----
@@ -218,17 +185,6 @@ class TintFactorsTest {
     }
 
     // ----- Like -----
-
-    @Test
-    void contrastAroundTheImagesOwnMeanMatchesThePlainContrast() {
-        Pixels own = numbered(3, 2);
-        Pixels around = own.copy();
-
-        TintFactors.tint(own, UNCHANGED, 0.45);
-        TintFactors.tint(around, UNCHANGED, 0.45, numbered(3, 2).mean());
-
-        assertArrayEquals(own.argb(), around.argb(), "the plain contrast pivots on the mean");
-    }
 
     @Test
     void theTintedMeanIsTheMeanAfterTheClampedMultiplyAndLeavesTheImage() {

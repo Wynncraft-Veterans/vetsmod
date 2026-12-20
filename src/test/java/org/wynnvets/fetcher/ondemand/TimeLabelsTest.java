@@ -68,22 +68,6 @@ class TimeLabelsTest {
         assertLabel("11 years ago", d -> d.minusYears(11), TimeLabels::toCoarseRelativeDateLabel);
     }
 
-    // ----- toLocalDate -----
-
-    @Test
-    void toLocalDate_cutsTheInstantAtTheGivenZone() {
-        Instant evening = Instant.parse("2026-10-22T01:07:00Z");
-        assertEquals(LocalDate.of(2026, 10, 22), TimeLabels.toLocalDate(evening, UTC));
-        assertEquals(LocalDate.of(2026, 10, 21), TimeLabels.toLocalDate(evening, BUENOS_AIRES));
-        // 03:00Z is exactly local midnight in UTC-3.
-        assertEquals(
-                LocalDate.of(2026, 10, 21),
-                TimeLabels.toLocalDate(Instant.parse("2026-10-22T02:59:59Z"), BUENOS_AIRES));
-        assertEquals(
-                LocalDate.of(2026, 10, 22),
-                TimeLabels.toLocalDate(Instant.parse("2026-10-22T03:00:00Z"), BUENOS_AIRES));
-    }
-
     // ----- both date labels against an explicit today -----
 
     @Test

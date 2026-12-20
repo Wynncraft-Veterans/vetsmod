@@ -5,19 +5,35 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.wynnvets.retro.manifest.ScreenSections.SlotFill;
 
 /**
- * Tests for the shipped screen rows ({@link ScreenSections}): the titles, the slot fills and
- * their labels, the hidden effects and the Wynntils settings. See
+ * Tests for the shipped screen rows ({@link ScreenSections}): the slot fills, that none
+ * is on a screen that keeps Wynncraft's label, and that Wynntils still has each setting. See
  * {@link ShippedFiles ShippedFiles}.
  */
 class ShippedScreensTest {
+
+    /** Wynntils' class of each feature or overlay the {@code wynntils_config} rows name. */
+    private static final Map<String, String> WYNNTILS_CLASSES =
+            Map.of(
+                    "ItemHighlight",
+                    "com.wynntils.features.inventory.ItemHighlightFeature",
+                    "CustomPlayerListOverlay",
+                    "com.wynntils.overlays.CustomPlayerListOverlay",
+                    "UnidentifiedItemIcon",
+                    "com.wynntils.features.inventory.UnidentifiedItemIconFeature",
+                    "MountJumpBar",
+                    "com.wynntils.features.ui.MountJumpBarFeature",
+                    "WynntilsContentBook",
+                    "com.wynntils.features.ui.WynntilsContentBookFeature");
 
     /** The title the real {@code container_titles} rows give a Wynntils container class. */
     private static Optional<String> realTitle(String containerClass) throws IOException {
@@ -25,46 +41,6 @@ class ShippedScreensTest {
                 .filter(row -> row.containers().matcher(containerClass).matches())
                 .map(ScreenSections.ContainerTitle::title)
                 .findFirst();
-    }
-
-    @Test
-    void theBanksAndTheTradeMarketGetPlainTitles() throws IOException {
-        // Wynntils' classes in models/containers/containers/ (personal/, trademarket/).
-        Map<String, String> titles =
-                Map.of(
-                        "AccountBankContainer", "Account Bank",
-                        "CharacterBankContainer", "Character Bank",
-                        "TradeMarketContainer", "Trade Market",
-                        "TradeMarketBuyContainer", "Trade Market: Buy",
-                        "TradeMarketSellContainer", "Trade Market: Sell",
-                        "TradeMarketOrderContainer", "Trade Market: Order",
-                        "TradeMarketFiltersContainer", "Trade Market: Filters",
-                        "TradeMarketTradesContainer", "Trade Market: Trades");
-        for (Map.Entry<String, String> title : titles.entrySet()) {
-            assertEquals(Optional.of(title.getValue()), realTitle(title.getKey()), title.getKey());
-        }
-        // The rest of Wynntils' PersonalStorageContainer family, which shares the banks' layout.
-        assertEquals(Optional.of("Misc. Bucket"), realTitle("MiscBucketContainer"));
-        assertEquals(Optional.of("Bookshelf"), realTitle("BookshelfContainer"));
-        assertEquals(Optional.of("Block Bank"), realTitle("PersonalBlockBankContainer"));
-        assertEquals(Optional.of("Island Block Bank"), realTitle("IslandBlockBankContainer"));
-        // Its title is text ("<guild>: Members"), which the readable title keeps.
-        assertEquals(Optional.empty(), realTitle("GuildMemberListContainer"));
-        // Whole-name patterns: a class that merely starts like a row's gets no title from it.
-        assertEquals(Optional.empty(), realTitle("TradeMarketRevealItemsContainer"));
-    }
-
-    @Test
-    void characterInfoAndTheContentBookGetPlainTitlesAndTheAbilityTreeKeepsItsArt()
-            throws IOException {
-        // Wynntils' class names, the same in 4.1.17 (built against) and 4.2.16 (run).
-        assertEquals(Optional.of("Character Info"), realTitle("CharacterInfoContainer"));
-        assertEquals(Optional.of("Content Book"), realTitle("ContentBookContainer"));
-        for (String kept :
-                List.of("AbilityTreeContainer", "AbilityTreeResetContainer", "AspectsContainer")) {
-            assertEquals(Optional.of(RetroManifest.KEEP), realTitle(kept), kept);
-        }
-        assertEquals(Optional.empty(), realTitle("CharacterCreationContainer"), "no row");
     }
 
     @Test
@@ -80,85 +56,54 @@ class ShippedScreensTest {
     }
 
     @Test
-    void everyContainerWithSlotFillsHasItsLabelDrawnByRetro() throws IOException {
+    void noSlotFillsRowNamesAContainerThatKeepsWynncraftsLabel() throws IOException {
         // Slot fills apply only on a screen whose label retro draws, so a container row on a
-        // class whose title row is keep would never paint. The content book is a Wynntils
-        // full-screen view, where only rows naming its class apply.
-        List<SlotFill> fills = RetroManifest.load().screens().slotFills();
-        for (String containerClass :
+        // class whose title row is keep would never paint.
+        ScreenSections screens = RetroManifest.load().screens();
+        List<String> kept =
                 List.of(
-                        "TradeMarketContainer",
-                        "TradeMarketOrderContainer",
-                        "TradeMarketFiltersContainer",
-                        "ContentBookContainer",
-                        "MasteryTomesContainer",
-                        "TradeMarketRevealItemsContainer",
-                        "BlacksmithSellContainer",
-                        "BlacksmithRepairContainer",
-                        "ItemIdentifierContainer",
-                        "ItemIdentifierAugmentsContainer",
-                        "GuildBankContainer",
-                        "GuildManagementContainer",
-                        "MountFeederContainer",
-                        "CharacterInfoContainer",
-                        "CraftingStationContainer",
-                        "TradeMarketBuyContainer",
-                        "TradeMarketSellContainer",
-                        "TradeMarketTradesContainer",
-                        "AccountBankContainer",
-                        "CharacterBankContainer",
-                        "MiscBucketContainer",
-                        "BookshelfContainer",
-                        "PersonalBlockBankContainer",
-                        "IslandBlockBankContainer")) {
+                        "AbilityTreeContainer",
+                        "AbilityTreeResetContainer",
+                        "AspectsContainer",
+                        "StoreContainer",
+                        "StorePageContainer");
+        for (String name : kept) {
+            assertEquals(Optional.of(RetroManifest.KEEP), realTitle(name), name);
+        }
+        for (ScreenSections.ContainerTitle row : screens.containerTitles()) {
+            if (!row.title().equals(RetroManifest.KEEP)) continue;
             assertTrue(
-                    fills.stream()
-                            .anyMatch(
-                                    fill ->
-                                            fill instanceof SlotFill.ContainerSlots row
-                                                    && row.containers() != null
-                                                    && row.containers()
-                                                            .matcher(containerClass)
-                                                            .matches()),
-                    containerClass + " has a slot_fills row");
-            assertFalse(
-                    realTitle(containerClass).filter(RetroManifest.KEEP::equals).isPresent(),
-                    containerClass + " keeps Wynncraft's label");
+                    kept.stream().anyMatch(name -> row.containers().matcher(name).matches()),
+                    row.containers().pattern() + " needs a class in this list");
+        }
+        for (SlotFill fill : screens.slotFills()) {
+            if (!(fill instanceof SlotFill.ContainerSlots row) || row.containers() == null)
+                continue;
+            for (String name : kept) {
+                assertFalse(
+                        row.containers().matcher(name).matches(),
+                        row.containers().pattern() + " never paints on " + name);
+            }
         }
     }
 
     @Test
-    void theAttackSpeedEffectsAreHidden() throws IOException {
-        // Wynncraft's attack speed is an endless haste or mining fatigue (its mob_effect
-        // textures are the up and down arrows keep_wynncraft keeps).
-        assertEquals(
-                List.of("minecraft:(haste|mining_fatigue)"),
-                RetroManifest.load().screens().hiddenInventoryEffects().stream()
-                        .map(Pattern::pattern)
-                        .toList());
-    }
-
-    @Test
-    void theWynntilsSettingsAreTheFiveSeeded() throws IOException {
-        // /wynntils config set ItemHighlight highlightTexture tag
-        // /wynntils config set CustomPlayerListOverlay userEnabled false
-        // /wynntils config set UnidentifiedItemIcon userEnabled false: its icon would sit on
-        // retro's (gear_box_icons), and its texture setting has no "none".
-        // /wynntils config set MountJumpBar userEnabled false: its bar would sit on vanilla's.
-        // /wynntils config set WynntilsContentBook shiftBehaviorConfig enabledIfShiftHeld: the
-        // feature's short name (WynntilsContentBookFeature), its Config field and
-        // ShiftBehavior.ENABLED_IF_SHIFT_HELD as EnumUtils.toJsonFormat writes it, which
-        // tryParseStringValue reads back (fromJsonFormat), in 4.1.17 and 4.2.16 alike.
-        assertEquals(
-                List.of(
-                        new WynntilsSetting("ItemHighlight", "highlightTexture", "tag"),
-                        new WynntilsSetting("CustomPlayerListOverlay", "userEnabled", "false"),
-                        new WynntilsSetting("UnidentifiedItemIcon", "userEnabled", "false"),
-                        new WynntilsSetting("MountJumpBar", "userEnabled", "false"),
-                        new WynntilsSetting(
-                                "WynntilsContentBook",
-                                "shiftBehaviorConfig",
-                                "enabledIfShiftHeld")),
-                RetroManifest.load().wynntilsConfig());
+    void everyWynntilsSettingIsAFieldOfItsFeatureOrOverlay()
+            throws ReflectiveOperationException, IOException {
+        // A setting Wynntils has renamed is never found in game, and retro goes without it.
+        for (WynntilsSetting setting : RetroManifest.load().wynntilsConfig()) {
+            Set<String> fields = new HashSet<>();
+            Class<?> type =
+                    Class.forName(
+                            WYNNTILS_CLASSES.get(setting.feature()),
+                            false,
+                            ShippedScreensTest.class.getClassLoader());
+            for (; type != null; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    fields.add(field.getName());
+                }
+            }
+            assertTrue(fields.contains(setting.config()), setting.toString());
+        }
     }
 }

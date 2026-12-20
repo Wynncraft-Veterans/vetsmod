@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +45,8 @@ class PngCodecTest {
 
     @Test
     void pngSizeReadsTheHeaderAlone() throws IOException {
-        assertArrayEquals(new int[] {5, 7}, PngCodec.pngSize(PngCodec.png(Pixels.blank(5, 7))));
+        byte[] header = Arrays.copyOf(PngCodec.png(Pixels.blank(5, 7)), 24);
+        assertArrayEquals(new int[] {5, 7}, PngCodec.pngSize(header));
         assertThrows(IOException.class, () -> PngCodec.pngSize(new byte[30]));
         assertThrows(IOException.class, () -> PngCodec.pngSize(new byte[] {(byte) 0x89, 'P'}));
     }

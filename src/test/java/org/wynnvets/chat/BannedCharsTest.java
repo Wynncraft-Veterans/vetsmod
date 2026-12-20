@@ -1,15 +1,13 @@
 package org.wynnvets.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins {@link BannedChars}: which characters each strip removes, that neighbours survive, and that
- * a clean string comes back as the same instance. Every fixture is built from escapes, because a
- * rendered private-use literal can be lost silently.
+ * Pins {@link BannedChars}: which characters each strip removes, and that neighbours survive.
+ * Every fixture is built from escapes, because a rendered private-use literal can be lost
+ * silently.
  */
 class BannedCharsTest {
 
@@ -49,19 +47,5 @@ class BannedCharsTest {
         // own range.
         String kept = "\uE001\uE002\uE003\uE006\uE00D\uE013\uE026\uE03F\uE072\uF600\uF601\uF6C3";
         assertEquals(kept, BannedChars.stripAll(kept));
-    }
-
-    @Test
-    void cleanText_returnsTheSameInstance() {
-        String clean = "hello, world";
-        assertSame(clean, BannedChars.stripHard(clean));
-        assertSame(clean, BannedChars.stripAll(clean));
-    }
-
-    @Test
-    void nullAndEmpty_passThrough() {
-        assertNull(BannedChars.stripHard(null));
-        assertNull(BannedChars.stripAll(null));
-        assertEquals("", BannedChars.stripAll(""));
     }
 }

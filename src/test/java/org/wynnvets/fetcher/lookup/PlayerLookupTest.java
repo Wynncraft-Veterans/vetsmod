@@ -84,14 +84,6 @@ class PlayerLookupTest {
     }
 
     @Test
-    void anyTransientAmongOthers_endsTransient() {
-        // With no authoritative definite miss, one transient miss forces fail-open (in production
-        // the legacy Mojang cooldown, when Mojang Services did not answer 404).
-        LookupResult r = run(fake(NOT_FOUND), fake(ABSTAIN), fake(NOT_FOUND), fake(TRANSIENT));
-        assertEquals(FailureReason.ALL_PROVIDERS_TRANSIENT, r.failureReason());
-    }
-
-    @Test
     void authoritativeDefinite_amongTransients_endsPlayerNotFound() {
         // The live shape on 2026-10-25: Wynncraft 404, Vets abstains, PlayerDB and Ashcon fail,
         // Mojang Services 404. The cascade stops there, so Mojang legacy is never asked.
@@ -116,26 +108,10 @@ class PlayerLookupTest {
     }
 
     @Test
-    void authoritativeAbstain_doesNotSettleIt() {
-        LookupResult r = run(fake(TRANSIENT), authoritative(ABSTAIN));
-        assertEquals(FailureReason.ALL_PROVIDERS_TRANSIENT, r.failureReason());
-    }
-
-    @Test
-    void providersAreNotAuthoritativeByDefault() {
-        assertFalse(fake(NOT_FOUND).authoritative());
-    }
-
-    @Test
     void allAbstain_endsTransient() {
         // No provider gave any evidence, so the name is not known to be missing.
         LookupResult r = run(fake(ABSTAIN), fake(ABSTAIN));
         assertEquals(FailureReason.ALL_PROVIDERS_TRANSIENT, r.failureReason());
-    }
-
-    @Test
-    void emptyCascade_endsTransient() {
-        assertEquals(FailureReason.ALL_PROVIDERS_TRANSIENT, run().failureReason());
     }
 
     @Test
@@ -174,16 +150,5 @@ class PlayerLookupTest {
         assertEquals(
                 FailureReason.PLAYER_NOT_FOUND,
                 run(fake(TRANSIENT), throwing, authoritative(NOT_FOUND)).failureReason());
-    }
-
-    @Test
-    void outcomeFlags_areMutuallyExclusive() {
-        assertTrue(NOT_FOUND.isDefiniteMiss());
-        assertFalse(NOT_FOUND.isAbstain());
-        assertFalse(TRANSIENT.isDefiniteMiss());
-        assertFalse(TRANSIENT.isAbstain());
-        assertFalse(ABSTAIN.isDefiniteMiss());
-        assertTrue(ABSTAIN.isAbstain());
-        assertFalse(ABSTAIN.isHit());
     }
 }

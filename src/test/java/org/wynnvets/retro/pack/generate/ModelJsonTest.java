@@ -9,43 +9,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link ModelJson}: each file's exact text, as Minecraft's loaders read it, and what a
- * model's file names and draws.
+ * Tests for {@link ModelJson}'s reading: what a model's file names and draws. The files it writes
+ * are pinned by {@link GenerationStepsTest}.
  */
 class ModelJsonTest {
-
-    private static String text(byte[] file) {
-        return new String(file, StandardCharsets.UTF_8);
-    }
-
-    @Test
-    void aParentOnlyModelNamesItsParentAndNothingElse() {
-        assertEquals(
-                "{\"parent\":\"minecraft:item/egg\"}",
-                text(ModelJson.parentOnly("minecraft:item/egg")));
-    }
-
-    @Test
-    void aModelWithATextureFillsItsParentsSlot() {
-        assertEquals(
-                "{\"parent\":\"vetsmod:item/p\",\"textures\":{\"art\":\"minecraft:item/stick\"}}",
-                text(ModelJson.withTexture("vetsmod:item/p", "art", "minecraft:item/stick")));
-    }
-
-    @Test
-    void aGeneratedItemIsFlatOverItsLayerZero() {
-        assertEquals(
-                "{\"parent\":\"minecraft:item/generated\","
-                        + "\"textures\":{\"layer0\":\"vetsmod:item/a\"}}",
-                text(ModelJson.generatedItem("vetsmod:item/a")));
-    }
-
-    @Test
-    void anItemDefinitionDrawsItsModel() {
-        assertEquals(
-                "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"vetsmod:item/a\"}}",
-                text(ModelJson.itemDefinition("vetsmod:item/a")));
-    }
 
     @Test
     void aModelsFileNamesItsSlotsAndItsParent() {

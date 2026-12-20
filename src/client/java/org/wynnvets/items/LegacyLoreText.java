@@ -47,6 +47,7 @@ final class LegacyLoreText {
      * label's spaces. A line that is not a boxed header decodes to whatever stray glyphs it
      * holds, so callers check the font as well.
      */
+    // Package-private for unit tests. See LegacyLoreTextTest.
     static String decodeBoxLabel(String lineText) {
         return decodeLetters(lineText, BOX_FOREGROUND_A);
     }
@@ -75,6 +76,7 @@ final class LegacyLoreText {
      * dropped. The same code points are other glyphs in other fonts (the {@code banner/box}
      * fill run uses them too), so callers pass only the text drawn in {@code banner/ribbon}.
      */
+    // Package-private for unit tests. See LegacyLoreTextTest.
     static String decodeRibbonLabel(String ribbonText) {
         return decodeLetters(ribbonText, RIBBON_A);
     }

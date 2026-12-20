@@ -288,8 +288,7 @@ public final class LaurelCommands {
      *
      * @param ack unused: a clear has nothing to report
      */
-    // Package-private for unit tests. See LaurelCommandsTest.
-    static List<Component> returnClearLines(JsonObject ack) {
+    private static List<Component> returnClearLines(JsonObject ack) {
         return List.of(line(ChatFormatting.GREEN, "Return podium cleared."));
     }
 

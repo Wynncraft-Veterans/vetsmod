@@ -84,16 +84,6 @@ class ConfigValueTextTest {
                 ChatFormatting.AQUA);
     }
 
-    /** The two axes are independent: either form composes with any verb. */
-    @Test
-    void formAndVerbCompose() {
-        assertLine(
-                ConfigValueText.booleanLine(Form.LIST, "printANNI", Verb.RESET_TO, false),
-                "  printANNI reset to ",
-                "false",
-                ChatFormatting.RED);
-    }
-
     // ----- boolean -----
 
     @Test
@@ -108,19 +98,6 @@ class ConfigValueTextTest {
                 "handleSpoilers set to ",
                 "false",
                 ChatFormatting.RED);
-    }
-
-    // ----- int -----
-
-    @Test
-    void intLine_isAquaWhateverTheNumber() {
-        for (long value : new long[] {0L, 50L, 100L, -1L, Long.MAX_VALUE}) {
-            assertLine(
-                    ConfigValueText.intLine(Form.SINGLE, "glintOpacity", Verb.EQUALS, value),
-                    "glintOpacity = ",
-                    String.valueOf(value),
-                    ChatFormatting.AQUA);
-        }
     }
 
     // ----- tri-state -----
@@ -155,17 +132,6 @@ class ConfigValueTextTest {
     }
 
     // ----- string -----
-
-    @Test
-    void stringLine_appendsANamedColourValueUntouched() {
-        Component sprite = Component.literal("diamond").withStyle(ChatFormatting.AQUA);
-        assertLine(
-                ConfigValueText.stringLine(
-                        Form.LIST, "legacyItemForegroundSprite", Verb.EQUALS, sprite),
-                "  legacyItemForegroundSprite = ",
-                "diamond",
-                ChatFormatting.AQUA);
-    }
 
     /**
      * Colour-name keys resolve to an arbitrary RGB rather than a

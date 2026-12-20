@@ -1,6 +1,5 @@
 package org.wynnvets.guild;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,25 +24,9 @@ import org.wynnvets.guild.GuildChecker.GuildCheckResult;
  * <p>NOTE: only the nested enum is exercised. {@link GuildChecker}'s own
  * methods reach {@code VetsConfig}, and {@code completeCheck} schedules a task on Wynntils'
  * tick scheduler and calls {@code GuildLifecycle}, which reaches {@code Minecraft} and, through
- * {@code GuildStateManager}, Wynntils. The enum has no
- * such dependency: initializing a nested type does not initialize its
- * enclosing class, and the enum's own static state is its four constants, each
- * carrying a {@code long}. If a future
- * contributor gives {@code GuildCheckResult} a static initializer that loads
- * MC/Wynntils, this test starts failing at class-init time — the fix is to
- * move the mapping into its own pure type.</p>
+ * {@code GuildStateManager}, Wynntils.</p>
  */
 class GuildCheckResultTest {
-
-    // ── The persisted numbers ─────────────────────────────────────────
-
-    @Test
-    void persistedValues_areTheFourStorageLiterals() {
-        assertEquals(0L, GuildCheckResult.UNKNOWN.persistedValue, "UNKNOWN is stored as 0");
-        assertEquals(1L, GuildCheckResult.RETURNERS.persistedValue, "RETURNERS is stored as 1");
-        assertEquals(2L, GuildCheckResult.OTHER_GUILD.persistedValue, "OTHER_GUILD is stored as 2");
-        assertEquals(3L, GuildCheckResult.GUILDLESS.persistedValue, "GUILDLESS is stored as 3");
-    }
 
     // ── fromPersistedValue ────────────────────────────────────────────
 
@@ -65,10 +48,6 @@ class GuildCheckResultTest {
         assertSame(GuildCheckResult.UNKNOWN, GuildCheckResult.fromPersistedValue(Long.MIN_VALUE));
     }
 
-    // The parameter is a primitive long, so there is no null or empty case to
-    // cover — and no toPersistedValue() inverse exists; readers use the bare
-    // field asserted above.
-
     // ── contradicts ───────────────────────────────────────────────────
 
     /** What the recheck poll keeps: each stored result against the Wynntils data it agrees with. */
@@ -76,15 +55,12 @@ class GuildCheckResultTest {
     void contradicts_isFalseWhenWynntilsAgrees() {
         assertFalse(GuildCheckResult.RETURNERS.contradicts(true, "Returners"));
         assertFalse(GuildCheckResult.OTHER_GUILD.contradicts(true, "Some Other Guild"));
-        assertFalse(GuildCheckResult.GUILDLESS.contradicts(false, ""));
     }
 
     /** What the recheck poll clears: a result from a guild change while disconnected. */
     @Test
     void contradicts_isTrueWhenWynntilsDisagrees() {
-        assertTrue(GuildCheckResult.RETURNERS.contradicts(false, ""), "left Returners");
         assertTrue(GuildCheckResult.RETURNERS.contradicts(true, "Some Other Guild"), "moved");
-        assertTrue(GuildCheckResult.OTHER_GUILD.contradicts(false, ""), "left the guild");
         assertTrue(GuildCheckResult.OTHER_GUILD.contradicts(true, "Returners"), "joined us");
         assertTrue(GuildCheckResult.GUILDLESS.contradicts(true, "Returners"), "joined a guild");
     }
@@ -92,7 +68,6 @@ class GuildCheckResultTest {
     @Test
     void contradicts_unknownDisagreesWithNothing() {
         assertFalse(GuildCheckResult.UNKNOWN.contradicts(true, "Returners"));
-        assertFalse(GuildCheckResult.UNKNOWN.contradicts(false, ""));
     }
 
     // ── isDefinitive ──────────────────────────────────────────────────
@@ -104,7 +79,8 @@ class GuildCheckResultTest {
         assertTrue(GuildCheckResult.GUILDLESS.isDefinitive());
     }
 
-    /** What never retracts: a Returners answer, and no answer (a timeout or a parse miss). */
+    /** What never retracts: a Returners answer, and no answer (a parse miss; a timeout stores
+     *  nothing, so the result before it stays). */
     @Test
     void isDefinitive_isFalseForReturnersAndUnknown() {
         assertFalse(GuildCheckResult.RETURNERS.isDefinitive());

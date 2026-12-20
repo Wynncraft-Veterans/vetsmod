@@ -61,6 +61,7 @@ public final class OldClientFetch {
      * @param files each file by its path in the client's folder
      * @param emptyRows the rows, as their patterns, whose old client has none of their files
      */
+    // Package-private for unit tests. See OldClientFetchTest.
     record Fetched(Map<String, byte[]> files, List<String> emptyRows) {}
 
     /**

@@ -7,10 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins {@link OutboundDisplayHandler#seenNatively}, the one gate that tests a relayed line's
- * {@code type}: under temporary-server's all-tiers receive map every member gets every chat
- * type, and the only line a viewer already sees in the game's own channel is a {@code guild}
- * line while that viewer is a Returner in a world. Also pins
+ * Pins three pure pieces of {@link OutboundDisplayHandler}:
+ * {@link OutboundDisplayHandler#seenNatively}, which hides a relayed line the viewer already has in
+ * the game's own channel (only a {@code guild} line, and only for a Returner in a world);
+ * {@link OutboundDisplayHandler#oneLine}, which keeps a relayed name on one line; and
  * {@link OutboundDisplayHandler#dropPendingSelfMessage}, which a refused relay uses to drop the
  * self-message it queued.
  */

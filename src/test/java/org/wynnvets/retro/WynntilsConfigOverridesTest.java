@@ -402,20 +402,9 @@ class WynntilsConfigOverridesTest {
     }
 
     @Test
-    void noSnapshotReadsAsNone() {
-        assertEquals(List.of(), WynntilsConfigOverrides.decode(null));
-        assertEquals(List.of(), WynntilsConfigOverrides.decode(""));
-    }
-
-    @Test
     void anUnreadableSnapshotReadsAsNone() {
         for (String text : List.of("{", "{}", "[1]", "[{\"feature\": \"ItemHighlight\"}]")) {
             assertEquals(List.of(), WynntilsConfigOverrides.decode(text), text);
         }
-    }
-
-    @Test
-    void aSettingIsNamedAsWynntilsConfigCommandNamesIt() {
-        assertEquals("ItemHighlight highlightTexture", SAVED.get(0).key());
     }
 }

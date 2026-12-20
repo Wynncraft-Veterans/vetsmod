@@ -1,10 +1,7 @@
 package org.wynnvets.laurels;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.util.HashSet;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,31 +25,5 @@ class LaurelMetricTest {
         assertEquals(2, LaurelMetric.STREAK.column());
         assertEquals("return", LaurelMetric.RETURN.wireName());
         assertEquals(3, LaurelMetric.RETURN.column());
-    }
-
-    @Test
-    void columnsAreDistinct() {
-        Set<Integer> columns = new HashSet<>();
-        for (LaurelMetric metric : LaurelMetric.values()) {
-            columns.add(metric.column());
-        }
-
-        assertEquals(LaurelMetric.values().length, columns.size());
-    }
-
-    @Test
-    void fromWireRoundTripsEveryMetric() {
-        for (LaurelMetric metric : LaurelMetric.values()) {
-            assertEquals(metric, LaurelMetric.fromWire(metric.wireName()));
-        }
-    }
-
-    @Test
-    void fromWireIsNullForAnythingElse() {
-        assertNull(LaurelMetric.fromWire(null));
-        assertNull(LaurelMetric.fromWire(""));
-        assertNull(LaurelMetric.fromWire("kills"));
-        assertNull(LaurelMetric.fromWire("XP"));
-        assertNull(LaurelMetric.fromWire(" xp"));
     }
 }

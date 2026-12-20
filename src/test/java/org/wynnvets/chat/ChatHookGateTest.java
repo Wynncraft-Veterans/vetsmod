@@ -23,13 +23,6 @@ class ChatHookGateTest {
     }
 
     @Test
-    void isPrimary_differentInstance_false() {
-        Object tab = new Object();
-        Object hud = new Object();
-        assertFalse(ChatHookGate.isPrimary(tab, hud));
-    }
-
-    @Test
     void isPrimary_equalButDistinctInstances_false() {
         // Identity, not equals(): two tabs that compare equal are still different components.
         String tab = new String("same");

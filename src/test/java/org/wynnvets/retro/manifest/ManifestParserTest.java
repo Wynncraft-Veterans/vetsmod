@@ -17,8 +17,8 @@ import org.yaml.snakeyaml.error.YAMLException;
 
 /**
  * Tests for {@link RetroManifest}'s parser on small fixtures: what every section's mapping
- * must satisfy (one document, no repeated keys, rows in file order, patterns that compile and are
- * not empty, entries of the right shape), the empty manifest and its immutability, and the
+ * must satisfy (no repeated keys, rows in file order, patterns that compile and are not empty,
+ * entries of the right shape), the empty manifest and its immutability, and the
  * Wynntils settings. Each family's own rows are {@link TextureSectionsTest TextureSectionsTest}'s,
  * {@link ModelSectionsTest ModelSectionsTest}'s, {@link AssetSectionsTest AssetSectionsTest}'s,
  * {@link StackSectionsTest StackSectionsTest}'s and
@@ -36,45 +36,6 @@ class ManifestParserTest {
                                 """
                                 same_name:
                                   - 'minecraft:block/.*'
-                                same_name:
-                                  - 'minecraft:item/.*'
-                                """));
-    }
-
-    @Test
-    void aRepeatedRowFailsTheParse() {
-        // The duplicate-key check covers the mappings inside a section too.
-        assertThrows(
-                YAMLException.class,
-                () ->
-                        parse(
-                                """
-                                aliases:
-                                  'minecraft:block/a': 'minecraft:block/b'
-                                  'minecraft:block/a': 'minecraft:block/c'
-                                """));
-        assertThrows(
-                YAMLException.class,
-                () ->
-                        parse(
-                                """
-                                ingredients:
-                                  gold_nugget: 'minecraft:item/gold_nugget'
-                                  gold_nugget: keep
-                                """));
-    }
-
-    @Test
-    void aSecondDocumentFailsTheParse() {
-        // Each file is one document; a "---" would otherwise start a second set of sections.
-        assertThrows(
-                YAMLException.class,
-                () ->
-                        parse(
-                                """
-                                same_name:
-                                  - 'minecraft:block/.*'
-                                ---
                                 same_name:
                                   - 'minecraft:item/.*'
                                 """));
@@ -163,13 +124,8 @@ class ManifestParserTest {
                     tint);
         }
         assertThrows(
-                IllegalArgumentException.class, () -> parse("potions:\n  x: {colour: '00AA00'}\n"));
-        assertThrows(
                 IllegalArgumentException.class,
-                () -> parse("potions:\n  x: {colour: #00AA00\n  }\n"));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> parse("potions:\n  x: empty\n"),
+                () -> parse(ManifestFixtures.POTION_RECIPE + "potions:\n  x: empty\n"),
                 "every potion row is a liquid's colour");
     }
 

@@ -73,7 +73,7 @@ Pins that `WsClient` reports a lost socket, with that socket's generation, to th
 
 Subject: [`BannedChars`](../src/client/java/org/wynnvets/chat/BannedChars.java)
 
-Pins which characters `BannedChars` strips from player-typed text: a hard set that breaks the client, and a soft set (section sign, rank icons, banner pieces, negative-width spaces, pill letters) that spoofs Wynncraft badges. Also that neighbouring characters survive and that text with nothing to strip comes back as the same instance. Fixtures are written as numeric escapes because a rendered private-use character can be lost silently.
+Pins which characters `BannedChars` strips from player-typed text: a hard set that breaks the client, and a soft set (section sign, rank icons, banner pieces, negative-width spaces, pill letters) that spoofs Wynncraft badges. Also that neighbouring characters survive. Fixtures are written as numeric escapes because a rendered private-use character can be lost silently.
 
 ### `ChatHookGateTest`
 
@@ -91,7 +91,7 @@ Pins what `ClickSafety.withoutActions` does with each kind of click when it copi
 
 Subject: [`GuildChatLine`](../src/client/java/org/wynnvets/chat/GuildChatLine.java)
 
-Pins how `GuildChatLine` splits `<rank glyphs> <display name>: <body>` through its two entry points, `parse` and `parseServerLine`: the header scan they share, the rejection of empty input (and of null by `parse`), and the three places where they deliberately differ (return shape, rank-indicator retention, whitespace skipping before the body). Not pinned: what `parseServerLine` does with null, since its two callers never pass it. The glyph bound is tied to `PillCodecTest`'s predicate test.
+Pins how `GuildChatLine` splits `<rank glyphs> <display name>: <body>` through its two entry points, `parse` and `parseServerLine`: the header scan they share, the rejection of an empty or blank name, and the three places where they deliberately differ (return shape, rank-indicator retention, whitespace skipping before the body). Not pinned: what either does with null or empty input. The glyph bound is tied to `PillCodecTest`'s predicate test.
 
 ### `GuildLineBodyTest`
 
@@ -179,7 +179,7 @@ Reads the shipped emote tables, font and sheets as the game does, so a bad regen
 
 Subject: [`EmoteFormatter`](../src/client/java/org/wynnvets/chat/emote/EmoteFormatter.java) and the [`EmoteScanner`](../src/client/java/org/wynnvets/chat/emote/EmoteScanner.java) rules it applies
 
-Pins, over the real `emoji.tsv`, which text becomes a span, a stand-in or a pending segment, which stays text, and how a span is styled. Two patterns are copied from other mods, so a change to either shows here: Wynntils' `END_OF_HEADER_PATTERN`, which a pending segment must not match, and WynnExtras' `HOVER_PLAYER_PATTERN`, which no hover may match.
+Pins, over the real `emoji.tsv`, which text becomes a span, a stand-in or a pending segment, which stays text, and how a span is styled. Two patterns are copies of other mods', to be compared by hand when either mod updates: Wynntils' `END_OF_HEADER_PATTERN`, which a pending segment must not match, and WynnExtras' `HOVER_PLAYER_PATTERN`, which no hover may match.
 
 ### `EmoteResolverTest`
 
@@ -227,7 +227,7 @@ The "does not crash for every user on join" bar: `CommandRegistry.register` buil
 
 Subject: [`HelpCommands`](../src/client/java/org/wynnvets/commands/HelpCommands.java)
 
-Pins each `/wv help` page (the index and each per-command detail page) as a component tree: sibling count, each sibling's exact text, colour and bold flag, so that merging or splitting adjacent same-styled appends fails even when the rendered text is identical. Also pins which index rows each gate combination shows and the colour of the `Requires:` footer for each `Access` state.
+Pins which rows of the `/wv help` index each gate combination shows and in what order, the rows that depend on a gate (the anni row, the anni page's rsvp lines), and the colour of the `Requires:` footer for each `Access` state. Two pages, the index with no gate and `/wv help list`, are compared whole as component trees (each sibling's exact text, colour and bold flag), since between them they hold every kind of row. The other pages are static text and their wording is not pinned.
 
 ### `InviteGateTest`
 
@@ -241,19 +241,19 @@ Pins how the `/gu invite` gate decides from temporary-server's `check_membership
 
 Subject: [`NamedColor`](../src/client/java/org/wynnvets/config/NamedColor.java)
 
-Pins the registry of named colours the legacy item highlighting config uses: its immutability, case-insensitive and locale-independent lookup, the null-on-miss and default-on-miss contracts, and the rounding, clamping and alpha-replacing behaviour of `withAlpha`.
+Pins the registry of named colours the legacy item highlighting config uses: case-insensitive and locale-independent lookup, the null-on-miss and default-on-miss contracts, and the rounding, clamping and alpha-replacing behaviour of `withAlpha`.
 
 ### `ShippedConfigTest`
 
 Subject: [`ShippedConfig`](../src/client/java/org/wynnvets/config/ShippedConfig.java), and the `config.yml` resource the build generates from [`VetsConfigDefaults`](../src/client/java/org/wynnvets/config/VetsConfigDefaults.java)
 
-`ShippedConfig` reads the `config.yml` bundled in the mod jar, whose values are the defaults that `/wv config <key> default` restores. The suite pins the YAML parse, the typed reads that return `null` for a missing key or a wrong type, and that the real `config.yml` on the test classpath holds exactly `VetsConfigDefaults.firstRunValues()`, which fails if the build's `generateConfigYml` wiring breaks. Not covered: the Fabric-dependent `load()`, which the tests bypass.
+`ShippedConfig` reads the `config.yml` bundled in the mod jar, whose values are the defaults that `/wv config <key> default` restores. The suite pins the typed reads that return `null` for a missing key or a wrong type, and that the real `config.yml` on the test classpath holds exactly `VetsConfigDefaults.firstRunValues()`, which fails if the build's `generateConfigYml` wiring breaks. Not covered: the Fabric-dependent `load()`, which the tests bypass.
 
 ### `VetsConfigDefaultsTest`
 
 Subject: [`VetsConfigDefaults`](../src/client/java/org/wynnvets/config/VetsConfigDefaults.java)
 
-`VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. Pins every user-facing default against a frozen literal table in the test, that each user key in `VetsConfigSchema.USER_CONFIG_KEYS` has a default of the right Java type (the tri-state `handleSpoilers` left unset), and the internal defaults. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
+`VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. Pins that every stored key has a default (except the tri-state `handleSpoilers`, left unset), without which a setting could never change, that each user key's default is of the kind `/wv config` reads it as, and that the looks a player opts in to start off. The other default values are not repeated in the test. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
 
 ### `VetsConfigKeysTest`
 
@@ -265,7 +265,7 @@ The names in `VetsConfigKeys` are the `config.json` file format: renaming one ma
 
 Subject: [`VetsConfigSchema`](../src/client/java/org/wynnvets/config/VetsConfigSchema.java)
 
-Pins each key table behind `/wv config` (which keys users may set, their print order, which are tri-state, string or int, and the valid-value lists for fixed-choice keys) against a frozen literal, and that the `is*Key` predicates and `fixedValuesOf`/`isFixedValue` agree with those tables across every known key name plus a debug key and an unknown name. One guard requires every string key to be a colour key, the sprite key, or to have a fixed value list. Its key names come from `VetsConfigKeysTest.EXPECTED`, so a key is checked here as soon as it is pinned there.
+Pins how `/wv config` types and checks a key: that each `is*Key` predicate agrees with the array it scans, across every known key name plus a debug key and an unknown name, and which keys have a list of fixed values, what it holds and what `isFixedValue` accepts. One guard requires every string key to be a colour key, the sprite key, or to have a fixed value list. Its key names come from `VetsConfigKeysTest.EXPECTED`, so a key is checked here as soon as it is pinned there.
 
 ## `org.wynnvets.datamodels`
 
@@ -287,7 +287,7 @@ Subject: [`DistributeRuns`](../src/client/java/org/wynnvets/distribute/Distribut
 
 Subject: [`MembersGui`](../src/client/java/org/wynnvets/distribute/MembersGui.java)
 
-`MembersGui` describes the layout of Wynncraft's `<guild>: Members` menu. Pins `isTileSlot` (which slots hold player-head tiles, with the two page-button slots just outside the tile area) and `pageTurned`, the check the walker waits on after a Next or Previous click: true only when the new scan is non-empty and no tile slot still holds the name it held on the old page, so a name recurring in another slot still counts as turned. Not pinned: the literals that mirror Wynntils' `GuildMemberListContainer` (the title and page-button patterns and slot numbers).
+`MembersGui` describes the layout of Wynncraft's `<guild>: Members` menu. Pins the page-button slots and patterns and the tile slots against Wynntils' own description of the menu, `GuildMemberListContainer`, so a Wynntils update that follows a change to the menu fails here, and `pageTurned`, the check the walker waits on after a Next or Previous click: true only when the new scan is non-empty and no tile slot still holds the name it held on the old page, so a name recurring in another slot still counts as turned. Not pinned: the title pattern, which Wynntils gives no getter for.
 
 ## `org.wynnvets.distribute.command`
 
@@ -303,7 +303,7 @@ Subject: [`NameOrSelectorArgument`](../src/client/java/org/wynnvets/distribute/c
 
 Subject: [`GraidsDistributor`](../src/client/java/org/wynnvets/distribute/distributor/GraidsDistributor.java)
 
-`GraidsDistributor` implements `@graids` distribution: it counts each member's guild-raid participation and splits the reward count in proportion, with the remainder handed out as random +1 bonuses. Pins `buildDistribution` (floor shares, queue order by frequency descending then name case-insensitively, total conserved, zero-share entries dropped, degenerate inputs giving an empty queue) and `filterIndex` (the NoAspects opt-out applied to the name index by value). Not covered: `countGraidFrequencies` and `joinLore`, which need Wynntils types. Because of the random bonus, the tests assert invariants rather than exact counts where it matters.
+`GraidsDistributor` implements `@graids` distribution: it counts each member's guild-raid participation and splits the reward count in proportion, with the remainder handed out as random +1 bonuses. Pins `buildDistribution` (floor shares, queue order by frequency descending then name case-insensitively, total conserved, zero-share entries dropped) and `filterIndex` (the NoAspects opt-out applied to the name index by value). Not covered: `countGraidFrequencies` and `joinLore`, which need Wynntils types. Because of the random bonus, the tests assert invariants rather than exact counts where it matters.
 
 ### `MemberSlotPresserTest`
 
@@ -315,19 +315,19 @@ Pins which resource the NoAspects opt-out list gates in `MemberSlotPresser`'s ne
 
 Subject: [`ObjectivesDistributor`](../src/client/java/org/wynnvets/distribute/distributor/ObjectivesDistributor.java)
 
-`ObjectivesDistributor` implements `@objectives` distribution: it reads each member tile's lore to decide who completed the guild objective, then splits the reward count evenly among the completers. Pins `hasCompletedObjective` (header-anchored, exact-match header, the first non-blank line after it decides, `current >= total`) and `buildDistribution` (even split, random +1 remainder, zero-share recipients dropped, total conserved).
+`ObjectivesDistributor` implements `@objectives` distribution: it reads each member tile's lore to decide who completed the guild objective, then splits the reward count evenly among the completers. Pins `hasCompletedObjective` (header-anchored, the first non-blank line after it decides, `current >= total`) and `buildDistribution` (even split, random +1 remainder, zero-share recipients dropped, total conserved).
 
 ### `RandomDistributorTest`
 
 Subject: [`RandomDistributor`](../src/client/java/org/wynnvets/distribute/distributor/RandomDistributor.java)
 
-`RandomDistributor` implements `@random` distribution, picking recipients from the wapi roster of legacy names. Only its two pure helpers are covered. `filterNames` applies the NoAspects opt-out to the roster before any picking (an empty exclude set keeps every name, order is preserved, matching is case-sensitive, and the empty-result edges). `distinctIgnoringCase` keeps each tile name once, first spelling wins, and must fold case independently of the JVM default locale.
+`RandomDistributor` implements `@random` distribution, picking recipients from the wapi roster of legacy names. Only its two pure helpers are covered. `filterNames` applies the NoAspects opt-out to the roster before any picking (an empty exclude set keeps every name, and order is preserved). `distinctIgnoringCase` keeps each tile name once, first spelling wins, and must fold case independently of the JVM default locale.
 
 ### `SplitDistributorTest`
 
 Subject: [`SplitDistributor`](../src/client/java/org/wynnvets/distribute/distributor/SplitDistributor.java)
 
-`SplitDistributor` runs the three distribution phases (`@graids`, `@objectives`, `@random`) back to back. Pins that `splitCount` divides the total across the three pools conserving it, keeps the pools within one of each other, and hands the remainder to random distinct pools, over the whole range Brigadier can reach. It asserts exact arrays only where the shuffle does not run.
+`SplitDistributor` runs the three distribution phases (`@graids`, `@objectives`, `@random`) back to back. Pins that `splitCount` divides the total across the three pools conserving it, keeps the pools within one of each other, and hands the remainder to random distinct pools, over the whole range Brigadier can reach.
 
 ## `org.wynnvets.distribute.recipients`
 
@@ -393,7 +393,7 @@ Subject: [`SudokuGrid`](../src/client/java/org/wynnvets/extras/sudoku/SudokuGrid
 
 Subject: [`MojangCooldown`](../src/client/java/org/wynnvets/fetcher/lookup/MojangCooldown.java)
 
-`MojangCooldown` is a static cooldown gate: after a 429 from the legacy Mojang endpoint, the lookup provider skips that host until the recorded cutoff passes. Pins the default state, the 60 second default duration, explicit durations, the rule that the longest cutoff wins, and `clear`. It reads the real wall clock, so it checks bounded ranges rather than exact values.
+`MojangCooldown` is a static cooldown gate: after a 429 from the legacy Mojang endpoint, the lookup provider skips that host until the recorded cutoff passes. Pins the default state, the 60 second default duration, explicit durations, and the rule that the longest cutoff wins. It reads the real wall clock, so it checks bounded ranges rather than exact values.
 
 ### `PlayerLookupTest`
 
@@ -427,7 +427,7 @@ Pins three pure line builders of the `/wv check` block, as `Component.getString(
 
 Subject: [`LeaderboardFetcher`](../src/client/java/org/wynnvets/fetcher/ondemand/LeaderboardFetcher.java)
 
-`LeaderboardFetcher` fetches the server's all-time ranking for `/wv list xp` or `/wv list graids` and prints it the way `/gu list` prints guild XP. Pins `parse` (a row's rank comes from its position in `entries`, and `value` is read as a `long`) and `format` (the heading, the row text and colours, the `SHOWN` cut-off, the empty list and the metrics it refuses). Not covered: the request.
+`LeaderboardFetcher` fetches the server's all-time ranking for `/wv list xp` or `/wv list graids` and prints it the way `/gu list` prints guild XP. Pins `parse` (a row's rank comes from its position in `entries`, and `value` is read as a `long`) and `format` (the heading, the row text and colours, the `SHOWN` cut-off and the empty list). Not covered: the request.
 
 ### `OnlineMemberServiceTest`
 
@@ -471,7 +471,7 @@ Subject: [`PolledJson`](../src/client/java/org/wynnvets/fetcher/polling/PolledJs
 
 Subject: [`PollingService`](../src/client/java/org/wynnvets/fetcher/polling/PollingService.java)
 
-`PollingService` owns a poller's lifecycle: a named daemon scheduled executor that runs a caller-supplied task at a fixed rate, with idempotent `start` and a `stop` that can be followed by a fresh `start`. Pins start and stop behaviour, the initial delay, interrupt handling in `stop`, the thread identity, and the guard that keeps an escaping `Error` from cancelling the schedule. The tests run real threads and the Gradle `test` task has no timeout, so every wait must be bounded, and assertions rely on latches and tick counts rather than elapsed time.
+`PollingService` owns a poller's lifecycle: a named daemon scheduled executor that runs a caller-supplied task at a fixed rate, with idempotent `start` and a `stop` that can be followed by a fresh `start`. Pins start and stop behaviour, the initial delay, the thread identity, the guard that keeps an escaping `Error` from cancelling the schedule, and how `pollOnlyWhile` skips a run and `pollStaleNow` makes up for it. Not pinned: a start after a stop and an interrupt during `stop`, since nothing in the mod calls `stop`. The tests run real threads and the Gradle `test` task has no timeout, so every wait must be bounded, and assertions rely on latches and tick counts rather than elapsed time.
 
 ### `StaffRanksPollerTest`
 
@@ -509,7 +509,7 @@ Subject: [`ReturnersReauth`](../src/client/java/org/wynnvets/guild/ReturnersReau
 
 Subject: [`StaffRankChecker`](../src/client/java/org/wynnvets/guild/StaffRankChecker.java)
 
-`StaffRankChecker` decides whether the player is guild staff by running `/gu rank` and classifying Wynncraft's reply. Pins its three response predicates (unauthorised, authorised and not-in-guild), the combined `isStaffRankReply` that `ChatLogMixin` hides replies with, and the `shouldClearStaffFlag` decision. The predicates are case-insensitive, need every fragment with the first at the start of the line (so a reply quoted after a name does not match), return false for null or empty input, never fire on each other's real server lines, and fold case with `Locale.ROOT` so a Turkish default locale does not break recognition.
+`StaffRankChecker` decides whether the player is guild staff by running `/gu rank` and classifying Wynncraft's reply. Pins its three response predicates (unauthorised, authorised and not-in-guild) and the combined `isStaffRankReply` that `ChatLogMixin` hides replies with. The predicates need every fragment with the first at the start of the line (so a reply quoted after a name does not match), never fire on each other's real server lines, and fold case with `Locale.ROOT` so a Turkish default locale does not break recognition.
 
 ## `org.wynnvets.items`
 
@@ -517,7 +517,7 @@ Subject: [`StaffRankChecker`](../src/client/java/org/wynnvets/guild/StaffRankChe
 
 Subject: [`ItemDefinitions`](../src/client/java/org/wynnvets/items/ItemDefinitions.java), [`definitions.yml`](../src/client/resources/definitions.yml)
 
-`ItemDefinitions` loads per-category lists of item-name regexes, plus the `min_rerolls` filter/threshold pairs, from `definitions.yml` and answers name-matching queries against them. Pins per-pattern case sensitivity, full-match semantics, every section dropping an empty entry, the `isLegacy` veto in `isUnenchanted`, every name and title predicate answering false for null, a repeated section failing the parse, and how YAML quoting reaches the regex. The suite reloads the real `definitions.yml` after every test, since `load()` clears all collections.
+`ItemDefinitions` loads per-category lists of item-name regexes, plus the `min_rerolls` filter/threshold pairs, from `definitions.yml` and answers name-matching queries against them. Pins per-pattern case sensitivity, full-match semantics, every section dropping an empty entry, the `isLegacy` veto in `isUnenchanted`, a repeated section failing the parse, and what the real file says of particular items. The suite reloads the real `definitions.yml` after every test, since `load()` clears all collections.
 
 ### `LegacyLoreTextTest`
 
@@ -535,7 +535,7 @@ Subject: [`LegacyTooltipRenderer`](../src/client/java/org/wynnvets/items/LegacyT
 
 Subject: [`ScreenshotLatch`](../src/client/java/org/wynnvets/items/ScreenshotLatch.java)
 
-`ScreenshotLatch` remembers a press of Wynntils' item-screenshot key until the next tooltip pass consumes it. Pins the three rules that stop a stale press firing on an unrelated tooltip: a press is consumed exactly once, it is live for `LIFETIME_MS` after the press and no longer, and a consume past that window still clears it.
+`ScreenshotLatch` remembers a press of Wynntils' item-screenshot key until the next tooltip pass consumes it. Pins the two rules that stop a stale press firing on an unrelated tooltip: a press is consumed exactly once, and it is live for `LIFETIME_MS` after the press and no longer. A second press restarts that time.
 
 ## `org.wynnvets.laurels`
 
@@ -549,7 +549,7 @@ Subject: [`LaurelCommands`](../src/client/java/org/wynnvets/laurels/LaurelComman
 
 Subject: [`LaurelMetric`](../src/client/java/org/wynnvets/laurels/LaurelMetric.java)
 
-`LaurelMetric` pairs each vets metric with the name the server calls it and the column of `laurels.png` that draws it. A change to either side breaks the other without failing the laurels fetch (a renamed metric is refused in a `laurels_set` frame, and a renamed `xp` or `graids` makes `/wv list` 404; a moved column fails nothing), so the suite pins both as literals rather than deriving them from the enum, plus the lookup by wire name.
+`LaurelMetric` pairs each vets metric with the name the server calls it and the column of `laurels.png` that draws it. A change to either side breaks the other without failing the laurels fetch (a renamed metric is refused in a `laurels_set` frame, and a renamed `xp` or `graids` makes `/wv list` 404; a moved column fails nothing), so the suite pins both as literals rather than deriving them from the enum.
 
 ### `StreakCrawlTest`
 
@@ -563,7 +563,7 @@ Subject: [`StreakCrawl`](../src/client/java/org/wynnvets/laurels/StreakCrawl.jav
 
 Subject: [`PartyRosterListener`](../src/client/java/org/wynnvets/listeners/PartyRosterListener.java)
 
-`PartyRosterListener` captures the player's Wynncraft party and reports it to the anni backend as an `anni_party_observation` frame. Pins its pure gate `shouldSend`: a frame is sent only if the player has the report on, the anni stamp is within plus or minus two hours of now (inclusive; the public `inActiveWindow` that `AnniPartyReporter` also reads), and the snapshot's `organiser_usernames` share a name, ignoring case, with the party's leader or members. Also pins the pure heartbeat delay `heartbeatDelayMs`. Not covered: the scheduling, which has no seam and is verified in game.
+`PartyRosterListener` captures the player's Wynncraft party and reports it to the anni backend as an `anni_party_observation` frame. Pins its pure gate `shouldSend`: a frame is sent only if the player has the report on, the anni stamp is within plus or minus two hours of now (inclusive; the public `inActiveWindow` that `AnniPartyReporter` also reads), and the snapshot's `organiser_usernames` share a name, ignoring case, with the party's leader or members. Not covered: the scheduling, which has no seam and is verified in game.
 
 ### `RankChangeListenerTest`
 
@@ -582,14 +582,6 @@ Subject: [`UrlWrapJoiner`](../src/client/java/org/wynnvets/listeners/UrlWrapJoin
 Subject: [`WynntilsEventListener`](../src/client/java/org/wynnvets/listeners/WynntilsEventListener.java)
 
 `onGuildChat` relays each native guild line once: `recordSentFingerprint` remembers what a sender said and `wasSentRecently` asks whether the next line is a second copy of it. A line it wrongly matches is not relayed to Discord. The suite pins those two; their state is static, so each test uses a sender of its own.
-
-## `org.wynnvets.logging`
-
-### `VetsLoggerTest`
-
-Subject: [`VetsLogger`](../src/main/java/org/wynnvets/logging/VetsLogger.java)
-
-`VetsLogger` is the mod's central logger, with a debug level that is off until switched on (by `/wv debug true`, or by `VetsmodClient` from the stored config). Pins only that the debug flag starts off, so a player gets no debug lines unless something turns them on.
 
 ## `org.wynnvets.mwe.anni`
 
@@ -645,7 +637,7 @@ Pins how `AnniRsvpClient.parseAck` reads an `anni_rsvp_response` frame into an `
 
 Subject: [`AnniOutlinePalette`](../src/client/java/org/wynnvets/mwe/anni/outline/AnniOutlinePalette.java)
 
-`AnniOutlinePalette.chatFormattingForRole` maps an anni role code to the `ChatFormatting` colour the highlight overlay uses, falling back to gray; the chat surfaces read the same table through `AnniHoverBuilder.roleColor`, which delegates here. Pins the table, the gray fallback for null, empty, unknown and untrimmed input, case-insensitive matching, and that the fold is independent of the JVM default locale. The palette declares no static state and no Wynntils types, which is what lets it load in a test.
+`AnniOutlinePalette.chatFormattingForRole` maps an anni role code to the `ChatFormatting` colour the highlight overlay uses, falling back to gray; the chat surfaces read the same table through `AnniHoverBuilder.roleColor`, which delegates here. Pins the table, the gray fallback for null, empty, unknown and untrimmed input, and that the case fold is independent of the JVM default locale. The palette declares no static state and no Wynntils types, so a test can load it without running any of Wynntils' initializers.
 
 ## `org.wynnvets.mwe.anni.render`
 
@@ -665,7 +657,7 @@ A role's link comes with the snapshot, and Minecraft does not check the scheme o
 
 Subject: [`AnniOnboardingBlocks`](../src/client/java/org/wynnvets/mwe/anni/render/AnniOnboardingBlocks.java)
 
-`AnniOnboardingBlocks.vetsNotAnnouncedRegistrationBlock` builds the registration block `/wv anni` shows when no anni is announced. Pins, as `Component.toString()` goldens (tied to Minecraft's string form), the two shapes a test can build: the nudge to choose roles for a user without a registration or roles, and the fill-only explainer for a registered user with no roles. Also pins that the block is `null` for a player with roles (their roles go beside the dashboard link), that `vetsNotAnnouncedRoles` is `null` for everyone else, and `showsUnregisteredNudge`. Not covered: the roles line itself, because its role chips reach `VetsConfig`.
+`AnniOnboardingBlocks.vetsNotAnnouncedRegistrationBlock` builds the registration block `/wv anni` shows when no anni is announced. Pins, as `Component.toString()` goldens (tied to Minecraft's string form), the two shapes a test can build: the nudge to choose roles for a user without a registration or roles, and the fill-only explainer for a registered user with no roles. Also pins that the block is `null` for a player with roles (their roles go beside the dashboard link) and that `vetsNotAnnouncedRoles` is `null` for everyone else. Not covered: the roles line itself, because its role chips reach `VetsConfig`.
 
 ### `AnniStatusSectionsTest`
 
@@ -685,7 +677,7 @@ Subject: [`AnniSnapshots`](../src/client/java/org/wynnvets/mwe/anni/state/AnniSn
 
 Subject: [`AnniWindows`](../src/client/java/org/wynnvets/mwe/anni/state/AnniWindows.java)
 
-`AnniWindows` holds the shared anni timing constants and two predicates: `inHotWindow(secondsUntil)`, true from two hours before the anni stamp until 30 minutes after it, and `hotWindowClosed(anchorStamp, now)`, the watcher's inverted form of the close edge. Pins `BAR_WINDOW_SECONDS`, the one constant with no predicate, and both predicates at their boundaries, with both edges inclusive and the two predicates breaking at the same second.
+`AnniWindows` holds the shared anni timing constants and two predicates: `inHotWindow(secondsUntil)`, true from two hours before the anni stamp until 30 minutes after it, and `hotWindowClosed(anchorStamp, now)`, the watcher's inverted form of the close edge. Pins both predicates at their boundaries, with both edges inclusive and the two predicates breaking at the same second.
 
 ## `org.wynnvets.rendering.colors`
 
@@ -793,7 +785,7 @@ Pins the parser's reading of `AssetSections`: the image edits, copies, recipes, 
 
 Subject: [`RetroManifest`](../src/client/java/org/wynnvets/retro/manifest/RetroManifest.java), [`ManifestYaml`](../src/client/java/org/wynnvets/retro/manifest/ManifestYaml.java)
 
-Pins `RetroManifest`'s parser on what every section's mapping must satisfy (one document, no repeated keys, rows in file order, patterns that compile and are not empty, entries of the right shape), the empty manifest and its immutability, and the Wynntils settings. Each family's own rows are `TextureSectionsTest`'s, `ModelSectionsTest`'s, `AssetSectionsTest`'s, `StackSectionsTest`'s and `ScreenSectionsTest`'s.
+Pins `RetroManifest`'s parser on what every section's mapping must satisfy (no repeated keys, rows in file order, patterns that compile and are not empty, entries of the right shape), the empty manifest and its immutability, and the Wynntils settings. Each family's own rows are `TextureSectionsTest`'s, `ModelSectionsTest`'s, `AssetSectionsTest`'s, `StackSectionsTest`'s and `ScreenSectionsTest`'s.
 
 ### `ModelSectionsTest`
 
@@ -877,7 +869,7 @@ Pins the shipped potion rows: that every potion model gets its family's liquid, 
 
 Subject: [`ScreenSections`](../src/client/java/org/wynnvets/retro/manifest/ScreenSections.java)
 
-Pins the shipped screen rows: the titles, the slot fills' first and last rows and their labels, the hidden effects and the Wynntils settings. What the rows between pick on each screen, and in which glass, is `RetroSlotsTest`'s.
+Pins the shipped screen rows: the slot fills' first and last rows, that no slot fill names a container whose title keeps Wynncraft's label, and that each Wynntils setting the rows change is still a field of its feature or overlay. What the rows between pick on each screen, and in which glass, is `RetroSlotsTest`'s.
 
 ### `ShippedStacksTest`
 
@@ -907,7 +899,7 @@ Pins the parser's reading of `StackSections`: the stack models, the gear box ico
 
 Subject: [`TextureSections`](../src/client/java/org/wynnvets/retro/manifest/TextureSections.java)
 
-Pins the parser's reading of `TextureSections`: the sources, the tints and their likes, the aliases, the mapping rows' order, and the old clients' `old_clients` rows and `old_client_clears` rectangles.
+Pins the parser's reading of `TextureSections`: the sources, the tints and their likes, the aliases, and the old clients' `old_clients` rows and `old_client_clears` rectangles.
 
 ## `org.wynnvets.retro.pack`
 
@@ -933,7 +925,7 @@ Subject: [`OldClients`](../src/client/java/org/wynnvets/retro/pack/OldClients.ja
 
 Subject: [`PackFiles`](../src/client/java/org/wynnvets/retro/pack/PackFiles.java)
 
-`PackFiles` holds where a resource pack keeps what retro reads and writes: the file of each kind of id and back, the `.mcmeta` of a file, and reading a file's bytes. Pins the converters and `jsonFiles`.
+`PackFiles` holds where a resource pack keeps what retro reads and writes: the file of each kind of id and back, the `.mcmeta` of a file, and reading a file's bytes. Pins that a text that is no id has no file, and `jsonFiles`; the rest of the converters are pinned through `GenerationStepsTest`.
 
 ### `RetroPackInjectorTest`
 
@@ -977,7 +969,7 @@ Pins each generation step run alone, or in `RetroPackGenerator.STEPS`' order, ov
 
 Subject: [`ModelJson`](../src/client/java/org/wynnvets/retro/pack/generate/ModelJson.java)
 
-`ModelJson` writes the small JSON files the generator emits, and reads what a model's file names. Pins each file's exact text, as Minecraft's loaders read it, and what `read` and `drawn` answer.
+`ModelJson` writes the small JSON files the generator emits, and reads what a model's file names. Pins what `read` and `drawn` answer. The files it writes are pinned through `GenerationStepsTest`.
 
 ### `PackOutputTest`
 
@@ -1095,7 +1087,7 @@ Subject: [`RetroStacks`](../src/client/java/org/wynnvets/retro/render/RetroStack
 
 Subject: [`ModelRules`](../src/client/java/org/wynnvets/retro/rules/ModelRules.java), [`ModelStub`](../src/client/java/org/wynnvets/retro/rules/ModelStub.java)
 
-`ModelRules` decides which stub replaces an item or potion model, which model an ingredient's stub parents and which vanilla equipment asset replaces one of Wynncraft's. Pins, on small parsed fixtures, item-model stubs of both kinds and their atlas, potion stubs, the equipment lookup, the ingredient lookup, the model stub that picks among those rules, what each stub tells the report, and the ingredient stem. What the shipped files decide is `ShippedItemModelsTest`'s, `ShippedEquipmentTest`'s and `ShippedPotionsTest`'s.
+`ModelRules` decides which stub replaces an item or potion model, which model an ingredient's stub parents and which vanilla equipment asset replaces one of Wynncraft's. Pins, on small parsed fixtures, item-model stubs of both kinds and their atlas, potion stubs, the equipment lookup, the ingredient lookup, the model stub that picks among those rules, and the ingredient stem. What the shipped files decide is `ShippedItemModelsTest`'s, `ShippedEquipmentTest`'s and `ShippedPotionsTest`'s.
 
 ### `OldClientRulesTest`
 
@@ -1114,12 +1106,6 @@ Subject: [`PartFilter`](../src/client/java/org/wynnvets/retro/rules/PartFilter.j
 Subject: [`RetroAssetIds`](../src/client/java/org/wynnvets/retro/rules/RetroAssetIds.java)
 
 `RetroAssetIds` is the one place that spells the ids the retro pack generates. The expected ids are literals, so a change to a template fails here even though every caller shares it. That the ingredients file's `vetsmod:` rows name accessories `accessory_tiers` generates is `ShippedItemModelsTest`'s.
-
-### `RuleUsageTest`
-
-Subject: [`RuleUsage`](../src/client/java/org/wynnvets/retro/rules/RuleUsage.java)
-
-`RuleUsage` counts, per row of the rule file, the ids it decided, for the retro report. Its ranking of the sections must mirror `TextureRules.decide` and `ModelRules.modelStub`; the suite pins the counts.
 
 ### `TextureRulesTest`
 
@@ -1157,7 +1143,7 @@ Subject: [`HttpClients`](../src/client/java/org/wynnvets/util/HttpClients.java)
 
 Subject: [`Json`](../src/client/java/org/wynnvets/util/Json.java)
 
-`Json` holds the mod's shared Gson instance, four tolerant field accessors over an already-parsed `JsonObject` (`optString`, `stringOrNull`, `stringOrEmpty` and `optInt`) and two strict boolean tests (`isTrue` and `isFalse`). Pins one policy for the accessors: a missing key, JSON null, wrong-typed value or null receiver gives the caller's fallback, plus the Gson quirks that still pass through (primitives coerce, a one-element array is unwrapped, `optInt` truncates and narrows). Not covered: the warn logged on wrong-typed values and null receivers, since there is no log-capture seam.
+`Json` holds the mod's shared Gson instance, four tolerant field accessors over an already-parsed `JsonObject` (`optString`, `stringOrNull`, `stringOrEmpty` and `optInt`) and two strict boolean tests (`isTrue` and `isFalse`). Pins one policy for the accessors: a missing key, JSON null, wrong-typed value or null receiver gives the caller's fallback, while another primitive is coerced (a number read as text, numeric text as a number). Not covered: the warn logged on wrong-typed values and null receivers, since there is no log-capture seam.
 
 ### `PlayerNamesTest`
 

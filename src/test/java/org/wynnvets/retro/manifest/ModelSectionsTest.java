@@ -128,12 +128,15 @@ class ModelSectionsTest {
         for (String row : List.of("{colour: '#385DC6', avomod: 'a.*'}", "{avomod: potion_mana}")) {
             assertThrows(
                     IllegalArgumentException.class,
-                    () -> parse("potions:\n  mana: " + row + "\n"),
+                    () -> parse(ManifestFixtures.POTION_RECIPE + "potions:\n  mana: " + row + "\n"),
                     row);
         }
         assertThrows(
                 IllegalArgumentException.class,
-                () -> parse("potions:\n  'mana_(a|b)': {colour: '#385DC6'}\n"),
+                () ->
+                        parse(
+                                ManifestFixtures.POTION_RECIPE
+                                        + "potions:\n  'mana_(a|b)': {colour: '#385DC6'}\n"),
                 "a family is a name, not a pattern");
     }
 

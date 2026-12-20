@@ -49,6 +49,7 @@ final class OnlineMemberService {
 
     // ── Data holders ────────────────────────────────────────────────
 
+    // Package-private for unit tests. See OnlineMemberServiceTest.
     record ConnectedUser(String uuid, String username, String tier, boolean queued) {}
 
     record OnlinePlayer(String username, String uuid, String tier) {}

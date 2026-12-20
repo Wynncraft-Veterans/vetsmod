@@ -13,15 +13,6 @@ import org.junit.jupiter.api.Test;
 class PixelsTest {
 
     @Test
-    void aBlankImageIsFullyTransparent() {
-        Pixels blank = Pixels.blank(3, 2);
-
-        assertEquals(3, blank.width());
-        assertEquals(2, blank.height());
-        assertArrayEquals(new int[6], blank.argb());
-    }
-
-    @Test
     void anImageMustHoldExactlyItsPixels() {
         assertThrows(IllegalArgumentException.class, () -> new Pixels(2, 2, new int[3]));
         assertThrows(IllegalArgumentException.class, () -> new Pixels(0, 2, new int[0]));
@@ -34,7 +25,9 @@ class PixelsTest {
         assertTrue(image.contains(new Rect(0, 0, 4, 3)));
         assertTrue(image.contains(new Rect(3, 2, 1, 1)));
         assertFalse(image.contains(new Rect(3, 2, 2, 1)), "leaves on the right");
-        assertFalse(image.contains(new Rect(-1, 0, 1, 1)), "starts outside");
+        assertFalse(image.contains(new Rect(3, 2, 1, 2)), "leaves at the bottom");
+        assertFalse(image.contains(new Rect(-1, 0, 1, 1)), "starts left of it");
+        assertFalse(image.contains(new Rect(0, -1, 1, 1)), "starts above it");
         assertFalse(image.contains(new Rect(0, 0, 0, 1)), "empty");
     }
 

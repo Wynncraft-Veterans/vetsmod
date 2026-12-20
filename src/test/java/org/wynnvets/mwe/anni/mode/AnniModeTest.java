@@ -46,7 +46,6 @@ class AnniModeTest {
     void fromString_readsTheDotlessSpellingAnOlderBuildWrote() {
         assertEquals(AnniMode.PASSIVE, AnniMode.fromString("pass\u0131ve"));
         assertEquals(AnniMode.AGGRESSIVE, AnniMode.fromString("aggress\u0131ve"));
-        assertEquals(AnniMode.SILENT, AnniMode.fromString("s\u0131lent"));
     }
 
     @Test

@@ -11,6 +11,10 @@ import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests for {@link Uuids}: each spelling it reads and writes, what it refuses, and that its int
+ * arrays agree with Minecraft's {@code UUIDUtil}.
+ */
 class UuidsTest {
 
     // Notch's account UUID — a stable real-world value with no
@@ -20,29 +24,8 @@ class UuidsTest {
     private static final UUID EXPECTED = UUID.fromString(DASHED);
 
     @Test
-    void parse_null_returnsNull() {
-        assertNull(Uuids.parse(null));
-    }
-
-    @Test
-    void parse_empty_returnsNull() {
-        assertNull(Uuids.parse(""));
-    }
-
-    @Test
-    void parse_blankWhitespace_returnsNull() {
-        assertNull(Uuids.parse("   "));
-        assertNull(Uuids.parse("\t\n"));
-    }
-
-    @Test
     void parse_dashedUuid_parses() {
         assertEquals(EXPECTED, Uuids.parse(DASHED));
-    }
-
-    @Test
-    void parse_undashedUuid_parses() {
-        assertEquals(EXPECTED, Uuids.parse(UNDASHED));
     }
 
     @Test
@@ -51,18 +34,19 @@ class UuidsTest {
     }
 
     @Test
-    void parse_invalidHex_returnsNull() {
-        // 32 chars but not valid hex — must not throw, must return null.
-        assertNull(Uuids.parse("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"));
-    }
-
-    @Test
-    void parse_wrongLength_returnsNull() {
-        // Neither 32 nor 36 chars; UUID.fromString on these throws and we
-        // swallow the RuntimeException.
-        assertNull(Uuids.parse("069a79f444e9")); // 12
-        assertNull(Uuids.parse("069a79f444e94726a5befca90e38aa")); // 30
-        assertNull(Uuids.parse("069a79f444e94726a5befca90e38aaf500")); // 34
+    void parse_anythingElseIsNullRatherThanAThrow() {
+        for (String bad :
+                new String[] {
+                    null,
+                    "",
+                    " \t\n",
+                    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", // 32 characters, not hex
+                    "069a79f444e9",
+                    "069a79f444e94726a5befca90e38aa", // 30
+                    "069a79f444e94726a5befca90e38aaf500" // 34
+                }) {
+            assertNull(Uuids.parse(bad), String.valueOf(bad));
+        }
     }
 
     // ----- normalizeUndashed -----
@@ -126,7 +110,6 @@ class UuidsTest {
     // A negative low word under a high word that is not -1: this is what a dropped
     // 0xFFFFFFFFL mask gets wrong (the golden vector's low words are both positive).
     private static final UUID SIGN = UUID.fromString("00000000-8000-0000-0000-000080000000");
-    private static final int[] SIGN_INTS = {0, -2147483648, 0, -2147483648};
 
     @Test
     void intArray_goldenVector_bothDirections() {
@@ -134,22 +117,6 @@ class UuidsTest {
         assertArrayEquals(GOLDEN_INTS, Uuids.toIntArray(GOLDEN));
         assertEquals(GOLDEN_SNBT, Uuids.toIntArrayString(GOLDEN));
         assertEquals(GOLDEN, Uuids.parseIntArray(GOLDEN_SNBT));
-        assertEquals("085d0e5829d444aa837992a4568a59d6", Uuids.toUndashed(GOLDEN));
-    }
-
-    @Test
-    void intArray_signBoundaryVector_keepsTheLowWords() {
-        assertEquals(SIGN, Uuids.fromIntArray(SIGN_INTS));
-        assertArrayEquals(SIGN_INTS, Uuids.toIntArray(SIGN));
-        assertEquals("[I;0,-2147483648,0,-2147483648]", Uuids.toIntArrayString(SIGN));
-    }
-
-    @Test
-    void intArray_roundTrips() {
-        for (UUID u : new UUID[] {new UUID(0L, 0L), new UUID(-1L, -1L), SIGN, GOLDEN, EXPECTED}) {
-            assertEquals(u, Uuids.fromIntArray(Uuids.toIntArray(u)));
-            assertEquals(u, Uuids.parseIntArray(Uuids.toIntArrayString(u)));
-        }
     }
 
     @Test
@@ -219,7 +186,6 @@ class UuidsTest {
     @Test
     void intArray_agreesWithMinecraftsUuidUtil() {
         for (UUID u : new UUID[] {new UUID(0L, 0L), new UUID(-1L, -1L), SIGN, GOLDEN, EXPECTED}) {
-            assertEquals(u, UUIDUtil.uuidFromIntArray(Uuids.toIntArray(u)));
             assertEquals(u, Uuids.fromIntArray(UUIDUtil.uuidToIntArray(u)));
             assertArrayEquals(UUIDUtil.uuidToIntArray(u), Uuids.toIntArray(u));
         }

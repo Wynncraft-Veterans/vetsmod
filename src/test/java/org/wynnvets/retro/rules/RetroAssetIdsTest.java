@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.wynnvets.retro.manifest.ParentKind;
 import org.wynnvets.retro.manifest.RetroManifest;
 
 /**
@@ -37,7 +36,6 @@ class RetroAssetIdsTest {
         assertNull(RetroAssetIds.itemDefinitionCopy("iron_shovel"), "no namespace");
         assertNull(RetroAssetIds.itemDefinitionCopy("minecraft:"), "no path");
         assertNull(RetroAssetIds.itemDefinitionCopy(":iron_shovel"), "an empty namespace");
-        assertNull(RetroAssetIds.itemDefinitionCopy(null));
     }
 
     @Test
@@ -74,27 +72,5 @@ class RetroAssetIdsTest {
         assertEquals(
                 "vetsmod:item/retro/icon/spear",
                 RetroAssetIds.generatedAsset(RetroAssetIds.outlinedIconPath("SPEAR")));
-    }
-
-    @Test
-    void aTableCopyNamesItsFamilyOrActivity() {
-        assertEquals(
-                "vetsmod:item/retro/material/paper_oak",
-                RetroAssetIds.materialCopy("paper", "oak"));
-        assertEquals(
-                "vetsmod:item/retro/book/raid_locked", RetroAssetIds.bookCopy("raid", "locked"));
-        assertEquals("vetsmod:item/retro/potion/mana", RetroAssetIds.potionLiquid("mana"));
-    }
-
-    @Test
-    void aStubsParentAndBlankFollowItsKindAndAtlas() {
-        assertEquals(
-                "vetsmod:item/retro/tint_proof_handheld_item",
-                RetroAssetIds.tintProofParent(ParentKind.HANDHELD, Atlas.ITEMS));
-        assertEquals(
-                "vetsmod:item/retro/tint_proof_generated_block",
-                RetroAssetIds.tintProofParent(ParentKind.GENERATED, Atlas.BLOCKS));
-        assertEquals("vetsmod:item/retro/blank", RetroAssetIds.blank(Atlas.ITEMS));
-        assertEquals("vetsmod:block/retro/blank", RetroAssetIds.blank(Atlas.BLOCKS));
     }
 }

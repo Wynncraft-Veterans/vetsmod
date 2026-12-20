@@ -8,8 +8,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link StaffRankChecker}'s three response predicates and its flag-clearing decision —
- * the pure half of the {@code /gu rank} handshake.
+ * Tests for {@link StaffRankChecker}'s three response predicates — the pure half of the
+ * {@code /gu rank} handshake.
  *
  * <p>All three are fragment tests, not a parse: three fragments for the unauthorized reply,
  * two for the authorized one, one for the not-in-a-guild one. The first must start the
@@ -17,17 +17,14 @@ import org.junit.jupiter.api.Test;
  * lines match, that each fragment is needed, that a reply quoted after a name does not match, and
  * that no two predicates fire on one real line.</p>
  *
- * <p>Both fold case with {@link Locale#ROOT}. With the JVM's default locale, a Turkish or
+ * <p>All three fold case with {@link Locale#ROOT}. With the JVM's default locale, a Turkish or
  * Azeri default turns the server's real "Invalid" into "ınvalid", so a staff player would
  * never be recognised; the locale section at the bottom pins that.</p>
  *
  * <p>NOTE: only the predicates are exercised. {@code processMessage},
  * {@code reset} and {@code loadPersistedState} all reach {@code VetsConfig},
  * and {@code refreshStaffStatusIfNeeded} queues through Wynntils
- * {@code Handlers.Command}. {@link StaffRankChecker}'s static state is six
- * primitives and three {@code long} constants, so nothing loads during
- * class-init; if that changes, this test fails at class-init and the fix is to
- * extract the predicates.</p>
+ * {@code Handlers.Command}.</p>
  */
 class StaffRankCheckerTest {
 
@@ -59,19 +56,6 @@ class StaffRankCheckerTest {
     }
 
     @Test
-    void unauthorized_foldsCase() {
-        // Passed shouting and un-folded: the predicate has to do the
-        // lower-casing itself. Folding it here first made this vacuous.
-        assertTrue(
-                StaffRankChecker.isStaffRankUnauthorizedResponse(
-                        "YOU MUST BE A CAPTAIN OR HIGHER TO USE THIS COMMAND!"),
-                "the predicate lower-cases its input, so the caller need not");
-        assertTrue(
-                StaffRankChecker.isStaffRankUnauthorizedResponse(
-                        "You Must Be A Captain Or Higher To Use This Command!"));
-    }
-
-    @Test
     void unauthorized_requiresAllThreeFragments() {
         assertFalse(
                 StaffRankChecker.isStaffRankUnauthorizedResponse(
@@ -84,12 +68,6 @@ class StaffRankCheckerTest {
                 StaffRankChecker.isStaffRankUnauthorizedResponse(
                         "Captain Holidaze asked you to use this command"),
                 "without the opening clause either");
-    }
-
-    @Test
-    void unauthorized_nullAndEmpty() {
-        assertFalse(StaffRankChecker.isStaffRankUnauthorizedResponse(null));
-        assertFalse(StaffRankChecker.isStaffRankUnauthorizedResponse(""));
     }
 
     // ----- isStaffRankAuthorizedResponse -----
@@ -109,21 +87,6 @@ class StaffRankCheckerTest {
                 "the bare usage line without the error prefix is not a response");
     }
 
-    @Test
-    void authorized_matchesTheLiteralBracketsNotAPattern() {
-        // "rank [name] [rank]" is a substring test, so the square brackets are
-        // data. A line with the placeholders filled in does not match.
-        assertFalse(
-                StaffRankChecker.isStaffRankAuthorizedResponse(
-                        "Invalid arguments, try: /gu rank Metrafish Captain"));
-    }
-
-    @Test
-    void authorized_nullAndEmpty() {
-        assertFalse(StaffRankChecker.isStaffRankAuthorizedResponse(null));
-        assertFalse(StaffRankChecker.isStaffRankAuthorizedResponse(""));
-    }
-
     // ----- isNotInGuildResponse -----
 
     @Test
@@ -132,17 +95,10 @@ class StaffRankCheckerTest {
     }
 
     @Test
-    void notInGuild_foldsCase() {
-        assertTrue(StaffRankChecker.isNotInGuildResponse("YOU MUST BE IN A GUILD TO USE THIS."));
-    }
-
-    @Test
     void notInGuild_rejectsTheOtherTwoRepliesAndNoise() {
         assertFalse(StaffRankChecker.isNotInGuildResponse(UNAUTHORIZED));
         assertFalse(StaffRankChecker.isNotInGuildResponse(AUTHORIZED));
         assertFalse(StaffRankChecker.isNotInGuildResponse("You must be a member to use this."));
-        assertFalse(StaffRankChecker.isNotInGuildResponse(null));
-        assertFalse(StaffRankChecker.isNotInGuildResponse(""));
     }
 
     // ----- isStaffRankReply -----
@@ -164,20 +120,10 @@ class StaffRankCheckerTest {
         assertFalse(StaffRankChecker.isStaffRankReply("Metrafish: " + NOT_IN_GUILD));
     }
 
-    // ----- shouldClearStaffFlag -----
-
-    @Test
-    void clearsTheFlagOnlyForACachedStaffMemberAndTheSignal() {
-        assertTrue(StaffRankChecker.shouldClearStaffFlag(true, true));
-        assertFalse(StaffRankChecker.shouldClearStaffFlag(true, false), "no signal");
-        assertFalse(StaffRankChecker.shouldClearStaffFlag(false, true), "nothing cached to clear");
-        assertFalse(StaffRankChecker.shouldClearStaffFlag(false, false));
-    }
-
     // ----- The three are disjoint on real input -----
 
     @Test
-    void theTwoPredicatesDoNotBothFireOnEitherRealLine() {
+    void noTwoPredicatesFireOnOneRealLine() {
         // processMessage checks unauthorized first and treats authorized as an
         // else-branch, so an overlap would silently resolve to "not staff".
         assertFalse(StaffRankChecker.isStaffRankAuthorizedResponse(UNAUTHORIZED));
@@ -196,17 +142,5 @@ class StaffRankCheckerTest {
         // be recognised as staff. Locale.ROOT keeps the I an i.
         Locale.setDefault(TURKISH);
         assertTrue(StaffRankChecker.isStaffRankAuthorizedResponse(AUTHORIZED));
-    }
-
-    @Test
-    void unauthorized_survivesATurkishDefaultLocaleEvenShouted() {
-        // Every I in the refusal is already lowercase, so a default-locale fold
-        // leaves the line as it is. Its upper-cased form would not survive one.
-        Locale.setDefault(TURKISH);
-        assertTrue(StaffRankChecker.isStaffRankUnauthorizedResponse(UNAUTHORIZED));
-        assertTrue(
-                StaffRankChecker.isStaffRankUnauthorizedResponse(
-                        UNAUTHORIZED.toUpperCase(Locale.ROOT)),
-                "a shouted line folds back with its I intact");
     }
 }

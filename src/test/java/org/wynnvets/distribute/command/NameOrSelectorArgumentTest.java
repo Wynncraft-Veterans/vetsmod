@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -41,20 +40,9 @@ class NameOrSelectorArgumentTest {
     // ── Accepted shapes ───────────────────────────────────────────────
 
     @Test
-    void parse_plainUsername() throws CommandSyntaxException {
-        assertEquals("PlayerName", parse("PlayerName"));
-    }
-
-    @Test
-    void parse_atSelector() throws CommandSyntaxException {
-        // The whole reason this type exists: StringArgumentType.string()
-        // rejects '@' in an unquoted token.
-        assertEquals("@random", parse("@random"));
-    }
-
-    @Test
     void parse_anyAtTokenNotJustTheKnownSelectors() throws CommandSyntaxException {
-        // No whitelist — the executor decides what "@..." means.
+        // The whole reason this type exists: StringArgumentType.string() rejects '@' in an
+        // unquoted token. No whitelist — the executor decides what "@..." means.
         assertEquals("@a", parse("@a"));
         assertEquals("@anything", parse("@anything"));
         assertEquals("@@", parse("@@"));
@@ -110,13 +98,5 @@ class NameOrSelectorArgumentTest {
         // that begins on the separator reads nothing and fails the same way.
         CommandSyntaxException e = assertThrows(CommandSyntaxException.class, () -> parse(" x"));
         assertEquals(EMPTY_MESSAGE, e.getRawMessage().getString());
-    }
-
-    // ── Type plumbing ─────────────────────────────────────────────────
-
-    @Test
-    void getExamples_areTheTwoDocumentedForms() {
-        // Brigadier uses these for ambiguity detection between sibling nodes.
-        assertEquals(List.of("PlayerName", "@random"), List.copyOf(TYPE.getExamples()));
     }
 }

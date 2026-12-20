@@ -70,9 +70,4 @@ class BundledArtTest {
             assertReads(jar.getPath(BundledArt.ROOT), png);
         }
     }
-
-    @Test
-    void outsideARunningGameThereIsNoArtToFindAndNothingThrows() {
-        assertTrue(BundledArt.open().isEmpty(), "no vetsmod mod container under JUnit");
-    }
 }

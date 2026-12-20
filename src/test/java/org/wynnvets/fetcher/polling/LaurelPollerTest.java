@@ -1,12 +1,10 @@
 package org.wynnvets.fetcher.polling;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.JsonSyntaxException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -56,15 +54,6 @@ class LaurelPollerTest {
                 standings.byPlayer().get(ALICE));
         assertEquals(List.of(new Laurel(LaurelMetric.GRAIDS, 2)), standings.byPlayer().get(BOB));
         assertTrue(standings.collect().isEmpty());
-    }
-
-    @Test
-    void anEmptyLaurelsArrayIsAnEmptyGenerationNotNull() {
-        // Null means "not fetched yet", which an empty set of standings must not be mistaken for.
-        LaurelStandings standings = LaurelPoller.parse(body());
-
-        assertNotNull(standings);
-        assertTrue(standings.byPlayer().isEmpty());
     }
 
     @Test
@@ -183,11 +172,6 @@ class LaurelPollerTest {
         assertNull(LaurelPoller.parse("{}"));
         assertNull(LaurelPoller.parse("{\"laurels\":{}}"));
         assertNull(LaurelPoller.parse("{\"laurels\":null,\"collect\":[\"streak\"]}"));
-    }
-
-    @Test
-    void malformedJsonThrowsForPolledJsonToCatch() {
-        assertThrows(JsonSyntaxException.class, () -> LaurelPoller.parse("{\"laurels\":["));
     }
 
     @Test

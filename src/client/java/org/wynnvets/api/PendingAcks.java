@@ -52,7 +52,7 @@ final class PendingAcks {
     private static final String REQ_CHARS =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    static final int REQ_LENGTH = 8;
+    private static final int REQ_LENGTH = 8;
 
     private final LinkedHashMap<String, Entry> byReq = new LinkedHashMap<>();
 
@@ -73,6 +73,7 @@ final class PendingAcks {
     }
 
     /** {@link #register(Consumer, long, Kind, boolean)} against a server that echoes no ids. */
+    // Package-private for unit tests. See PendingAcksTest and InboundAckRouterTest.
     synchronized String register(Consumer<JsonObject> callback, long generation, Kind kind) {
         return register(callback, generation, kind, false);
     }
@@ -147,10 +148,12 @@ final class PendingAcks {
         return failed;
     }
 
+    // Package-private for unit tests. See PendingAcksTest.
     synchronized boolean isEmpty() {
         return byReq.isEmpty();
     }
 
+    // Package-private for unit tests. See PendingAcksTest.
     synchronized int size() {
         return byReq.size();
     }

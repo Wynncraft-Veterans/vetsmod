@@ -102,6 +102,7 @@ public final class VetsConfigDefaults {
      * registers before {@code load()}. A tri-state left unset ({@code null}) is left out, as
      * {@code save()} leaves it out.
      */
+    // Package-private for unit tests. See VetsConfigDefaultsTest.
     static Map<String, Object> firstRunValues() {
         Map<String, Boolean> booleans = new LinkedHashMap<>();
         Map<String, Long> longs = new LinkedHashMap<>();

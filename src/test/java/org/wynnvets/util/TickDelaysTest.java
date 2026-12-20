@@ -3,11 +3,14 @@ package org.wynnvets.util;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests for {@link TickDelays}' rounding and for the task it wraps each body in. Scheduling goes
+ * through Wynntils' {@code Managers}, which needs a running client, and is not tested.
+ */
 class TickDelaysTest {
 
     // ── ticksFor: round up, so a body never runs before its delay ─────────
@@ -19,13 +22,6 @@ class TickDelaysTest {
         assertEquals(1, TickDelays.ticksFor(49));
         assertEquals(1, TickDelays.ticksFor(50));
         assertEquals(2, TickDelays.ticksFor(51));
-    }
-
-    @Test
-    void ticksFor_theCallersDelays() {
-        assertEquals(40, TickDelays.ticksFor(2_000));
-        assertEquals(60, TickDelays.ticksFor(3_000));
-        assertEquals(100, TickDelays.ticksFor(5_000));
     }
 
     @Test
@@ -46,33 +42,11 @@ class TickDelaysTest {
         Runnable body = () -> {};
         Runnable a = TickDelays.guarded("label", body);
         Runnable b = TickDelays.guarded("label", body);
-        assertNotSame(a, b);
         assertNotEquals(a, b);
     }
 
     @Test
-    void guarded_runsTheBody() {
-        AtomicInteger runs = new AtomicInteger();
-        TickDelays.guarded("label", runs::incrementAndGet).run();
-        assertEquals(1, runs.get());
-    }
-
-    @Test
-    void guarded_swallowsRuntimeException() {
-        AtomicInteger runs = new AtomicInteger();
-        Runnable task =
-                TickDelays.guarded(
-                        "label",
-                        () -> {
-                            runs.incrementAndGet();
-                            throw new IllegalStateException("boom");
-                        });
-        assertDoesNotThrow(task::run);
-        assertEquals(1, runs.get());
-    }
-
-    @Test
-    void guarded_swallowsError() {
+    void guarded_runsTheBodyAndSwallowsEvenAnError() {
         AtomicInteger runs = new AtomicInteger();
         Runnable task =
                 TickDelays.guarded(

@@ -11,10 +11,6 @@ import org.wynnvets.chat.spoiler.SpoilerCodec;
  * twice ({@code wasSentRecently}, {@code recordSentFingerprint}): it must know a second copy of a
  * line from the sender's next one, since a line it wrongly matches is not relayed to Discord. The
  * state is static, so each test has a sender of its own.
- *
- * <p>NOTE: neither method touches a Minecraft or Wynntils API, and loading
- * {@link WynntilsEventListener} needs no running client; see {@link RankChangeListenerTest} for
- * what to do if that stops being true.</p>
  */
 class WynntilsEventListenerTest {
 

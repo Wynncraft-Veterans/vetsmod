@@ -92,10 +92,7 @@ public final class EmoteFormatter {
                 appendBefore(parent, run.substring(cursor, match.start()), base);
             }
             if (match.token()) {
-                String token = run.substring(match.start(), match.end());
-                parent.append(
-                        Component.literal(token + MARKER).setStyle(base.withFont(PENDING_FONT)));
-                emitted = true;
+                parent.append(pending(run.substring(match.start(), match.end()), base));
             } else {
                 parent.append(span(match, base));
             }
@@ -122,10 +119,13 @@ public final class EmoteFormatter {
         if (colon > 0) {
             parent.append(Component.literal(text.substring(0, colon)).setStyle(base));
         }
-        parent.append(
-                Component.literal(text.substring(colon) + MARKER)
-                        .setStyle(base.withFont(PENDING_FONT)));
+        parent.append(pending(text.substring(colon), base));
+    }
+
+    /** A pending segment: {@code text} and the joiner, which wakes the resolver. */
+    private static MutableComponent pending(String text, Style base) {
         emitted = true;
+        return Component.literal(text + MARKER).setStyle(base.withFont(PENDING_FONT));
     }
 
     /**

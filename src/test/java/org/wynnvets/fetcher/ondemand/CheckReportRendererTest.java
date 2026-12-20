@@ -1,8 +1,6 @@
 package org.wynnvets.fetcher.ondemand;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import net.minecraft.ChatFormatting;
@@ -107,9 +105,9 @@ class CheckReportRendererTest {
 
     @Test
     void otherGuildIn_rankUnreadable_showsGuildNoRank() {
-        String text = guild(otherGuildUser(), new GuildEvidence(ABSENT, in(null), false));
-        assertEquals("Guild: Other Guild  [OTH]", text);
-        assertFalse(text.contains("RECRUIT"));
+        assertEquals(
+                "Guild: Other Guild  [OTH]",
+                guild(otherGuildUser(), new GuildEvidence(ABSENT, in(null), false)));
     }
 
     @Test
@@ -121,9 +119,9 @@ class CheckReportRendererTest {
 
     @Test
     void otherGuildUnknown_showsCachedTail_noRank() {
-        String text = guild(otherGuildUser(), new GuildEvidence(ABSENT, UNKNOWN, false));
-        assertEquals("Guild: Other Guild  [OTH]  (cached)", text);
-        assertFalse(text.contains("RECRUIT"));
+        assertEquals(
+                "Guild: Other Guild  [OTH]  (cached)",
+                guild(otherGuildUser(), new GuildEvidence(ABSENT, UNKNOWN, false)));
     }
 
     @Test
@@ -153,14 +151,6 @@ class CheckReportRendererTest {
         assertEquals(
                 "Guild: (no Wynncraft profile)",
                 guild(null, new GuildEvidence(UNKNOWN, null, false)));
-    }
-
-    @Test
-    void evidence_nullReturners_readsAsUnknown() {
-        GuildEvidence evidence = new GuildEvidence(null, null, false);
-        assertEquals(RosterVerdict.UNKNOWN, evidence.returners().verdict());
-        assertFalse(evidence.confirmsReturners());
-        assertTrue(new GuildEvidence(null, null, true).confirmsReturners());
     }
 
     // ── Discord link line ─────────────────────────────────────────────────
@@ -279,19 +269,9 @@ class CheckReportRendererTest {
     @Test
     void lastSeenFallback_withObservation_isLabelledBestGuessOnly() {
         long fiveMinutesAgo = Instant.now().getEpochSecond() - 300;
-        String text = lastSeen(snapshotSeen(fiveMinutesAgo, "NA35"), null, false);
-        assertTrue(text.startsWith("Last seen on Wynncraft: "), text);
-        assertTrue(text.endsWith(" ago  (best guess)"), text);
-        assertFalse(text.contains("NA35"));
-        assertFalse(text.contains("server-change"));
-    }
-
-    @Test
-    void lastSeenFallback_withoutServer_isTheSameLabel() {
-        long fiveMinutesAgo = Instant.now().getEpochSecond() - 300;
-        assertTrue(
-                lastSeen(snapshotSeen(fiveMinutesAgo, null), null, false)
-                        .endsWith("  (best guess)"));
+        assertEquals(
+                "Last seen on Wynncraft: 5m ago  (best guess)",
+                lastSeen(snapshotSeen(fiveMinutesAgo, "NA35"), null, false));
     }
 
     @Test

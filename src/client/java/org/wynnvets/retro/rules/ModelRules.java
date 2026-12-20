@@ -94,7 +94,7 @@ public final class ModelRules {
      * @return the model id; empty when the stem's row is {@code keep}, when it has no row, or for
      *     {@code null}; {@link #modelStub} then decides
      */
-    public Optional<String> ingredientParent(String stem) {
+    private Optional<String> ingredientParent(String stem) {
         String model = stem == null ? null : sections.ingredients().get(stem);
         if (model == null || model.equals(RetroManifest.KEEP)) return Optional.empty();
         return Optional.of(model);

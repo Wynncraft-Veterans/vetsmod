@@ -50,6 +50,7 @@ public final class AnniPartyReporter {
      * @param wasInWindow whether the previous update's stamp was inside the window
      * @param nowInWindow whether this update's stamp is inside the window
      */
+    // Package-private for unit tests. See AnniPartyReporterTest.
     static boolean shouldRecapture(
             Set<String> prev, Set<String> next, boolean wasInWindow, boolean nowInWindow) {
         return !prev.equals(next) || (!wasInWindow && nowInWindow);

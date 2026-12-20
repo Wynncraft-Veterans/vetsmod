@@ -8,6 +8,11 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests for {@link MojangCooldown}: the default length of a cooldown, the length a 429 names, and
+ * that of two cooldowns the one that ends later holds. The state is static and the clock real, so
+ * each test ends with {@code clear()} and reads what remains with seconds to spare.
+ */
 class MojangCooldownTest {
 
     @AfterEach
@@ -48,14 +53,7 @@ class MojangCooldownTest {
         assertTrue(
                 remaining > 25_000L,
                 "expected > 25_000ms (30s window minus a tiny epsilon), got " + remaining);
-    }
-
-    @Test
-    void clear_resetsState() {
-        MojangCooldown.record429(Duration.ofSeconds(60));
-        assertTrue(MojangCooldown.isCoolingDown());
-        MojangCooldown.clear();
-        assertFalse(MojangCooldown.isCoolingDown());
-        assertEquals(0L, MojangCooldown.remainingMs());
+        MojangCooldown.record429(Duration.ofSeconds(90));
+        assertTrue(MojangCooldown.remainingMs() > 60_000L, "a longer one extends it");
     }
 }

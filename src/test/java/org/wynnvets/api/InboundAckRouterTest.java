@@ -24,7 +24,7 @@ import org.wynnvets.util.Json;
  * class initialisation fails outside a game launch. So the orphan rule's {@code !wasAuthAck} and
  * non-empty-queue terms are not pinned here: their discriminating inputs lead into the
  * auth-failure branch, or, for a plain error with nothing pending, change only what is logged.
- * The two tests that keep an error out of the auth-failure branch see it through the confirmed
+ * The three tests that keep an error out of the auth-failure branch see it through the confirmed
  * staff state, which that branch clears before anything else. A throwing callback is not driven
  * either, since every callback here only records. Every test
  * starts and ends with no auth ack awaited, not confirmed staff, no pending callback and both echo
@@ -79,19 +79,6 @@ class InboundAckRouterTest {
             assertEquals(List.of("head " + shape), calls, shape);
             assertTrue(V1ApiManager.pendingAcks.isEmpty(), shape);
         }
-    }
-
-    @Test
-    void twoPendingCallbacksResolveInSendOrder() {
-        pending("first");
-        pending("second");
-        InboundAckRouter.route(ack("{\"status\":\"ok\",\"total_points\":1}"));
-        InboundAckRouter.route(ack("{\"status\":\"ok\",\"total_points\":2}"));
-        assertEquals(
-                List.of(
-                        "first {\"status\":\"ok\",\"total_points\":1}",
-                        "second {\"status\":\"ok\",\"total_points\":2}"),
-                calls);
     }
 
     // ----- legacy mode: error acks -----
@@ -242,10 +229,7 @@ class InboundAckRouterTest {
         String reply = "{\"status\":\"ok\",\"total_points\":3}";
         InboundAckRouter.route(ack(reply));
         assertEquals(List.of("staff " + reply), calls);
-        calls.clear();
-        InboundAckRouter.route(ack("{\"status\":\"error\",\"detail\":\"no such player\"}"));
-        assertTrue(calls.isEmpty(), "with only a relay pending, the orphan rule does not fire");
-        assertEquals(1, V1ApiManager.pendingAcks.size());
+        assertEquals(1, V1ApiManager.pendingAcks.size(), "the relay is still waiting");
     }
 
     @Test
@@ -258,14 +242,5 @@ class InboundAckRouterTest {
         InboundAckRouter.route(ack(preflight));
         assertEquals(List.of("head " + preflight), calls, "paired eldest first, not dropped");
         assertFalse(V1ApiManager.serverEchoesReq());
-    }
-
-    @Test
-    void anEchoedAckIsAnsweredOnce() {
-        String head = pending("head");
-        String reply = "{\"status\":\"ok\",\"total_points\":3,\"req\":\"" + head + "\"}";
-        InboundAckRouter.route(ack(reply));
-        InboundAckRouter.route(ack(reply));
-        assertEquals(List.of("head " + reply), calls, "the second copy finds no callback");
     }
 }

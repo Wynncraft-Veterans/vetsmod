@@ -144,9 +144,12 @@ class LaurelCommandsTest {
 
     @Test
     void aStreakFrameCarriesTheEntriesItWasGiven() {
+        JsonArray entries =
+                JsonParser.parseString("[{\"name\":\"Alpha\",\"streak\":4}]").getAsJsonArray();
+
         assertEquals(
-                "{\"metric\":\"streak\",\"entries\":[]}",
-                LaurelCommands.streakFields(new JsonArray()).toString());
+                "{\"metric\":\"streak\",\"entries\":[{\"name\":\"Alpha\",\"streak\":4}]}",
+                LaurelCommands.streakFields(entries).toString());
     }
 
     // ----- ackLines -----
@@ -218,13 +221,5 @@ class LaurelCommandsTest {
 
         assertEquals(List.of("No player named Nobody was found."), texts(lines));
         assertColour(ChatFormatting.RED, lines.get(0));
-    }
-
-    @Test
-    void aClearedPodiumIsGreen() {
-        List<Component> lines = LaurelCommands.returnClearLines(ack("{\"status\":\"ok\"}"));
-
-        assertEquals(List.of("Return podium cleared."), texts(lines));
-        assertColour(ChatFormatting.GREEN, lines.get(0));
     }
 }

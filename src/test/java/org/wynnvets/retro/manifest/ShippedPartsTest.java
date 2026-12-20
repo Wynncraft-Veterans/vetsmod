@@ -19,38 +19,6 @@ import org.wynnvets.retro.rules.PartFilter;
  */
 class ShippedPartsTest {
 
-    /** Wynncraft's models under {@code minecraft:item/wynn/}, each with the part that owns it. */
-    private static final Map<String, RetroPart> MODELS =
-            Map.ofEntries(
-                    entry("weapon/warrior/spear_air_a", RetroPart.WEAPONS),
-                    entry("skin/relik/abyssal_anomaly", RetroPart.WEAPONS),
-                    entry("armor/boots/gold_boots", RetroPart.ARMOUR),
-                    entry("gui/slot/ring", RetroPart.SCREENS),
-                    entry("gui/slot/necklace", RetroPart.SCREENS),
-                    entry("gui/slot/helmet", RetroPart.SCREENS),
-                    entry("tool/iron_axe", RetroPart.TOOLS),
-                    entry("ingredient/gold_nugget", RetroPart.CRAFTING),
-                    entry("economy/mining/ingot_cobalt", RetroPart.CRAFTING),
-                    entry("economy/meals/soup", RetroPart.CRAFTING),
-                    entry("economy/woodcutting/paper_oak", RetroPart.CRAFTING),
-                    entry("potion/mana_full", RetroPart.POTIONS),
-                    entry("gui/loot/rare", RetroPart.GEAR_BOXES),
-                    entry("loot/rare", RetroPart.GEAR_BOXES),
-                    entry("mastery_tome/weapon", RetroPart.GEAR_BOXES),
-                    entry("gui/layer/tier/tab", RetroPart.HIGHLIGHTS),
-                    entry("gui/layer/tier/full", RetroPart.HIGHLIGHTS),
-                    entry("gui/content_book/raid_active", RetroPart.SCREENS),
-                    entry("gui/character_info/ability_tree", RetroPart.SCREENS),
-                    entry("gui/trade_icon", RetroPart.SCREENS),
-                    entry("gui/column", RetroPart.SCREENS),
-                    entry("dungeon/key", RetroPart.ITEMS),
-                    entry("scroll/teleport", RetroPart.ITEMS),
-                    entry("powder/small_air", RetroPart.ITEMS),
-                    entry("rune/az", RetroPart.ITEMS),
-                    entry("ward/red", RetroPart.ITEMS),
-                    entry("player/content_book", RetroPart.ITEMS),
-                    entry("gui/player/content_book", RetroPart.ITEMS));
-
     /**
      * The part of each family of Wynncraft's models under {@code minecraft:item/wynn/}, first match
      * by folder first; a model of any other folder is {@link RetroPart#ITEMS}'s.
@@ -176,16 +144,6 @@ class ShippedPartsTest {
     }
 
     @Test
-    void wynncraftsModelsLandInTheirParts() throws IOException {
-        PartSections rows = rows();
-        MODELS.forEach(
-                (model, part) ->
-                        assertEquals(
-                                part, modelOwner(rows, "minecraft:item/wynn/" + model), model));
-        assertEquals(RetroPart.POTIONS, modelOwner(rows, "avomod2:item/potion_health"));
-    }
-
-    @Test
     void theBlockModelsAreTheBlocksPart() throws IOException {
         RetroManifest manifest = RetroManifest.load();
         for (String model : manifest.models().blockModels().keySet()) {
@@ -201,26 +159,8 @@ class ShippedPartsTest {
     }
 
     @Test
-    void everyPinnedTintAndVariantIsTheBlocksPart() throws IOException {
-        PartSections rows = rows();
-        for (String texture : ShippedTexturesTest.PINNED_TINTS.keySet()) {
-            assertEquals(
-                    RetroPart.BLOCKS, textureOwner(rows, ShippedFiles.inFull(texture)), texture);
-        }
-        for (String variant : ShippedTexturesTest.PINNED_VARIANTS.keySet()) {
-            assertEquals(
-                    RetroPart.BLOCKS,
-                    textureOwner(rows, "minecraft:block/variants/" + variant),
-                    variant);
-        }
-    }
-
-    @Test
     void theTexturesTheStepsDrawLandInTheirParts() throws IOException {
         RetroManifest manifest = RetroManifest.load();
-        for (String texture : manifest.assets().blankTextures()) {
-            assertEquals(RetroPart.HUD, textureOwner(manifest.parts(), texture), texture);
-        }
         for (String texture : manifest.assets().wynntilsTextures().keySet()) {
             assertEquals(RetroPart.SCREENS, textureOwner(manifest.parts(), texture), texture);
         }

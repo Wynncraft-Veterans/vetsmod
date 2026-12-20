@@ -137,6 +137,7 @@ public final class RankChangeListener {
      * Returns the classification for a rank change, or {@code null} if no
      * rule matches and the event should be ignored.
      */
+    // Package-private for unit tests. See RankChangeListenerTest.
     static String classify(String fromRank, String toRank) {
         boolean toRecruit = "Recruit".equals(toRank);
         boolean fromRecruit = "Recruit".equals(fromRank);
@@ -171,6 +172,7 @@ public final class RankChangeListener {
         return false;
     }
 
+    // Package-private for unit tests. See RankChangeListenerTest.
     static void recordRecent(String actor, String target, String fromRank, String toRank) {
         String fp = fingerprint(actor, target, fromRank, toRank);
         synchronized (lock) {

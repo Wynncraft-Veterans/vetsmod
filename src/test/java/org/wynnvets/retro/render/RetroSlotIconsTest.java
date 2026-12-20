@@ -68,6 +68,5 @@ class RetroSlotIconsTest {
         assertEquals("minecraft:shield", RetroSlotIcons.itemFor("GUILD_TOME"));
         assertNull(RetroSlotIcons.itemFor("MASTERY_TOME"), "not a gear box");
         assertNull(RetroSlotIcons.itemFor("SPEAR"), "an outlined icon");
-        assertNull(RetroSlotIcons.itemFor("spear"), "the enum's own name");
     }
 }

@@ -62,6 +62,7 @@ class RetroPackInjectorTest {
     void onlyTheInjectorsOwnPackIsARetroPack() {
         assertTrue(RetroPackInjector.isRetroPack(new RetroPackResources(Map::of, Map::of)));
         assertFalse(
-                RetroPackInjector.isRetroPack(new MemoryPack("retro")), "another pack by its id");
+                RetroPackInjector.isRetroPack(new MemoryPack("vetsmod/retro")),
+                "another pack with its id");
     }
 }

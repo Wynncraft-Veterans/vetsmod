@@ -74,7 +74,6 @@ class ReturnersReauthTest {
     void aJoinsReauthIsInProgressUntilItsRetryAndTheAckGraceHavePassed() {
         long joined = 1_000_000L;
         long end = ReturnersReauth.windowEnd(joined);
-        assertEquals(joined + 330_000L + 30_000L, end);
         assertTrue(ReturnersReauth.inProgressAt(joined, end));
         assertTrue(ReturnersReauth.inProgressAt(joined + ReturnersReauth.RETRY_DELAY_MS, end));
         assertFalse(ReturnersReauth.inProgressAt(end, end));

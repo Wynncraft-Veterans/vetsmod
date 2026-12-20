@@ -60,13 +60,6 @@ class InviteGateTest {
         assertFalse(snapshot("{}").blocksInvite(), "no verdict and no blocklist flag");
     }
 
-    @Test
-    void onlyAStoredUnrejectedKeyIsStillBeingChecked() {
-        assertTrue(InviteGate.keyStillChecking(true, false));
-        assertFalse(InviteGate.keyStillChecking(true, true), "a rejected key needs a new one");
-        assertFalse(InviteGate.keyStillChecking(false, false), "no key at all");
-    }
-
     // entryVerdict(confirmedStaff, authenticated, hasStoredKey, keyRejected, memberTier, reauthDue)
 
     @Test

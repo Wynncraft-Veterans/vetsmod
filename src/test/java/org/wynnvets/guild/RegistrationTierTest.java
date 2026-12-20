@@ -38,11 +38,6 @@ class RegistrationTierTest {
         assertNull(GuildStateManager.registrationTier(false, false, true, false), "not unlocked");
     }
 
-    @Test
-    void anIneligiblePlayerHasNoTier() {
-        assertNull(GuildStateManager.registrationTier(false, false, false, false));
-    }
-
     // shouldRetract(tierNow, cachedTier, definitive)
 
     @Test

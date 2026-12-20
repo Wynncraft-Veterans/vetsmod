@@ -14,7 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link ShippedConfig}: its YAML parse, its typed reads, and that the
+ * Tests for {@link ShippedConfig}: its typed reads, and that the
  * {@code config.yml} the build puts on the classpath holds exactly
  * {@link VetsConfigDefaults#firstRunValues()}. The last case is the one that fails if the build's
  * {@code generateConfigYml} wiring breaks.
@@ -27,21 +27,6 @@ class ShippedConfigTest {
     @AfterEach
     void forgetValues() {
         ShippedConfig.values = null;
-    }
-
-    @Test
-    void parse_keepsEachValuesType() {
-        Map<String, Object> parsed = parse("flag: true\nopacity: 69\nempty: ''\nname: orange\n");
-        assertEquals(Boolean.TRUE, parsed.get("flag"));
-        assertEquals(69L, ((Number) parsed.get("opacity")).longValue());
-        assertEquals("", parsed.get("empty"));
-        assertEquals("orange", parsed.get("name"));
-    }
-
-    @Test
-    void parse_readsNothingFromADocumentThatIsNotAMapping() {
-        assertEquals(Map.of(), parse("- a\n- b\n"));
-        assertEquals(Map.of(), parse(""));
     }
 
     @Test

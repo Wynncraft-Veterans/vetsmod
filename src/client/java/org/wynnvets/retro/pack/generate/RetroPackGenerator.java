@@ -52,6 +52,7 @@ public final class RetroPackGenerator {
      * an earlier one's at the same path, so a texture drawn for {@code blank_textures} or
      * {@code wynntils_textures} outranks the texture rules' file.
      */
+    // Package-private for unit tests. See GenerationStepsTest.
     static final List<GenerationStep> STEPS =
             List.of(
                     new TextureStep(),

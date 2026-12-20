@@ -215,8 +215,7 @@ public final class PartyRosterListener {
      * Pure: how long after a flush the heartbeat recapture runs. {@link #HEARTBEAT_MS} when the
      * flush passed {@link #shouldSend}, {@code -1} (no heartbeat) when it was suppressed.
      */
-    // Package-private for unit tests. See PartyRosterListenerTest.
-    static long heartbeatDelayMs(boolean gatePassed) {
+    private static long heartbeatDelayMs(boolean gatePassed) {
         return gatePassed ? HEARTBEAT_MS : -1L;
     }
 
@@ -257,6 +256,7 @@ public final class PartyRosterListener {
      * @param stamp    anni epoch-seconds (0 = none announced)
      * @param now      current wall-clock epoch-seconds
      */
+    // Package-private for unit tests. See PartyRosterListenerTest.
     static boolean shouldSend(
             boolean enabled, Snapshot snap, AnniSnapshot snapshot, long stamp, long now) {
         // (1) The player's setting, and (2) the anni window — quietest possible default.
@@ -303,6 +303,7 @@ public final class PartyRosterListener {
         return delta >= -ACTIVE_WINDOW_SEC && delta <= ACTIVE_WINDOW_SEC;
     }
 
+    // Package-private for unit tests. See PartyRosterListenerTest.
     record Snapshot(String leader, List<String> members) {
         static final Snapshot EMPTY = new Snapshot("", List.of());
     }

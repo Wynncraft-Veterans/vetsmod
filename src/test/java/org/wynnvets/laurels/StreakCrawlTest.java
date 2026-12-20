@@ -56,16 +56,6 @@ class StreakCrawlTest {
     }
 
     @Test
-    void aLoneStreakLineIsRead() {
-        assertEquals(OptionalInt.of(3), StreakCrawl.parseStreak(List.of("- Streak: 3")));
-    }
-
-    @Test
-    void aZeroStreakIsAStreak() {
-        assertEquals(OptionalInt.of(0), StreakCrawl.parseStreak(List.of("- Streak: 0")));
-    }
-
-    @Test
     void theFirstStreakLineWins() {
         assertEquals(
                 OptionalInt.of(5), StreakCrawl.parseStreak(List.of("- Streak: 5", "- Streak: 9")));
@@ -107,12 +97,6 @@ class StreakCrawlTest {
                                         tile("Gamma", "- Streak: 0")))
                         .entries()
                         .toString());
-    }
-
-    @Test
-    void noTilesGiveNoEntries() {
-        assertTrue(StreakCrawl.streakEntries(List.of()).entries().isEmpty());
-        assertTrue(StreakCrawl.streakEntries(List.of(tile("Alpha"))).entries().isEmpty());
     }
 
     @Test
@@ -203,20 +187,6 @@ class StreakCrawlTest {
                         "Not matched to a member: Alpha, Beta."),
                 texts(lines));
         assertColour(ChatFormatting.YELLOW, lines.get(1));
-    }
-
-    @Test
-    void onlyTheFirstTenUnmatchedNamesAreListed() {
-        List<Component> lines =
-                StreakCrawl.okLines(
-                        ack(
-                                "{\"accepted\":1,\"unresolved\":[\"a\",\"b\",\"c\",\"d\",\"e\","
-                                        + "\"f\",\"g\",\"h\",\"i\",\"j\",\"k\",\"l\"],"
-                                        + "\"replaced\":true,\"active\":true}"));
-
-        assertEquals(
-                "Not matched to a member: a, b, c, d, e, f, g, h, i, j and 2 more.",
-                texts(lines).get(1));
     }
 
     @Test

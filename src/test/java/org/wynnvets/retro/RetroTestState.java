@@ -2,8 +2,8 @@ package org.wynnvets.retro;
 
 /**
  * Lets a suite in another package reach what {@code org.wynnvets.retro} keeps package-private.
- * {@code RetroPackResourcesTest} resets {@link RetroModeManager}'s session state (a failed
- * generation there sets the session latch).
+ * {@code RetroPackResourcesTest} and {@code GenerationStepsTest} reset {@link RetroModeManager}'s
+ * session state: the latch a failed generation sets, and the report a generation records.
  */
 public final class RetroTestState {
 

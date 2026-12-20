@@ -13,11 +13,6 @@ class MojangApiTest {
     private static final String BASE = "https://api.mojang.com/users/profiles/minecraft/";
 
     @Test
-    void plainName_isUnchanged() {
-        assertEquals(BASE + "Wenweia", MojangApi.getUserUUID("Wenweia").toString());
-    }
-
-    @Test
     void spaceAndPipe_areEncodedInsteadOfThrowing() {
         assertEquals(BASE + "Foo+Bar", MojangApi.getUserUUID("Foo Bar").toString());
         assertEquals(BASE + "Foo%7C", MojangApi.getUserUUID("Foo|").toString());

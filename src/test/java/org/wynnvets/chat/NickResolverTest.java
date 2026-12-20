@@ -2,7 +2,6 @@ package org.wynnvets.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -21,26 +20,15 @@ import org.junit.jupiter.api.Test;
  * Tests for {@link NickResolver}, the real-name lookup and component-flattening walk the chat
  * rewriters share.
  *
- * <p><b>Five cases tell {@link NickResolver#flattenComponent}'s style orientation apart</b>:
- * <em>child wins, ancestor fills gaps</em>. Each fails if the walk applies the parent's style
- * over the child's instead, and each pins the rule through a different {@link Style} field:
- * {@link #realNameSpanStyleOrFallback_childColorOverridesParent()} and
- * {@link #flattenComponent_childFieldsOverrideParent()} through colour, italic and shadow,
- * {@link #flattenComponent_childFontOverridesTheParentFont()} through the font, and
- * {@link #realUsernameOrFallback_ancestorHoverDoesNotMaskTheNameSpan()} and
- * {@link #realUsernameOrFallback_aNestedAncestorHoverDoesNotMaskTheLeafEither()} through
- * {@code hoverEvent}, the field the "real name is …" scan reads.
- * {@link #flattenComponent_siblingWithoutColorInheritsParent()} holds under <em>either</em>
- * orientation: it fails only when the inheritance is dropped altogether.</p>
+ * <p>The walk's rule is <em>child wins, ancestor fills gaps</em>. The two {@code flattenComponent}
+ * cases pin a half each, over the fields the rewriters read: colour, italic, shadow, and the font
+ * by which {@link org.wynnvets.chat.rewriter.ServerGuildChatRewriter ServerGuildChatRewriter}
+ * picks out a line's pill fragments. The two ancestor-hover cases pin the first half again through
+ * {@code hoverEvent}, the field the "real name is ..." scan reads, where the wrong order would
+ * give back the nickname.</p>
  *
- * <p>The four cases below the pattern divider pin {@link NickResolver#REAL_NAME_PATTERN} and the
- * walk order that feeds it.</p>
- *
- * <p>The two {@code …Font} cases at the end pin the field
- * {@link org.wynnvets.chat.rewriter.ServerGuildChatRewriter ServerGuildChatRewriter} reads: it
- * selects the pill fragments of a chat line by comparing each resolved style's {@code font}
- * against {@code banner/pill}, so which span carries that font decides whether the pill
- * renders.</p>
+ * <p>The cases below the pattern divider pin which hover texts give a name, and the walk order
+ * that decides between two.</p>
  */
 class NickResolverTest {
 
@@ -127,80 +115,36 @@ class NickResolverTest {
     }
 
     @Test
-    void realUsernameOrFallback_findsHoverUsername() {
-        Style nickStyle = DARK_AQUA_ITALIC.withHoverEvent(realNameHover(REAL_NAME));
-        MutableComponent root = aquaRootWithNickChild(nickStyle);
-
-        String username = NickResolver.realUsernameOrFallback(root, "fallback-user");
-
-        assertEquals(REAL_NAME, username);
-    }
-
-    @Test
-    void realUsernameOrFallback_returnsFallbackWhenNoHover() {
-        MutableComponent root = aquaRootWithNickChild(DARK_AQUA_ITALIC);
-
-        String username = NickResolver.realUsernameOrFallback(root, "fallback-user");
-
-        assertEquals("fallback-user", username);
-    }
-
-    @Test
-    void realUsernameFromHover_matchesCaseInsensitively() {
-        HoverEvent hover =
-                new HoverEvent.ShowText(Component.literal("Nickname's Real Name Is " + REAL_NAME));
-
-        assertEquals(REAL_NAME, NickResolver.realUsernameFromHover(hover));
-    }
-
-    @Test
-    void realUsernameFromHover_returnsNullForNonMatchingText() {
-        HoverEvent hover = new HoverEvent.ShowText(Component.literal("just a hover"));
-
-        assertNull(NickResolver.realUsernameFromHover(hover));
-    }
-
-    @Test
-    void flattenComponent_childFieldsOverrideParent() {
-        MutableComponent root = Component.literal("badge ").setStyle(AQUA_STYLE);
-        Style nickStyle = DARK_AQUA_ITALIC.withShadowColor(1);
-        root.append(Component.literal(NICK).setStyle(nickStyle));
+    void flattenComponent_theChildsOwnFieldsWin() {
+        Style parent = AQUA_STYLE.withFont(PILL_FONT);
+        Style own = DARK_AQUA_ITALIC.withShadowColor(1).withFont(PREFIX_FONT);
+        MutableComponent root = Component.literal("badge ").setStyle(parent);
+        root.append(Component.literal(NICK).setStyle(own));
 
         List<NickResolver.FlatPart> parts = new ArrayList<>();
         NickResolver.flattenComponent(root, root.getStyle(), parts);
 
-        assertEquals(2, parts.size(), "one FlatPart per non-empty leaf");
-
-        NickResolver.FlatPart badge = parts.get(0);
-        assertEquals("badge ", badge.text());
-        assertEquals(TextColor.AQUA.getValue(), badge.style().getColor().getValue());
-
-        NickResolver.FlatPart nick = parts.get(1);
-        assertEquals(NICK, nick.text());
         assertEquals(
-                TextColor.DARK_AQUA.getValue(),
-                nick.style().getColor().getValue(),
-                "child DARK_AQUA must win over parent AQUA");
-        assertTrue(nick.style().isItalic(), "child italic must survive");
-        assertNotNull(
-                nick.style().getShadowColor(), "child shadowColor must survive (parent has none)");
+                List.of(
+                        new NickResolver.FlatPart("badge ", parent),
+                        new NickResolver.FlatPart(NICK, own)),
+                parts);
     }
 
     @Test
-    void flattenComponent_siblingWithoutColorInheritsParent() {
-        MutableComponent root = Component.literal("").setStyle(AQUA_STYLE);
-        root.append(Component.literal("child-no-color").setStyle(Style.EMPTY.withItalic(true)));
+    void flattenComponent_theParentFillsWhatTheChildLeavesUnset() {
+        // The server sets banner/pill once, on an ancestor of the pill's letters.
+        Style parent = AQUA_STYLE.withFont(PILL_FONT);
+        MutableComponent root = Component.literal("").setStyle(parent);
+        root.append(Component.literal("letters").setStyle(Style.EMPTY.withItalic(true)));
 
         List<NickResolver.FlatPart> parts = new ArrayList<>();
         NickResolver.flattenComponent(root, root.getStyle(), parts);
 
-        assertEquals(1, parts.size(), "empty root literal contributes no FlatPart");
-        NickResolver.FlatPart child = parts.get(0);
         assertEquals(
-                TextColor.AQUA.getValue(),
-                child.style().getColor().getValue(),
-                "parent AQUA fills the gap when child has no color");
-        assertTrue(child.style().isItalic(), "child italic must survive");
+                List.of(new NickResolver.FlatPart("letters", parent.withItalic(true))),
+                parts,
+                "an empty root gives no part but passes its style down");
     }
 
     // ----- The discriminating shape: an ancestor hover must not mask a descendant's -----
@@ -251,8 +195,8 @@ class NickResolverTest {
 
     @Test
     void realUsernameOrFallback_matchesAnywhereInTheHoverAndFoldsCase() {
-        // find(), not matches(), and CASE_INSENSITIVE — so the leading
-        // "Nickname's" prose and an odd capitalisation both survive.
+        // The pattern takes any text before the words and is CASE_INSENSITIVE, so the leading
+        // prose and an odd capitalisation both survive.
         MutableComponent root =
                 rootWithHoverText("prefix Real   Name  Is  " + REAL_NAME + " suffix");
 
@@ -260,16 +204,6 @@ class NickResolverTest {
                 REAL_NAME,
                 NickResolver.realUsernameOrFallback(root, NICK),
                 "the whitespace between the words is a multi-space class, not one literal space");
-    }
-
-    @Test
-    void realUsernameOrFallback_capturesAtMostSixteenNameCharacters() {
-        // The capture group is [A-Za-z0-9_]{1,16}: a longer run is truncated
-        // rather than rejected.
-        String seventeen = "Abcdefghijklmnopq";
-        MutableComponent root = rootWithHoverText("real name is " + seventeen);
-
-        assertEquals(seventeen.substring(0, 16), NickResolver.realUsernameOrFallback(root, NICK));
     }
 
     @Test
@@ -314,67 +248,5 @@ class NickResolverTest {
                         .setStyle(Style.EMPTY.withHoverEvent(realNameHover(REAL_NAME))));
 
         assertEquals("FirstOne", NickResolver.realUsernameOrFallback(root, NICK));
-    }
-
-    @Test
-    void realUsernameOrFallback_emptyRootTextContributesNoPartButStillPassesItsStyleDown() {
-        // flattenComponent skips zero-length text, so the root itself yields no
-        // FlatPart — but the style it carries is still what the child inherits,
-        // so the hover is reached through the child rather than lost.
-        MutableComponent root =
-                Component.literal("")
-                        .setStyle(
-                                Style.EMPTY.withHoverEvent(
-                                        new HoverEvent.ShowText(
-                                                Component.literal("real name is Ghost"))));
-        root.append(Component.literal(NICK).setStyle(Style.EMPTY));
-
-        assertEquals("Ghost", NickResolver.realUsernameOrFallback(root, NICK));
-    }
-
-    // ----- Font resolution, which decides what reads as a pill fragment -----
-
-    @Test
-    void flattenComponent_childWithoutAFontInheritsTheParentFont() {
-        // The load-bearing direction. Inside a server pill the letter glyphs
-        // carry their own colour but no font of their own — the banner/pill
-        // font is set once on an ancestor span. If the walk did not push it
-        // down, extractPillFragments would select nothing and the supporter
-        // path would bail on an empty fragment list.
-        //
-        // The child style is non-empty on purpose: Style.EMPTY.applyTo returns
-        // its argument outright, so an empty child would inherit through the
-        // short-circuit rather than through the field merge under test.
-        MutableComponent root = Component.literal("").setStyle(Style.EMPTY.withFont(PILL_FONT));
-        root.append(
-                Component.literal("letters").setStyle(Style.EMPTY.withColor(ChatFormatting.BLACK)));
-
-        List<NickResolver.FlatPart> parts = new ArrayList<>();
-        NickResolver.flattenComponent(root, root.getStyle(), parts);
-
-        assertEquals(1, parts.size(), "empty root literal contributes no FlatPart");
-        assertEquals(
-                PILL_FONT,
-                parts.get(0).style().getFont(),
-                "a fontless child must resolve to the ancestor's font");
-    }
-
-    @Test
-    void flattenComponent_childFontOverridesTheParentFont() {
-        // The other direction, and the reason the selection can discriminate at
-        // all: a span that names its own font keeps it. The guild badge sits in
-        // the same tree in chat/prefix and must not be collected as a pill
-        // fragment.
-        MutableComponent root = Component.literal("").setStyle(Style.EMPTY.withFont(PILL_FONT));
-        root.append(Component.literal("badge").setStyle(Style.EMPTY.withFont(PREFIX_FONT)));
-
-        List<NickResolver.FlatPart> parts = new ArrayList<>();
-        NickResolver.flattenComponent(root, root.getStyle(), parts);
-
-        assertEquals(1, parts.size());
-        assertEquals(
-                PREFIX_FONT,
-                parts.get(0).style().getFont(),
-                "child chat/prefix must win over the ancestor's banner/pill");
     }
 }

@@ -23,7 +23,8 @@ public final class MojangCooldown {
         return System.currentTimeMillis() < cooldownUntilEpochMs.get();
     }
 
-    public static long remainingMs() {
+    // Package-private for unit tests. See MojangCooldownTest.
+    static long remainingMs() {
         long delta = cooldownUntilEpochMs.get() - System.currentTimeMillis();
         return Math.max(0L, delta);
     }
@@ -38,8 +39,9 @@ public final class MojangCooldown {
         cooldownUntilEpochMs.accumulateAndGet(candidate, Math::max);
     }
 
-    /** Ends the cooldown. For tests only. */
-    public static void clear() {
+    /** Ends the cooldown. */
+    // Package-private for unit tests. See MojangCooldownTest.
+    static void clear() {
         cooldownUntilEpochMs.set(0L);
     }
 }

@@ -28,11 +28,12 @@ final class ReturnersReauth {
 
     /** How long after the join the retry runs: past the slow end of dazebot's 2 to 5 minute
      *  role-sync loops. */
+    // Package-private for unit tests. See ReturnersReauthTest.
     static final long RETRY_DELAY_MS = 330_000L;
 
     /** How long after the retry the join's re-auth still counts as in progress: time for the
      *  retry's ack to come back. */
-    static final long ACK_GRACE_MS = 30_000L;
+    private static final long ACK_GRACE_MS = 30_000L;
 
     private static final AtomicInteger generation = new AtomicInteger();
 
@@ -55,12 +56,14 @@ final class ReturnersReauth {
     }
 
     /** The count of {@link #reset()}s, for {@link #fenced}. */
+    // Package-private for unit tests. See ReturnersReauthTest.
     static int generation() {
         return generation.get();
     }
 
     /** Wraps {@code body} so it runs only if no {@link #reset()} has come since
      *  {@code generation} was read from {@link #generation()}. */
+    // Package-private for unit tests. See ReturnersReauthTest.
     static Runnable fenced(int generation, Runnable body) {
         return () -> {
             if (generation == ReturnersReauth.generation.get()) {
@@ -83,11 +86,13 @@ final class ReturnersReauth {
         return inProgressAt(System.currentTimeMillis(), inProgressUntilMs);
     }
 
+    // Package-private for unit tests. See ReturnersReauthTest.
     static boolean inProgressAt(long nowMs, long untilMs) {
         return nowMs < untilMs;
     }
 
     /** The end of the window a Returners join at {@code joinedAtMs} opens. */
+    // Package-private for unit tests. See ReturnersReauthTest.
     static long windowEnd(long joinedAtMs) {
         return joinedAtMs + RETRY_DELAY_MS + ACK_GRACE_MS;
     }

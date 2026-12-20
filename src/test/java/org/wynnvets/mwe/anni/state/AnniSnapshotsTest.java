@@ -90,8 +90,9 @@ class AnniSnapshotsTest {
     // whether one guard was deleted or all four.
     //
     // AnniSnapshotCache.update(null) is a supported call and
-    // AnniSnapshotDebugCommands.snapshotClear makes it, so latest() can hand any of
-    // these a null at any point in a warm session.
+    // AnniSnapshotDebugCommands.snapshotClear makes it, so latest() can be null at any
+    // point in a warm session. partyWorld's caller passes it on as it is; the others check
+    // first, and their guards keep the contract the class documents.
 
     @Test
     void roleReturnsNullOnANullSnapshot() {
@@ -144,9 +145,5 @@ class AnniSnapshotsTest {
         AnniSnapshot revoked = AnniSnapshot.fromJson(root);
 
         assertNull(AnniSnapshots.rsvpNotice(revoked), "revoked reads as absent");
-        assertEquals(
-                "hard",
-                AnniSnapshots.rsvpNotice(populated()),
-                "the two fixtures differ in exactly the revoked flag");
     }
 }

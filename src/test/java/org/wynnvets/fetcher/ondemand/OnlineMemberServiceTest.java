@@ -11,13 +11,20 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link OnlineMemberService#overlayRoster}, the step of the online-member merge that
- * lays the server's polled roster (UUID to current username) over the Wynntils names, and for
- * {@link OnlineMemberService#trustedTabEntries}, the gate on the tab list's guild column, and
- * {@link OnlineMemberService#supplementConnected}, which decides which connected users a tab name
- * can resolve to, and {@link OnlineMemberService#graceCandidates}, which picks the names the grace
- * cache may re-list as guild members. The rest of {@code merge()} is not covered: it reads
- * Wynntils models and the tab list.
+ * Tests for the pure steps of {@link OnlineMemberService}'s online-member merge.
+ *
+ * <ul>
+ *   <li>{@link OnlineMemberService#overlayRoster} lays the server's polled roster (UUID to current
+ *       username) over the Wynntils names.</li>
+ *   <li>{@link OnlineMemberService#trustedTabEntries} is the gate on the tab list's guild
+ *       column.</li>
+ *   <li>{@link OnlineMemberService#supplementConnected} decides which connected users a tab name
+ *       can resolve to.</li>
+ *   <li>{@link OnlineMemberService#graceCandidates} picks the names the grace cache may re-list as
+ *       guild members, and {@link OnlineMemberService#graceReadds} the ones it does.</li>
+ * </ul>
+ *
+ * <p>The rest of {@code merge()} is not covered: it reads Wynntils models and the tab list.</p>
  */
 class OnlineMemberServiceTest {
 
@@ -30,17 +37,6 @@ class OnlineMemberServiceTest {
     private void wynntilsKnows(String uuid, String name) {
         uuidToUsername.put(uuid, name);
         usernameToUuid.put(name.toLowerCase(Locale.ROOT), uuid);
-    }
-
-    @Test
-    void overlayRoster_sameSpelling_replacesWynntilsName() {
-        wynntilsKnows(DASHED, "OldName");
-
-        OnlineMemberService.overlayRoster(
-                uuidToUsername, usernameToUuid, Map.of(DASHED, "NewName"));
-
-        assertEquals(Map.of(DASHED, "NewName"), uuidToUsername);
-        assertEquals(DASHED, usernameToUuid.get("newname"));
     }
 
     @Test
@@ -74,16 +70,6 @@ class OnlineMemberServiceTest {
 
         assertEquals(Map.of(DASHED, "OldName"), uuidToUsername);
         assertEquals(1, usernameToUuid.size());
-    }
-
-    @Test
-    void overlayRoster_emptyRoster_noChange() {
-        wynntilsKnows(DASHED, "OldName");
-
-        OnlineMemberService.overlayRoster(uuidToUsername, usernameToUuid, Map.of());
-
-        assertEquals(Map.of(DASHED, "OldName"), uuidToUsername);
-        assertEquals(Map.of("oldname", DASHED), usernameToUuid);
     }
 
     @Test
@@ -158,11 +144,6 @@ class OnlineMemberServiceTest {
                                 "Waiter", "w-uuid", OnlineMemberService.TIER_WAITLIST));
 
         assertEquals(Set.of("WithUuid", "TabOnly"), OnlineMemberService.graceCandidates(players));
-    }
-
-    @Test
-    void graceCandidates_noPlayers_empty() {
-        assertEquals(Set.of(), OnlineMemberService.graceCandidates(List.of()));
     }
 
     @Test

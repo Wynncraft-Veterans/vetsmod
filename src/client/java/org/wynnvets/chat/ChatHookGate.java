@@ -31,6 +31,7 @@ public final class ChatHookGate {
      * True when {@code self} is the HUD chat component, or when there is no HUD chat component
      * to compare with (fail open). Identity, not {@code equals}.
      */
+    // Package-private for unit tests. See ChatHookGateTest.
     static boolean isPrimary(Object self, Object primary) {
         return primary == null || self == primary;
     }

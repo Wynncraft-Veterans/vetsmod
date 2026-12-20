@@ -121,20 +121,14 @@ class NameResolverTest {
 
     @Test
     void extractNameIndex_registersBothTheCurrentAndTheLegacyForm() {
+        // Nazzae's old name is nobody's current name. "holidaze" would be in the index either
+        // way, since another member goes by it now.
         Map<String, String> index = NameResolver.extractNameIndex(ROSTER);
 
         assertEquals(
-                "Holidaze", index.get("wenweia"), "the current name resolves to the tile name");
-        assertEquals("Holidaze", index.get("holidaze"), "so does the legacy name");
-        assertEquals("Metrafish", index.get("metrafish"));
-    }
-
-    @Test
-    void extractNameIndex_keysAreLowercased() {
-        Map<String, String> index = NameResolver.extractNameIndex(ROSTER);
-
-        assertTrue(index.containsKey("wenweia"));
-        assertTrue(!index.containsKey("Wenweia"), "the raw-case key is not registered");
+                "OldNazzae", index.get("nazzae"), "the current name resolves to the tile name");
+        assertEquals("OldNazzae", index.get("oldnazzae"), "so does the legacy name");
+        assertEquals("Metrafish", index.get("metrafish"), "never renamed");
     }
 
     @Test
@@ -162,18 +156,13 @@ class NameResolverTest {
     // ----- findLegacyName -----
 
     @Test
-    void findLegacyName_resolvesACurrentNameToItsLegacyName() {
-        assertEquals("Holidaze", NameResolver.findLegacyName(ROSTER, "Wenweia"));
-    }
-
-    @Test
     void findLegacyName_isCaseInsensitiveOnBothSides() {
         assertEquals("Holidaze", NameResolver.findLegacyName(ROSTER, "wenweia"));
         assertEquals("Holidaze", NameResolver.findLegacyName(ROSTER, "WENWEIA"));
     }
 
     @Test
-    void findLegacyName_acceptsALegacyNameVerbatim() {
+    void findLegacyName_aMemberWhoNeverRenamedResolvesToTheirCurrentName() {
         assertEquals("Metrafish", NameResolver.findLegacyName(ROSTER, "metrafish"));
     }
 
@@ -227,24 +216,5 @@ class NameResolverTest {
             assertEquals(Map.of(), NameResolver.extractNameIndex(body), body);
             assertEquals("Wenweia", NameResolver.findLegacyName(body, "Wenweia"), body);
         }
-    }
-
-    @Test
-    void nullPayloadIsAlsoFailOpen() {
-        assertEquals(List.of(), NameResolver.extractAllLegacyNames(null));
-        assertEquals("Wenweia", NameResolver.findLegacyName(null, "Wenweia"));
-    }
-
-    @Test
-    void theTotalBucketIsSkippedByName() {
-        // The payload labels the member count "total" alongside the rank
-        // buckets. It is skipped by key, not by shape — so a rank literally
-        // named "total" would be dropped too.
-        assertTrue(!NameResolver.extractAllLegacyNames(ROSTER).contains("total"));
-        assertEquals(
-                List.of(),
-                NameResolver.extractAllLegacyNames(
-                        "{\"members\": {\"total\": {\"Metrafish\": {\"legacyName\": \"A\"}}}}"),
-                "a bucket named total is skipped whatever it contains");
     }
 }

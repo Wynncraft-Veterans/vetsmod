@@ -49,15 +49,6 @@ class AnniRsvpCommandTest {
     }
 
     @Test
-    void successComponent_hard_saysHardRsvpd() {
-        assertEquals(
-                "You have HARD RSVP'd for the next anni.",
-                AnniRsvpCommand.successComponent(
-                                "hard", new AnniRsvpClient.Ack(true, null, "recorded"))
-                        .getString());
-    }
-
-    @Test
     void successComponent_soft_saysSoftRsvpd() {
         assertEquals(
                 "You have SOFT RSVP'd for the next anni.",

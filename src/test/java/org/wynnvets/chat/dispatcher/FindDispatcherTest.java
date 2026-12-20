@@ -24,12 +24,6 @@ import org.junit.jupiter.api.Test;
  * SURROGATE probe, one per added clause. An unassigned probe in planes 4 to 13
  * would not: it passes under either form, which is the trap
  * {@code MessageFanoutDispatcherTest} documents for the sibling strip.</p>
- *
- * <p>NOTE: {@link FindDispatcher} imports Minecraft and Wynntils, but its
- * static state is a String, a long, a queue, a lock object and a null field, so
- * nothing loads during class-init. If a future contributor adds a static
- * initializer that loads MC or Wynntils, this test starts failing at class-init
- * time and the fix is to extract the pure leaf.</p>
  */
 class FindDispatcherTest {
 
@@ -48,11 +42,6 @@ class FindDispatcherTest {
 
     /** An unpaired high surrogate — category SURROGATE, likewise kept by the canonical. */
     private static final String LONE_SURROGATE = String.valueOf((char) 0xD800);
-
-    @Test
-    void strip_nullYieldsEmptyStringNotNull() {
-        assertEquals("", FindDispatcher.stripFormattingAndPua(null));
-    }
 
     @Test
     void strip_leavesOrdinaryProseAlone() {

@@ -34,11 +34,11 @@ import org.wynnvets.retro.rules.TextureRules;
  * classpath, so {@code RetroManifest.load()} reads exactly what production reads. So is the client
  * jar (Loom's {@code minecraft-clientOnly}, which carries the vanilla assets), so the shipped
  * suites check that every vanilla texture, model and equipment asset the files name exists in
- * 1.21.11, and that the image edits fit the jar's textures. So are vetsmod's own assets, so they
- * check that the parent models the stubs name ship, each with a blank from its art's atlas. The
- * Wynncraft pack is not on the classpath, so the suites pin model, texture and equipment asset ids
- * taken from Wynncraft pack {@code a43ae4e6} (2026-10-28) and check that the rows cover them and
- * send them to the art each row names.</p>
+ * this game's version, and that the image edits fit the jar's textures. So are vetsmod's own
+ * assets, so they check that the parent models the stubs name ship, each with a blank from its
+ * art's atlas. The Wynncraft pack is not on the classpath, so the suites pin model, texture and
+ * equipment asset ids taken from Wynncraft pack {@code a43ae4e6} (2026-10-28) and check that the
+ * rows cover them and send them to the art each row names.</p>
  *
  * <p>The shipped suites are this package's {@code Shipped*Test} classes, one per family of rows.
  * The decision rules themselves are

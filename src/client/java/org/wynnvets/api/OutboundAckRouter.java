@@ -20,7 +20,7 @@ import org.wynnvets.util.TickDelays;
 final class OutboundAckRouter {
 
     /** How long after a transient outbound auth failure the one retry runs. */
-    static final long RETRY_DELAY_MS = 30_000L;
+    private static final long RETRY_DELAY_MS = 30_000L;
 
     private static final AtomicInteger generation = new AtomicInteger();
 
@@ -93,6 +93,7 @@ final class OutboundAckRouter {
 
     /** Wraps {@code body} so it runs only if no {@link #reset()} came since {@code gen} was read
      *  from {@link #generation()}. */
+    // Package-private for unit tests. See V1ApiManagerOutboundAuthTest.
     static Runnable fenced(int gen, Runnable body) {
         return () -> {
             if (gen == generation.get()) {

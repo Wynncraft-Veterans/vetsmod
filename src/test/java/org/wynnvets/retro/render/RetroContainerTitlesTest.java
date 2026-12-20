@@ -49,7 +49,8 @@ class RetroContainerTitlesTest {
     void glyphRunsInOtherFontsAreDropped() {
         Component title =
                 Component.empty()
-                        .append(inFont(BANK_GLYPHS, "interface"))
+                        // A letter too: what the font draws as art is dropped with its run.
+                        .append(inFont(BANK_GLYPHS + "a", "interface"))
                         .append(inFont("\uDAFF\uDFF8", "space"))
                         .append(Component.literal("Returners: Members"));
 

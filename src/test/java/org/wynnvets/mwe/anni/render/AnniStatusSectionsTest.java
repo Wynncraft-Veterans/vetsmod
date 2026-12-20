@@ -15,7 +15,7 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
  * <p>Each golden is the line's {@code Component.toString()}, which spells out every segment's
  * text, colour, flags (an explicit {@code false} included), click and hover. That departs from
  * {@code HelpCommandsTest}'s walk over sibling text, because here the click and hover targets are
- * part of what the render produces. The string form is Minecraft 1.21.11's, so a Minecraft update
+ * part of what the render produces. The string form is Minecraft's own, so a Minecraft update
  * that changes {@code Component.toString()} will need the goldens regenerated.</p>
  *
  * <p>Not covered here, because each reaches {@code VetsConfig}, and {@code VetsConfig} cannot
@@ -25,8 +25,7 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
  * chip comes from {@code AnniHoverBuilder.roleChip}); {@code rsvpSection}, and so its two-hour
  * gate on the upgrade prompt; the attendance bar of the unassigned arm when an attendance is
  * present; and the party block when the board has a party (the RSVP badge, the bar and the party
- * chip each ask whether hover details are on). The bytecode proof and the in-game pass cover
- * them.</p>
+ * chip each ask whether hover details are on).</p>
  */
 class AnniStatusSectionsTest {
 

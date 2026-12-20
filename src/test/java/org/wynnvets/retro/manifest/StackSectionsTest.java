@@ -31,9 +31,16 @@ class StackSectionsTest {
         assertEquals("A.*", row.name().pattern());
         assertEquals("minecraft:b", row.model());
         assertEquals(RetroPart.ITEMS, row.part(), "the part of a row with none");
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> parse("stack_models:\n  - {item: 'minecraft:a', model: 'minecraft:b'}\n"));
+        for (String incomplete :
+                List.of(
+                        "{name: 'A', model: 'minecraft:b'}",
+                        "{item: 'minecraft:a', model: 'minecraft:b'}",
+                        "{item: 'minecraft:a', name: 'A'}")) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> parse("stack_models:\n  - " + incomplete + "\n"),
+                    incomplete);
+        }
     }
 
     @Test

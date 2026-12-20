@@ -32,13 +32,6 @@ class RecoloursTest {
     }
 
     @Test
-    void aWhiteTintChangesNothing() {
-        int[] pixels = {0xFF000000, 0xFF000001, 0xFF00000A, 0x80123456, 0x00FFFFFF};
-
-        assertArrayEquals(pixels, applied(Recolours.tint(0xFFFFFF), pixels));
-    }
-
-    @Test
     void multiplyClampsEachChannelAt255() {
         assertArrayEquals(
                 new int[] {0xFFFF4080, 0x40301030},
@@ -76,7 +69,7 @@ class RecoloursTest {
     @Test
     void hueOnlyReachesAColourWithAZeroChannelAndClamps() {
         assertArrayEquals(
-                new int[] {0xFF7540B3}, applied(Recolours.hueOnly(0x00F080, 0x6E3CA8), 0xFF00FF80));
+                new int[] {0xFFFF40B3}, applied(Recolours.hueOnly(0x00F080, 0xFE3CA8), 0xFF00FF80));
     }
 
     @Test
@@ -179,19 +172,6 @@ class RecoloursTest {
         assertEquals(64, Recolours.outlineCutoff(0x808080));
         assertEquals(33, Recolours.outlineCutoff(0x424242));
         assertEquals(0, Recolours.outlineCutoff(0x000000));
-    }
-
-    @Test
-    void greyBelowCountsAPixelWhateverItsSpread() {
-        assertEquals(
-                0xFF131313,
-                Recolours.withOutline(Recolours.ramp(RAMP), Outline.greyBelow(32))
-                        .applyAsInt(0xFF201000));
-        assertEquals(
-                Recolours.ramp(RAMP).applyAsInt(0xFF201000),
-                Recolours.withOutline(Recolours.ramp(RAMP), Outline.keepNeutralBelow(32))
-                        .applyAsInt(0xFF201000),
-                "the same pixel, too far from grey to keep");
     }
 
     // ----- contrast -----

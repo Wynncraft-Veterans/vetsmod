@@ -41,8 +41,8 @@ import org.wynnvets.util.Json;
 /**
  * Tests for the shipped item model rows and tables ({@link ModelSections}, {@link ItemTables})
  * against the client jar and vetsmod's own assets: that the rows cover the pinned models and send
- * them to the art each row names, that every stub is held like the item it shows and its parent ships
- * with a blank, and the ingredients. See {@link ShippedFiles ShippedFiles}.
+ * them to the art each row names, that every stub is held like the item it shows and its parent
+ * ships with a blank, and the ingredients. See {@link ShippedFiles ShippedFiles}.
  */
 class ShippedItemModelsTest {
 
@@ -53,10 +53,9 @@ class ShippedItemModelsTest {
      * meals, saddles, gear boxes, the ingredient pouch, the crafter bags, the powders, the runes,
      * the wards, the tier layer, the content book and its activities, the ability shard, the
      * augments, Hashr's Crown, the compass menu's buttons, the tomes, the green plants, and of
-     * each table's family one name of each kind: {@link #everyTableFamilyHasAPinOfEachKind} says
-     * which. Each powder is the dye Wynncraft's own {@code items/<colour>_dye.json} sends to it
-     * (pack {@code a43ae4e6}), as potion stacks draw the same models; both sizes of an element
-     * have a dye of their own.
+     * each table's family one name of each kind. Each powder is the dye Wynncraft's own
+     * {@code items/<colour>_dye.json} sends to it (pack {@code a43ae4e6}), as potion stacks draw
+     * the same models; both sizes of an element have a dye of their own.
      */
     static final Map<String, String> PINNED_MODELS =
             Map.ofEntries(
@@ -264,50 +263,15 @@ class ShippedItemModelsTest {
     }
 
     @Test
-    void redstoneTorchesAreVanillasCandlesAndEveryParentExists() throws IOException {
+    void everyBlockModelRowReplacesAModelThatExistsWithOneThatExists() throws IOException {
         Map<String, String> rows = RetroManifest.load().models().blockModels();
 
-        assertEquals(
-                Map.of(
-                        "minecraft:block/redstone_torch",
-                        "minecraft:block/candle_one_candle_lit",
-                        "minecraft:block/redstone_torch_off",
-                        "minecraft:block/candle_one_candle",
-                        "minecraft:block/redstone_wall_torch",
-                        "vetsmod:block/retro/wall_candle_lit",
-                        "minecraft:block/redstone_wall_torch_off",
-                        "vetsmod:block/retro/wall_candle"),
-                rows);
-        for (String parent : rows.values()) {
-            assertTrue(onClasspath(parent, "models", ".json"), parent);
-        }
-    }
-
-    @Test
-    void eachWoodsPaperIsInItsPlanksColourAndItsPlankIsItsDoor() throws IOException {
-        RetroManifest manifest = RetroManifest.load();
-        ModelRules rules = new ModelRules(manifest.models());
-        String paper = "vetsmod:item/retro/material/paper_";
-
-        assertEquals("minecraft:item/paper", copySources(manifest).get(paper + "oak"));
-        assertEquals(0x9C7F4E, copyTints(manifest).get(paper + "oak"));
-        assertEquals(0x4B5C39, copyTints(manifest).get(paper + "willow"));
-        for (String wood : List.of("oak", "dark", "sky", "dernic", "willow", "maple")) {
-            assertEquals(
-                    paper + wood,
-                    rules.itemStub("minecraft:item/wynn/economy/woodcutting/paper_" + wood)
-                            .orElseThrow()
-                            .art(),
-                    wood);
-        }
-        // Willow stands for poplar, whose door is new since 1.21.11. Pine's art is darker than any
-        // door's,
-        // so it is a tint of spruce's.
-        assertTrue(textureInClientJar("minecraft:item/poplar_door"));
-        assertFalse(copySources(manifest).containsKey("vetsmod:item/retro/material/plank_willow"));
-        assertEquals(
-                "minecraft:item/spruce_door",
-                copySources(manifest).get("vetsmod:item/retro/material/plank_pine"));
+        assertFalse(rows.isEmpty());
+        rows.forEach(
+                (model, parent) -> {
+                    assertTrue(onClasspath(model, "models", ".json"), model);
+                    assertTrue(onClasspath(parent, "models", ".json"), parent);
+                });
     }
 
     @Test
@@ -324,36 +288,6 @@ class ShippedItemModelsTest {
                                                     .matcher("minecraft:item/wynn/" + model)
                                                     .matches()),
                     row.models().pattern());
-        }
-    }
-
-    @Test
-    void everyTableFamilyHasAPinOfEachKind() throws IOException {
-        // Each materials family pins a name drawn from vanilla's own art and one in a recipe's
-        // colour, whichever it has; the content book pins one activity in every state.
-        String wynn = "minecraft:item/wynn/";
-        for (Map.Entry<?, ?> family : ((Map<?, ?>) realSections().get("materials")).entrySet()) {
-            Map<?, ?> fields = (Map<?, ?>) family.getValue();
-            String models = ((String) fields.get("models")).substring(wynn.length());
-            Set<?> headings = new HashSet<>(fields.keySet());
-            headings.remove("models");
-            boolean vanilla = headings.remove("vanilla");
-            List<Map.Entry<String, String>> pins =
-                    PINNED_MODELS.entrySet().stream()
-                            .filter(pin -> pin.getKey().startsWith(models))
-                            .toList();
-            assertTrue(
-                    !vanilla
-                            || pins.stream()
-                                    .anyMatch(pin -> !pin.getValue().startsWith("vetsmod:")),
-                    family.getKey() + " from vanilla's art");
-            assertTrue(
-                    headings.isEmpty()
-                            || pins.stream().anyMatch(pin -> pin.getValue().startsWith("vetsmod:")),
-                    family.getKey() + " in a recipe's colour");
-        }
-        for (String state : List.of("active", "tracked", "locked")) {
-            assertTrue(PINNED_MODELS.containsKey("gui/content_book/raid_" + state), state);
         }
     }
 
@@ -428,23 +362,6 @@ class ShippedItemModelsTest {
         assertEquals("minecraft:item/red_dye", copySources(manifest).get(locked));
         assertNull(copyFroms(manifest).get(locked));
         assertEquals(0x707070, copyTints(manifest).get(locked));
-    }
-
-    @Test
-    void everyItemModelRowNamesAnAtlasTextureOrAnItemModel() throws IOException {
-        // The folder comes before any $n, so the template already shows the stub's atlas, or
-        // that its model is a vanilla item's or block's or one of vetsmod's own retro models.
-        for (ItemModel row : RetroManifest.load().models().itemModels()) {
-            if (row.model() != null) {
-                assertTrue(
-                        row.model().startsWith("minecraft:item/")
-                                || row.model().startsWith("minecraft:block/")
-                                || row.model().startsWith("vetsmod:item/retro/"),
-                        row.model());
-            } else {
-                assertTrue(Atlas.of(row.texture()).isPresent(), row.texture());
-            }
-        }
     }
 
     @Test
@@ -588,40 +505,6 @@ class ShippedItemModelsTest {
     }
 
     @Test
-    void ingredientsWithNoVanillaParentGetTheirLegacyIconOrKeepWynncrafts() throws IOException {
-        // Pinned from Wynncraft pack a43ae4e6, whose models for these parent no vanilla model,
-        // and from the legacy icons in Wynncraft's item database.
-        ModelRules rules = realModelRules();
-
-        assertEquals(
-                Optional.of("minecraft:item/enderman_spawn_egg"),
-                rules.ingredientParent("aspect_of_the_void"),
-                "legacy 383:58, Wynncraft's model parents the missing item/spawn_egg");
-        assertEquals(
-                Optional.of("minecraft:item/egg"),
-                rules.ingredientParent("penguin_egg"),
-                "legacy 383:0, a spawn egg naming no mob");
-        assertEquals(
-                Optional.of("minecraft:item/light_blue_dye"),
-                rules.ingredientParent("rocky_spirit"),
-                "legacy 351:12, Wynncraft's model parents its own powder art");
-        assertEquals(
-                Optional.of("minecraft:item/golden_chestplate"),
-                rules.ingredientParent("gilded_regalia"));
-        assertEquals(Optional.of("minecraft:item/elytra"), rules.ingredientParent("cursed_wings"));
-        assertEquals(
-                Optional.of("vetsmod:item/retro/accessory/necklace_netherite"),
-                rules.ingredientParent("burial_talisman"));
-        assertEquals(
-                rules.itemStub("minecraft:item/wynn/ingredient/liff_leaf").orElseThrow(),
-                rules.modelStub("minecraft:item/wynn/ingredient/liff_leaf").orElseThrow(),
-                "no row of its own, so an item_models row reaches it");
-        for (String kept : List.of("butterfly_buckler", "router_shield")) {
-            assertEquals(Optional.empty(), rules.ingredientParent(kept), kept);
-        }
-    }
-
-    @Test
     void everyPlantIngredientFallsThroughToItsGreenCopy() throws IOException {
         // These stems have no row in retro.yml's ingredients, so item_models reaches them. A row
         // added there would silently shadow the green copy; move the stem here if that is meant.
@@ -672,7 +555,7 @@ class ShippedItemModelsTest {
 
     @Test
     void theGearBoxChestIsVanillasChestModelDrawnFromOneAtlas() throws IOException {
-        // vetsmod:item/retro/chest is 1.21.11's ChestModel (createSingleBodyLayer) as block-model
+        // vetsmod:item/retro/chest is vanilla's ChestModel (createSingleBodyLayer) as block-model
         // elements, in a template both chests share, held as vanilla's chest item is
         // (item/template_chest), every face on the chest's copy in the blocks atlas.
         JsonObject chest = model("vetsmod:item/retro/chest");

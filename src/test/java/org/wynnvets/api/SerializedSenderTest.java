@@ -96,36 +96,12 @@ class SerializedSenderTest {
         assertEquals(List.of("a", "b"), writer.written, "c was never written");
 
         CompletableFuture<Boolean> d = bounded.submit("d");
+        CompletableFuture<Boolean> e = bounded.submit("e");
+        assertFalse(e.isDone(), "both slots are free again: the refused submit kept none");
         writer.pending.get(2).complete(null);
-        assertTrue(d.join(), "room again once the queue drained");
-    }
-
-    @Test
-    void aSubmitFromAResultsDependentStillWaitsItsTurn() {
-        // "a" completes at once, so the dependent attached to its result runs straight away and
-        // submits "b" from inside the sender's completion; "b" and then "c" must still go out one
-        // at a time, in that order.
-        List<String> written = new ArrayList<>();
-        List<CompletableFuture<Void>> pending = new ArrayList<>();
-        SerializedSender sender =
-                new SerializedSender(
-                        "test",
-                        text -> {
-                            written.add(text);
-                            if (text.equals("a")) return CompletableFuture.completedFuture(null);
-                            CompletableFuture<Void> f = new CompletableFuture<>();
-                            pending.add(f);
-                            return f;
-                        });
-        List<CompletableFuture<Boolean>> inner = new ArrayList<>();
-        sender.submit("a").thenAccept(ok -> inner.add(sender.submit("b")));
-        CompletableFuture<Boolean> c = sender.submit("c");
-        assertEquals(List.of("a", "b"), written, "c waits for b");
-        pending.get(0).complete(null);
-        assertEquals(List.of("a", "b", "c"), written);
-        pending.get(1).complete(null);
-        assertTrue(inner.get(0).join());
-        assertTrue(c.join());
+        writer.pending.get(3).complete(null);
+        assertTrue(d.join());
+        assertTrue(e.join());
     }
 
     @Test

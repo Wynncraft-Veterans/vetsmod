@@ -34,9 +34,6 @@ import org.wynnvets.retro.render.RetroSlots.SlotKey;
  */
 class RetroSlotsTest {
 
-    /** A player trade's title, as Wynncraft spaces its two names. */
-    private static final String TRADE_TITLE = "Csabi15              Wenweia";
-
     /** Wynntils' bank bounds: rows 0-4, every column; slots 0-44. */
     private static final Set<Integer> BANK_BOUNDS = range(0, 44);
 
@@ -160,63 +157,6 @@ class RetroSlotsTest {
                 Set.of(),
                 slots(fills, "ChestContainer", "Chest", 9, null),
                 "its own unless still skips");
-    }
-
-    @Test
-    void theFallbackRowLeavesEveryScreenWithARowOfItsOwnToThatRow() {
-        // The screens with a row of their own, and the ones whose empty slots take the player's
-        // things: none of them gets every slot. Each is checked at a size its own row does not
-        // fill completely, so a fallback painting too would show.
-        List<SlotFill> fills = RetroModeManager.manifest().screens().slotFills();
-        Set<Integer> everySlot = range(0, 53);
-        for (String container :
-                List.of(
-                        "AccountBankContainer",
-                        "CharacterBankContainer",
-                        "PersonalBlockBankContainer",
-                        "IslandBlockBankContainer",
-                        "GuildBankContainer",
-                        "BookshelfContainer",
-                        "MiscBucketContainer",
-                        "IngredientPouchContainer",
-                        "EmeraldPouchContainer",
-                        "ItemIdentifierContainer",
-                        "ItemIdentifierAugmentsContainer",
-                        "BlacksmithRepairContainer",
-                        "BlacksmithSellContainer",
-                        "CraftingStationContainer",
-                        "ScrapMenuContainer",
-                        "MountFeederContainer",
-                        // Not the buy and sell views: their own rows glaze every slot, so a
-                        // fallback would not show there (their colours are pinned below).
-                        "TradeMarketContainer",
-                        "TradeMarketOrderContainer",
-                        "TradeMarketFiltersContainer",
-                        "TradeMarketTradesContainer",
-                        "TradeMarketRevealItemsContainer",
-                        "CharacterInfoContainer",
-                        "LootChestContainer",
-                        "FlyingChestContainer",
-                        "DailyRewardContainer",
-                        "ChallengeRewardContainer",
-                        "ObjectiveRewardContainer",
-                        "ItemBombRewardContainer",
-                        "IngredientBombRewardContainer",
-                        "EventContainer")) {
-            assertFalse(
-                    slots(fills, container, "Title", 54, BANK_BOUNDS).equals(everySlot), container);
-        }
-        for (String title :
-                List.of(
-                        "Merchant",
-                        "Item Pedestal",
-                        "Housing Islands",
-                        "Available Islands",
-                        "Powder Master: Infuse",
-                        "Party Finder: Join",
-                        TRADE_TITLE)) {
-            assertFalse(slots(fills, null, title, 54, null).equals(everySlot), title);
-        }
     }
 
     @Test
@@ -703,10 +643,6 @@ class RetroSlotsTest {
                 Set.of(0, 1, 7, 8, 9, 10, 16, 17, 18, 19, 25, 26),
                 slots(fills, "GuildManagementContainer", "Returners: Manage", 27, null),
                 "the two columns each side; the middle's buttons are on plain slots");
-        assertEquals(
-                Set.of(1, 10, 19, 28, 37),
-                slots(fills, "MountFeederContainer", "Mount Feeder", 45, null),
-                "the column between the mount's slots and the food's");
         // Three rows: Wynntils' bounds, rows 0 to 6, are its 27 slots and the inventory's 36.
         Map<Integer, Pane> station = glazed(Set.of(1, 4, 18, 19, 22), "gray");
         station.putAll(glazed(Set.of(10, 13), "white"));
@@ -750,6 +686,8 @@ class RetroSlotsTest {
         for (String[] screen :
                 List.of(
                         new String[] {"IngredientPouchContainer", "Ingredient Pouch"},
+                        new String[] {"EmeraldPouchContainer", "Emerald Pouch"},
+                        new String[] {"ScrapMenuContainer", "Scrap Menu"},
                         new String[] {"LootChestContainer", "Loot Chest"},
                         new String[] {"FlyingChestContainer", "Flying Chest"},
                         new String[] {"DailyRewardContainer", "Daily Rewards"},

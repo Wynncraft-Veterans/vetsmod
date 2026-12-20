@@ -216,7 +216,7 @@ class PanoramaDownloadsTest {
                     .answer("/chunked.png", exchange -> LocalHttpServer.send(exchange, 200, png, 0))
                     .answer(
                             "/missing.png",
-                            exchange -> LocalHttpServer.send(exchange, 404, new byte[0], -1))
+                            exchange -> LocalHttpServer.send(exchange, 404, png, png.length))
                     .answer(
                             "/moved.png",
                             exchange -> {

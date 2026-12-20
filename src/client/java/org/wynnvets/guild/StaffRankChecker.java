@@ -148,18 +148,13 @@ final class StaffRankChecker {
     /** Drops the staff flag of a player who left their guild or was found guildless, and makes the
      *  next refresh check at once instead of waiting out the day. */
     static void clearForGuildChange() {
-        if (!shouldClearStaffFlag(isStaff, true)) {
+        if (!isStaff) {
             return;
         }
         setStaffStatus(false);
         lastStaffCheckTime = 0;
         VetsConfig.setLong(VetsConfigKeys.VETS_LAST_STAFF_CHECK, 0L);
         VetsLogger.debug("Staff flag cleared: guild left or guildless; recheck due");
-    }
-
-    // Package-private for unit tests. See StaffRankCheckerTest.
-    static boolean shouldClearStaffFlag(boolean cachedStaff, boolean guildLeftOrGuildless) {
-        return cachedStaff && guildLeftOrGuildless;
     }
 
     // ── Internals ──────────────────────────────────────────────────────

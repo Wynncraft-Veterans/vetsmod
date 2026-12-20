@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>This pins the names only. Which keys are stored, the map each one lives in and their
  * first-run defaults are set in {@link VetsConfigDefaults#seed}, and {@code VetsConfigDefaultsTest}
- * pins the user-facing ones. The order they are written in is {@link VetsConfig}'s, which cannot
+ * checks that each key has one. The order they are written in is {@link VetsConfig}'s, which cannot
  * load in a test: its static initializer asks Fabric for the game directory.</p>
  */
 class VetsConfigKeysTest {

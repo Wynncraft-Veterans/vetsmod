@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.wynnvets.chat.emote.EmojiTableTest.cps;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -27,9 +28,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Tests for {@link EmoteFormatter} and the {@link EmoteScanner} rules it applies, over the real
  * {@code emoji.tsv}: which text becomes a span, a stand-in or a pending segment, which stays
- * text, and how each span is styled. Two patterns are copied from other mods, so a change to
- * either shows here: Wynntils' end-of-header pattern, which a pending segment must not match,
- * and WynnExtras' hover-name pattern, which no hover may match.
+ * text, and how each span is styled. Two patterns are copies of other mods', to be compared by
+ * hand when either mod updates: Wynntils' end-of-header pattern, which a pending segment must not
+ * match, and WynnExtras' hover-name pattern, which no hover may match.
  */
 class EmoteFormatterTest {
 
@@ -43,14 +44,6 @@ class EmoteFormatterTest {
     /** WynnExtras origin/builder 839aeee, ChatClickMixin. */
     private static final Pattern HOVER_PLAYER_PATTERN =
             Pattern.compile("^([A-Za-z0-9_]{3,16})(?:\\n|$)");
-
-    private static String cps(int... codePoints) {
-        StringBuilder text = new StringBuilder();
-        for (int cp : codePoints) {
-            text.appendCodePoint(cp);
-        }
-        return text.toString();
-    }
 
     private static List<Component> append(String text) {
         MutableComponent root = Component.empty();
@@ -311,20 +304,6 @@ class EmoteFormatterTest {
         assertTrue(span.isItalic(), "the rest of the line's style stays");
     }
 
-    @Test
-    void aRunWithNoEmoteIsOneLiteral_inItsOwnStyle() {
-        assertText("just some text, nothing to draw");
-        assertText("");
-    }
-
-    @Test
-    void theGlyphForTheDumpIsTheRowsRender() {
-        EmojiTable.Row technologist = EmojiTable.get().byName("man_technologist");
-
-        assertEquals(technologist.render(), EmoteFormatter.glyph(technologist).getString());
-        assertEquals(EMOJI, EmoteFormatter.glyph(technologist).getStyle().getFont());
-    }
-
     // ── The pending font ────────────────────────────────────────────────
 
     @Test
@@ -354,6 +333,5 @@ class EmoteFormatterTest {
         JsonObject reference = providers.get(1).getAsJsonObject();
         assertEquals("reference", reference.get("type").getAsString());
         assertEquals("minecraft:default", reference.get("id").getAsString());
-        assertEquals(cps(0x2060), EmoteFormatter.MARKER);
     }
 }

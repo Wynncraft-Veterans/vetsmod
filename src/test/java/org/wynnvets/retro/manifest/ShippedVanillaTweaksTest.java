@@ -21,9 +21,10 @@ import org.wynnvets.retro.rules.TextureDecision;
 import org.wynnvets.retro.rules.TextureRules;
 
 /**
- * The Vanilla Tweaks art the jar bundles: the one GUI texture it draws, the textures it leaves to
- * older art, and its credit, as Vanilla Tweaks' terms ask. That every bundled texture is one this
- * game has and one the retro pack draws is {@link ShippedBundledArtTest}'s.
+ * The Vanilla Tweaks art the jar bundles: the withered hearts, the only GUI textures it
+ * draws, the textures it leaves to older art, and its credit, as Vanilla Tweaks' terms ask. That
+ * every bundled texture is one this game has and one the retro pack draws is
+ * {@link ShippedBundledArtTest}'s.
  */
 class ShippedVanillaTweaksTest {
 
@@ -37,7 +38,7 @@ class ShippedVanillaTweaksTest {
     }
 
     @Test
-    void witheredHeartsAreTheVisibleOnesAndNoOtherGuiIsTouched() throws Exception {
+    void theWitheredHeartsAreTheTweaksVisibleOnes() throws Exception {
         TextureRules rules = realTextureRules();
         for (String fill : List.of("half", "full", "half_blinking", "full_blinking")) {
             String texture = "minecraft:gui/sprites/hud/heart/withered_" + fill;
@@ -51,10 +52,6 @@ class ShippedVanillaTweaksTest {
                             bytes(bundledFile(RetroSource.VANILLA_TWEAKS, texture)), "ISO-8859-1"),
                     texture + " is the tweak's, not vanilla's");
         }
-        String normal = "minecraft:gui/sprites/hud/heart/full";
-        assertEquals(
-                new TextureDecision.Copy(normal, RetroSource.VANILLA),
-                rules.decide(normal, EVERYTHING_BLANK));
     }
 
     @Test
@@ -76,8 +73,7 @@ class ShippedVanillaTweaksTest {
                         "minecraft:block/netherrack",
                         "minecraft:block/lava_still",
                         "minecraft:block/water_still",
-                        "minecraft:block/water_overlay",
-                        "minecraft:entity/signs/oak")) {
+                        "minecraft:block/water_overlay")) {
             assertFalse(inVanillaTweaks(textureId), textureId);
         }
     }

@@ -7,10 +7,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The poll half of {@link StaffRanksPoller}'s cache: what one parsed {@code /v1/outbound/staff}
- * response leaves behind. Each response replaces the previous one, so a name the new response
- * lacks is dropped and one it repeats is kept. The swap's atomicity (no reader ever sees a
- * repeated name missing) is not something a unit test can show reliably and is not pinned here.
+ * Tests for {@link StaffRanksPoller}'s two caches. The poll cache holds what the last parsed
+ * {@code /v1/outbound/staff} response left: each response replaces the one before, so a name the
+ * new response lacks is dropped and one it repeats is kept. The swap's atomicity (no reader ever
+ * sees a repeated name missing) is not something a unit test can show reliably and is not pinned
+ * here. The live overlay holds what staff frames said since, and wins over the poll cache until a
+ * fetch that started after the frame, and lacks the name, drops it.
  */
 class StaffRanksPollerTest {
 
@@ -77,7 +79,7 @@ class StaffRanksPollerTest {
     @Test
     void aLiveEntryTheResponseStillListsSurvives() {
         StaffRanksPoller.applyLiveStaffEvent("Metrafish", UUID, "chief", true);
-        long started = System.nanoTime();
+        long started = System.nanoTime() + 1_000_000_000L;
         StaffRanksPoller.parseStaffRanks(
                 "[{\"username\": \"Metrafish\", \"rank\": \"strategist\"}]", started);
         assertEquals(Optional.of("chief"), StaffRanksPoller.confirmedRankFor("Metrafish"));

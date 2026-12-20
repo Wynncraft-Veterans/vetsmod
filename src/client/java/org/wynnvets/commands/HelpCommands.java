@@ -9,10 +9,9 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.guild.GuildStateManager;
 
 /**
- * The {@code /wv help} pages. Each is a {@code buildX} method that returns the page, which
- * {@code HelpCommandsTest} compares whole, and a {@code helpX} handler that reads the player's
- * gates and sends it. The gates are parameters of the builders, so that a page depends on nothing
- * else.
+ * The {@code /wv help} pages. Each is a {@code buildX} method that returns the page, and a
+ * {@code helpX} handler that reads the player's gates and sends it. The gates are parameters of
+ * the builders, so that a page depends on nothing else and {@code HelpCommandsTest} can build it.
  */
 final class HelpCommands {
 
@@ -230,7 +229,7 @@ final class HelpCommands {
         return 1;
     }
 
-    static MutableComponent buildHelpConfig() {
+    private static MutableComponent buildHelpConfig() {
         MutableComponent msg = Component.empty();
         title(msg, "Config Options\n");
         line(
@@ -452,7 +451,7 @@ final class HelpCommands {
         return 1;
     }
 
-    static MutableComponent buildHelpRetro() {
+    private static MutableComponent buildHelpRetro() {
         MutableComponent msg = Component.empty();
         row(
                 msg,
@@ -487,7 +486,7 @@ final class HelpCommands {
         return 1;
     }
 
-    static MutableComponent buildHelpDebug() {
+    private static MutableComponent buildHelpDebug() {
         MutableComponent msg = Component.empty();
         row(msg, "/wv debug\n", gray("Run diagnostics and dump mod state to chat and log.\n\n"));
         heading(msg, "Subcommands:\n");
@@ -508,7 +507,7 @@ final class HelpCommands {
         return 1;
     }
 
-    static MutableComponent buildHelpDebugSet() {
+    private static MutableComponent buildHelpDebugSet() {
         MutableComponent msg = Component.empty();
         row(
                 msg,
@@ -537,7 +536,7 @@ final class HelpCommands {
         return 1;
     }
 
-    static MutableComponent buildHelpDebugTrigger() {
+    private static MutableComponent buildHelpDebugTrigger() {
         MutableComponent msg = Component.empty();
         row(msg, "/wv debug trigger <action>\n", gray("Run a one-shot debug action.\n\n"));
         heading(msg, "Actions:\n");

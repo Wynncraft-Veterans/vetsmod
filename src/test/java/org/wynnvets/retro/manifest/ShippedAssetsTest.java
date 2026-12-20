@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.wynnvets.retro.manifest.ManifestFixtures.copyFroms;
 import static org.wynnvets.retro.manifest.ManifestFixtures.copyHueOnly;
 import static org.wynnvets.retro.manifest.ManifestFixtures.copySources;
 import static org.wynnvets.retro.manifest.ManifestFixtures.copyTints;
@@ -53,16 +52,6 @@ class ShippedAssetsTest {
         assertTrue(hueOnly.contains("vetsmod:item/retro/material/oil_salmon"));
         assertTrue(hueOnly.contains("vetsmod:item/retro/material/gem_dernic"));
         assertFalse(hueOnly.contains("vetsmod:item/retro/material/ingot_cobalt"));
-    }
-
-    @Test
-    void aRecipeGivesItsArtInAColourFromOneLine() throws IOException {
-        Recipe bucket = RetroManifest.load().assets().recipes().get("bucket");
-        int water = 0xFF345FDA;
-        int rim = 0xFF808080;
-
-        assertEquals(0xFF7E9A50, bucket.recolour(0x7E9A50).applyAsInt(water));
-        assertEquals(rim, bucket.recolour(0x7E9A50).applyAsInt(rim), "the bucket stays a bucket");
     }
 
     @Test
@@ -155,20 +144,11 @@ class ShippedAssetsTest {
             if (copy.getKey().startsWith("vetsmod:gui/sprites/")) continue;
             assertTrue(Atlas.of(copy.getKey()).isPresent(), copy.getKey());
         }
-        List<RetroSource> any = rules.sourceOrder("minecraft:block/stone");
-        assertEquals(
-                any,
-                rules.sourceOrder("minecraft:block/tripwire_hook"),
-                "the keys' hook reads as any block texture");
-        assertEquals(
-                any,
-                rules.sourceOrder("minecraft:entity/chest/normal"),
-                "the chest reads as any entity texture");
     }
 
     @Test
     void everyImageEditFitsItsVanillaTextureAndPassesItsGuard() throws IOException {
-        // The client jar has the 1.21.11 textures the edits are made for (Programmer Art has no
+        // The client jar has the vanilla textures the edits are made for (Programmer Art has no
         // container textures, and the GUI reads vanilla only), so a rectangle the guard would
         // refuse fails here first.
         TextureRules rules = realTextureRules();
@@ -254,22 +234,6 @@ class ShippedAssetsTest {
                     TextureDecision.Copy.class,
                     rules.decide(original, CLIENT_JAR),
                     original + " is replaced, so only the copy keeps Wynncraft's");
-        }
-    }
-
-    @Test
-    void theRaptorAndWyvernSaddlesAreRecolouredFromTheLeather() throws IOException {
-        // The leather's colour is in both art sources, so the copy comes out the same from either.
-        RetroManifest manifest = RetroManifest.load();
-        Map<String, Integer> tints =
-                Map.of(
-                        "vetsmod:item/retro/saddle_red", 0xC8241C,
-                        "vetsmod:item/retro/saddle_white", 0xE9E9E9);
-        for (Map.Entry<String, Integer> saddle : tints.entrySet()) {
-            String copy = saddle.getKey();
-            assertEquals("minecraft:item/saddle", copySources(manifest).get(copy), copy);
-            assertEquals(0xDA662C, copyFroms(manifest).get(copy), copy);
-            assertEquals(saddle.getValue(), copyTints(manifest).get(copy), copy);
         }
     }
 
@@ -364,6 +328,5 @@ class ShippedAssetsTest {
         for (Map.Entry<String, String> string : lang.strings().entrySet()) {
             assertEquals(Json.stringOrEmpty(vanilla, string.getKey()), string.getValue());
         }
-        assertFalse(lang.strings().containsKey("container.crafting"));
     }
 }

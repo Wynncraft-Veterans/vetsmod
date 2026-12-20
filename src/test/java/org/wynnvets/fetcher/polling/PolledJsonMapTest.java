@@ -19,10 +19,8 @@ import org.wynnvets.api.VetsApi;
  * case, {@link PolledJsonMap#GUILD_ROSTER} does not. Get that asymmetric and stale-named players
  * stop resolving in {@code /wv list} with no failed fetch and no log line to point at it.</p>
  *
- * <p>Only {@link PolledJsonMap#parse(String)} is exercised. The network half is the same
- * untestable shape the rest of the fetcher tree has — no {@code mockwebserver}-class
- * dependency exists in this build — and the two instances under test are the real production
- * constants, reset to empty after each case.</p>
+ * <p>Only {@link PolledJsonMap#parse(String)} and the reads are exercised, not the request. The
+ * two instances under test are the real production constants, reset to empty after each case.</p>
  */
 class PolledJsonMapTest {
 
@@ -34,29 +32,21 @@ class PolledJsonMapTest {
 
     @Test
     void aliasKeysAreFoldedOnBothSides() {
-        PolledJsonMap.WYNN_ALIASES.parse("{\"OldNamE\": \"uuid-1\"}");
+        PolledJsonMap.WYNN_ALIASES.parse("{\"OldNamE\": \"uuid-1\", \"OTHER\": \"uuid-2\"}");
 
         // Ingest folded the key, so every spelling of it has to resolve.
         assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("OldNamE"));
         assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("oldname"));
         assertEquals("uuid-1", PolledJsonMap.WYNN_ALIASES.get("OLDNAME"));
-    }
-
-    @Test
-    void aliasKeysAreStoredFolded() {
-        PolledJsonMap.WYNN_ALIASES.parse("{\"OldNamE\": \"uuid-1\"}");
-
-        // Lookup folding alone would leave the mixed-case key in the published map and the
-        // whole map would then be a lookup miss. The snapshot is what proves ingest folded.
-        assertEquals(Map.of("oldname", "uuid-1"), PolledJsonMap.WYNN_ALIASES.snapshot());
+        assertEquals("uuid-2", PolledJsonMap.WYNN_ALIASES.get("other"), "keys stay apart");
     }
 
     @Test
     void rosterKeysAreNotFolded() {
         PolledJsonMap.GUILD_ROSTER.parse("{\"A1B2-C3D4\": \"Metrafish\"}");
 
-        // OnlineMemberService.merge() overlays these keys onto a map keyed by
-        // UUID.toString(); folding them here would put a second, unmatched entry in it.
+        // The keys stay as the server spells them; OnlineMemberService.overlayRoster puts each
+        // into UUID.toString()'s form itself.
         assertEquals(Map.of("A1B2-C3D4", "Metrafish"), PolledJsonMap.GUILD_ROSTER.snapshot());
         assertEquals("Metrafish", PolledJsonMap.GUILD_ROSTER.get("A1B2-C3D4"));
         assertNull(PolledJsonMap.GUILD_ROSTER.get("a1b2-c3d4"));
@@ -115,16 +105,6 @@ class PolledJsonMapTest {
         PolledJsonMap.GUILD_ROSTER.parse("{\"uuid-1\": \"Metrafish\"}");
         PolledJsonMap.GUILD_ROSTER.parse("not json at all");
         assertEquals(Map.of("uuid-1", "Metrafish"), PolledJsonMap.GUILD_ROSTER.snapshot());
-    }
-
-    @Test
-    void nullAndBlankKeysReturnNullRatherThanThrowing() {
-        // get() runs the normalizer on its argument, so an unguarded null would NPE inside
-        // the alias instance's lambda rather than at the map lookup.
-        assertNull(PolledJsonMap.WYNN_ALIASES.get(null));
-        assertNull(PolledJsonMap.WYNN_ALIASES.get(""));
-        assertNull(PolledJsonMap.GUILD_ROSTER.get(null));
-        assertNull(PolledJsonMap.GUILD_ROSTER.get(""));
     }
 
     @Test

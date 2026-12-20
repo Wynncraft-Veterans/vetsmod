@@ -45,11 +45,13 @@ public final class V1ApiManager {
 
     /** Whether the current outbound socket's {@code server_info} carried {@code chat_tiers:
      *  "all"}: every member tier gets every chat type. */
+    // Package-private for unit tests. See V1ApiManagerOutboundAuthTest.
     static volatile boolean outboundAuthOffered = false;
 
     /** Whether the latest auth ack on the current inbound socket confirmed a member tier. Each
      *  inbound (re)connect clears it, so after a server restart the outbound socket waits for the
      *  fresh ack. */
+    // Package-private for unit tests. See V1ApiManagerOutboundAuthTest.
     static volatile boolean inboundMemberTier = false;
 
     /** Whether the outbound socket holds an authenticated session with a chat channel, as
@@ -59,6 +61,7 @@ public final class V1ApiManager {
 
     /** Whether the server knows the {@code unregister} frame ({@code server_info}'s
      *  {@code unregister: true}). */
+    // Package-private for unit tests. See V1ApiManagerFramesTest.
     static volatile boolean serverSupportsUnregister = false;
 
     /** The register frame re-sent on every inbound (re)connect, or {@code null} when the player is
@@ -320,7 +323,7 @@ public final class V1ApiManager {
 
     /** Whether a {@code server_info} hello says every member tier gets every chat type. A server
      *  without the key filters chat per tier. */
-    static boolean offersAllChatTiers(JsonObject serverInfo) {
+    private static boolean offersAllChatTiers(JsonObject serverInfo) {
         return "all".equals(Json.stringOrNull(serverInfo, "chat_tiers"));
     }
 
@@ -336,12 +339,13 @@ public final class V1ApiManager {
     }
 
     /** Whether a {@code server_info} hello says the server knows the {@code unregister} frame. */
-    static boolean offersUnregister(JsonObject serverInfo) {
+    private static boolean offersUnregister(JsonObject serverInfo) {
         return Json.isTrue(serverInfo, "unregister");
     }
 
     /** Whether an auth ack's {@code tier} is one the server gives a chat channel, so not
      *  {@code other}. */
+    // Package-private for unit tests. See V1ApiManagerOutboundAuthTest.
     static boolean isMemberTier(String tier) {
         return "member".equals(tier) || "waitlist".equals(tier) || "honourary".equals(tier);
     }
@@ -654,8 +658,7 @@ public final class V1ApiManager {
     /** Passes a {@code staff_online} / {@code staff_offline} frame to {@link StaffRanksPoller}. A
      *  {@code staff_offline} may carry a null {@code username}; the poller then resolves the
      *  {@code uuid}. */
-    // Package-private for unit tests. See V1ApiManagerOutboundAuthTest.
-    static void handleStaffPresenceFrame(String type, JsonObject json) {
+    private static void handleStaffPresenceFrame(String type, JsonObject json) {
         String username = Json.stringOrEmpty(json, "username");
         String uuid = Json.stringOrNull(json, "uuid");
         if ("staff_online".equals(type)) {

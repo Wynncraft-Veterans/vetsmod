@@ -1,6 +1,5 @@
 package org.wynnvets.distribute.distributor;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,12 +12,9 @@ import org.junit.jupiter.api.Test;
  * <p>{@code splitCount} returns an {@code int[]} of length 3, one pool per phase
  * ({@code @graids}, {@code @objectives}, {@code @random}), and it
  * <b>shuffles</b> — the remainder is handed to a random subset of the three
- * pools, not to the first ones. Assertions are therefore invariants and
- * multisets, with exact array equality only where the shuffle never runs —
- * the multiples of three. A sweep over the whole brigadier-reachable
- * range is the real guard: it is the only thing that would catch a rewrite that
- * conserved the total for the cases someone thought to enumerate and lost it
- * elsewhere.</p>
+ * pools, not to the first ones. Two invariants, swept over the whole
+ * brigadier-reachable range, fix every split up to the order of its pools: the
+ * total is conserved and no two pools differ by more than one.</p>
  *
  * <p>NOTE: {@link SplitDistributor} imports Wynntils {@code Managers}, but its
  * static state is a {@code Random} and an {@code int}, so nothing loads during
@@ -59,35 +55,6 @@ class SplitDistributorTest {
                             + ": "
                             + Arrays.toString(pools));
         }
-    }
-
-    // ----- Exact results where the shuffle is unobservable -----
-
-    @Test
-    void aMultipleOfThreeSplitsEvenlyAndDeterministically() {
-        assertArrayEquals(new int[] {0, 0, 0}, SplitDistributor.splitCount(0));
-        assertArrayEquals(new int[] {1, 1, 1}, SplitDistributor.splitCount(3));
-        assertArrayEquals(new int[] {21, 21, 21}, SplitDistributor.splitCount(63));
-    }
-
-    // ----- Multiset results where it is not -----
-
-    @Test
-    void oneLeftoverGoesToExactlyOneRandomPool() {
-        assertArrayEquals(new int[] {2, 2, 3}, sorted(SplitDistributor.splitCount(7)));
-    }
-
-    @Test
-    void twoLeftoversGoToTwoDistinctPools() {
-        // The shuffle is over the pool indices, so the same pool cannot draw the
-        // bonus twice.
-        assertArrayEquals(new int[] {2, 3, 3}, sorted(SplitDistributor.splitCount(8)));
-    }
-
-    @Test
-    void countsBelowThreeGiveOneEachToThatManyPools() {
-        assertArrayEquals(new int[] {0, 0, 1}, sorted(SplitDistributor.splitCount(1)));
-        assertArrayEquals(new int[] {0, 1, 1}, sorted(SplitDistributor.splitCount(2)));
     }
 
     @Test

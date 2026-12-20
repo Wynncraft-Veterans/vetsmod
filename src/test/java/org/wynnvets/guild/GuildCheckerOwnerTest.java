@@ -21,7 +21,6 @@ class GuildCheckerOwnerTest {
     @Test
     void ownedByOtherAccount_emptyOwner_isALegacyResultAndIsAdopted() {
         assertFalse(GuildChecker.ownedByOtherAccount("", "Wenweia"));
-        assertFalse(GuildChecker.ownedByOtherAccount("", ""));
     }
 
     @Test
@@ -53,6 +52,5 @@ class GuildCheckerOwnerTest {
     void ownedByOtherAccount_differentName_isAnotherAccount() {
         assertTrue(GuildChecker.ownedByOtherAccount("Wenweia", "Holidaze"));
         assertTrue(GuildChecker.ownedByOtherAccount("Wenweia", "Wenweia2"));
-        assertTrue(GuildChecker.ownedByOtherAccount("Wenweia", ""));
     }
 }

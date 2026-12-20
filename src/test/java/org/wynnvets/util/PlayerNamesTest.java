@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** Pins what {@link PlayerNames} takes for a username: the whole text, and nothing a command reads. */
+/**
+ * Pins what {@link PlayerNames} takes for a username: the whole text, and nothing a command reads.
+ */
 class PlayerNamesTest {
 
     @Test

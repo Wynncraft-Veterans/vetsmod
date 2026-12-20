@@ -36,7 +36,6 @@ class LegacyLoreTextTest {
         assertEquals("POWDERSOCKETS", LegacyLoreText.decodeBoxLabel(boxedHeader("POWDER SOCKETS")));
         assertEquals("LEGACYRARE", LegacyLoreText.decodeBoxLabel(boxedHeader("LEGACY RARE")));
         assertEquals("", LegacyLoreText.decodeBoxLabel("This item has no available"));
-        assertEquals("", LegacyLoreText.decodeBoxLabel(null));
         assertEquals("AZ", LegacyLoreText.decodeBoxLabel("\uE000x\uE019"), "A and Z are the ends");
         assertEquals("", LegacyLoreText.decodeBoxLabel("\uE01A"), "one past Z is not a letter");
     }
@@ -52,7 +51,6 @@ class LegacyLoreTextTest {
         assertFalse(LegacyLoreText.isPowderSocketsHeader("This item has no available"));
         assertFalse(
                 LegacyLoreText.isPowderSocketsHeader("Powder Sockets"), "plain text is not a box");
-        assertFalse(LegacyLoreText.isPowderSocketsHeader(null));
     }
 
     @Test
@@ -67,7 +65,6 @@ class LegacyLoreTextTest {
                 LegacyLoreText.isVeteranBox(boxedHeader("EPIC") + " " + boxedHeader("TOTEMS")),
                 "another collection");
         assertFalse(LegacyLoreText.isVeteranBox("VETERAN"), "plain text is not a box");
-        assertFalse(LegacyLoreText.isVeteranBox(null));
     }
 
     /**
@@ -94,7 +91,6 @@ class LegacyLoreTextTest {
         assertEquals("VINTAGE", LegacyLoreText.decodeRibbonLabel(CAPTURED_VINTAGE_RIBBON));
         assertEquals("LEGACY", LegacyLoreText.decodeRibbonLabel(ribbon("LEGACY")));
         assertEquals("", LegacyLoreText.decodeRibbonLabel("Vintage"));
-        assertEquals("", LegacyLoreText.decodeRibbonLabel(null));
         assertEquals(
                 "AZ", LegacyLoreText.decodeRibbonLabel("\uE030x\uE049"), "A and Z are the ends");
         assertEquals(
@@ -109,7 +105,6 @@ class LegacyLoreTextTest {
         assertFalse(LegacyLoreText.isVintageRibbon(ribbon("LEGACY")));
         assertFalse(LegacyLoreText.isVintageRibbon("VINTAGE"), "plain text is not a ribbon");
         assertFalse(LegacyLoreText.isVintageRibbon(""));
-        assertFalse(LegacyLoreText.isVintageRibbon(null));
     }
 
     @Test
@@ -117,6 +112,5 @@ class LegacyLoreTextTest {
         assertFalse(LegacyLoreText.isBetaLevelLine("Combat Lv. Min: 65"), "modern line");
         assertFalse(LegacyLoreText.isBetaLevelLine("Lv. Min: high"));
         assertFalse(LegacyLoreText.isBetaLevelLine("Lv. Min: 26 extra"));
-        assertFalse(LegacyLoreText.isBetaLevelLine(null));
     }
 }

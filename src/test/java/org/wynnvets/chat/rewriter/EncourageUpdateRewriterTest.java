@@ -19,7 +19,7 @@ class EncourageUpdateRewriterTest {
             "⚠⚠⚠ If you had vetsmod, you would see a rainbow! For more info, use ~vetsmod in"
                     + " #bot-commands on vetscord. (v1.2.6) ⚠⚠⚠";
 
-    /** Wynncraft's continuation prefix, which opens every line of a wrapped message but the first. */
+    /** Wynncraft's continuation prefix, opening every line of a wrapped message but the first. */
     private static final String CONTINUATION =
             new StringBuilder()
                     .appendCodePoint(0xCFFFC)

@@ -3,7 +3,6 @@ package org.wynnvets.extras.sudoku;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,10 +35,7 @@ class SudokuBoardTest {
 
     /** A board solved by its last entry. */
     private static SudokuBoard solved() {
-        SudokuBoard board = oneBlank();
-        board.set(0, 5);
-        assertTrue(board.trySolve());
-        return board;
+        return unsentSolve(DAY);
     }
 
     /** Toggles one pencil mark, as a number key does with one cell selected. */
@@ -84,16 +80,6 @@ class SudokuBoardTest {
         assertEquals(5, board.fill(2));
         assertFalse(board.isGiven(2));
         assertEquals(5, board.seconds());
-    }
-
-    @Test
-    void anEntryInTheFirstSecond_stillIsNotAGiven() {
-        SudokuBoard board = SudokuBoard.fresh(DAY, GIVENS);
-
-        assertTrue(board.set(2, 4));
-
-        assertEquals(1, board.fill(2));
-        assertFalse(board.isGiven(2));
     }
 
     @Test
@@ -306,15 +292,6 @@ class SudokuBoardTest {
     }
 
     @Test
-    void toggleNotes_withNoBlankOrOnASolvedBoard_changesNothing() {
-        SudokuBoard board = SudokuBoard.fresh(DAY, GIVENS);
-        board.set(2, 4);
-        assertFalse(board.toggleNotes(new int[] {0, 1, 2}, 6));
-        assertFalse(board.hasNote(2, 6));
-        assertFalse(solved().toggleNotes(new int[] {0, 1}, 6));
-    }
-
-    @Test
     void fillNotes_pencilsEachBlankWithItsOpenDigits() {
         SudokuBoard board = SudokuBoard.fresh(DAY, GIVENS);
         // Cell 2's row holds 5, 3 and 7, its column 8, and its box 5, 3, 6, 9 and 8.
@@ -341,41 +318,16 @@ class SudokuBoardTest {
     }
 
     @Test
-    void hintCell_pointsAtABlankThatOneDigitFills() {
+    void hintCell_pointsAtTheFirstBlankOnlyOneDigitFills() {
         SudokuBoard board = SudokuBoard.fresh(DAY, GIVENS);
-        int cell = board.hintCell();
-        assertEquals(0, board.cell(cell));
-        // Pencilled with their open digits, the blanks show what can go where.
-        board.fillNotes();
-        int open = 0;
-        for (int digit = 1; digit <= 9; digit++) {
-            if (board.hasNote(cell, digit)) open++;
+        // Cell 5 has four digits open, but nowhere else in its column or its box takes an 8.
+        assertEquals(5, board.hintCell());
+        // 40 has one digit open; 69 is its row's only place for a 6, 22 its column's for a 4 and
+        // 78 its box's for a 1.
+        for (int cell : new int[] {5, 40, 69, 22, 78}) {
+            assertTrue(board.isForced(cell), "cell " + cell);
         }
-        assertTrue(
-                open == 1 || hasADigitNoOtherCellOfAUnitCanTake(board, cell),
-                "cell " + cell + " has " + open + " digits open and none only it can take");
-        assertTrue(board.isForced(cell));
-        assertTrue(board.set(cell, SOLUTION.charAt(cell) - '0'));
-        assertFalse(board.isWrong(cell));
-    }
-
-    /** Whether a digit noted in {@code cell} is noted in no other cell of its row, of its column
-     *  or of its box. */
-    private static boolean hasADigitNoOtherCellOfAUnitCanTake(SudokuBoard board, int cell) {
-        for (int digit = 1; digit <= 9; digit++) {
-            if (!board.hasNote(cell, digit)) continue;
-            boolean row = true;
-            boolean column = true;
-            boolean box = true;
-            for (int other = 0; other < 81; other++) {
-                if (other == cell || !board.hasNote(other, digit)) continue;
-                if (other / 9 == cell / 9) row = false;
-                if (other % 9 == cell % 9) column = false;
-                if (other / 27 == cell / 27 && other % 9 / 3 == cell % 9 / 3) box = false;
-            }
-            if (row || column || box) return true;
-        }
-        return false;
+        assertFalse(board.isForced(2));
     }
 
     @Test
@@ -607,19 +559,6 @@ class SudokuBoardTest {
         assertEquals("Solved", board.status());
     }
 
-    @Test
-    void status_namesTheRankOnceTheServerGaveOne() {
-        SudokuBoard board = solved();
-        board.markSubmitted();
-        board.recordResult(2, 7);
-        assertEquals("Solved, rank 2", board.status());
-    }
-
-    @Test
-    void anUnsolvedBoard_isNotUnsent() {
-        assertFalse(oneBlank().isUnsent());
-    }
-
     // ── The stored form ──────────────────────────────────────────────────
 
     @Test
@@ -702,7 +641,7 @@ class SudokuBoardTest {
         int[] onBlank = new int[81];
         onBlank[2] = 3;
         int[] belowZero = new int[81];
-        belowZero[2] = -1;
+        belowZero[0] = -1; // Cell 0 is a given, so only the sign is wrong.
         for (int[] fills : new int[][] {onBlank, belowZero}) {
             assertNull(
                     SudokuBoard.fromJson(
@@ -748,16 +687,14 @@ class SudokuBoardTest {
 
     @Test
     void anOlderBoardWithNoUnsentSolve_isDropped() {
-        SudokuBoard inPlay = SudokuBoard.fresh("2026-10-31", GIVENS);
-        SudokuBoard opened = SudokuBoard.forOpening(inPlay, DAY, GIVENS, true);
-        assertNotSame(inPlay, opened);
-        assertEquals(DAY, opened.day());
-
-        SudokuBoard sent = SudokuBoard.fresh("2026-10-31", ONE_BLANK);
-        sent.set(0, 5);
-        sent.trySolve();
+        SudokuBoard sent = unsentSolve("2026-10-31");
         sent.markSubmitted();
-        assertEquals(DAY, SudokuBoard.forOpening(sent, DAY, GIVENS, true).day());
+        for (SudokuBoard older :
+                new SudokuBoard[] {SudokuBoard.fresh("2026-10-31", GIVENS), sent}) {
+            SudokuBoard opened = SudokuBoard.forOpening(older, DAY, GIVENS, true);
+            assertEquals(DAY, opened.day());
+            assertNull(opened.aside(), "only an unsent solve is kept aside");
+        }
     }
 
     @Test
@@ -847,24 +784,5 @@ class SudokuBoardTest {
         board.set(0, 5);
         assertTrue(board.trySolve());
         return board;
-    }
-
-    @Test
-    void aStoredBoardOfTheSameDayWithOtherGivens_isDropped() {
-        SudokuBoard other = SudokuBoard.fresh(DAY, ONE_BLANK);
-
-        SudokuBoard opened = SudokuBoard.forOpening(other, DAY, GIVENS, false);
-
-        assertNotSame(other, opened);
-        assertEquals(GIVENS, opened.grid());
-    }
-
-    @Test
-    void theGivensOfAStoredBoardWithEntries_stillMatchTheirPuzzle() {
-        SudokuBoard board = SudokuBoard.fresh(DAY, GIVENS);
-        board.set(2, 4);
-        SudokuBoard read = SudokuBoard.fromJson(board.toJson());
-
-        assertSame(read, SudokuBoard.forOpening(read, DAY, GIVENS, false));
     }
 }

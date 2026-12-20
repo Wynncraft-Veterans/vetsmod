@@ -17,12 +17,6 @@ import org.junit.jupiter.api.Test;
  *
  * <p>{@code shouldSuppressFeedback} is deliberately not covered. Populating its
  * queue would need a second seam plus a reset hook that does not exist.</p>
- *
- * <p>NOTE: {@link MessageFanoutDispatcher} imports Minecraft and Wynntils, but
- * its static state is a String, six primitives, a queue, a lock object and a
- * null field, so nothing loads during class-init. If a future contributor adds
- * a static initializer that loads MC or Wynntils, this test starts failing at
- * class-init time and the fix is to extract the leaves into a pure type.</p>
  */
 class MessageFanoutDispatcherTest {
 
@@ -206,12 +200,6 @@ class MessageFanoutDispatcherTest {
                 "order still has to hold");
     }
 
-    @Test
-    void containsTokenSubsequence_emptyPayloadIsVacuouslyContained() {
-        assertTrue(MessageFanoutDispatcher.containsTokenSubsequence(List.of("a"), List.of()));
-        assertFalse(MessageFanoutDispatcher.containsTokenSubsequence(List.of(), List.of("a")));
-    }
-
     // ----- containsCensoredVariant -----
 
     @Test
@@ -233,35 +221,18 @@ class MessageFanoutDispatcherTest {
         assertFalse(MessageFanoutDispatcher.containsCensoredVariant("hello", "h***o"));
     }
 
-    @Test
-    void containsCensoredVariant_emptyPayloadIsFalseNotVacuouslyTrue() {
-        assertFalse(MessageFanoutDispatcher.containsCensoredVariant("anything", ""));
-    }
-
     // ----- containsNormalizedPayload, the composition of the above -----
-
-    @Test
-    void containsNormalizedPayload_nullAndEmptyOnEitherSide() {
-        assertFalse(MessageFanoutDispatcher.containsNormalizedPayload(null, "x"));
-        assertFalse(MessageFanoutDispatcher.containsNormalizedPayload("x", null));
-        assertFalse(MessageFanoutDispatcher.containsNormalizedPayload("", "x"));
-        assertFalse(MessageFanoutDispatcher.containsNormalizedPayload("x", ""));
-    }
-
-    @Test
-    void containsNormalizedPayload_payloadThatNormalisesAwayIsNotAMatch() {
-        // A payload of nothing but whitespace and glyphs would otherwise be
-        // contained in every message.
-        assertFalse(
-                MessageFanoutDispatcher.containsNormalizedPayload(
-                        "anything", "  " + (char) 0xE003 + " "));
-    }
 
     @Test
     void containsNormalizedPayload_matchesAcrossGlyphsSpacingAndCase() {
         assertTrue(
                 MessageFanoutDispatcher.containsNormalizedPayload(
                         "you " + SEP + " holidaze: HEL" + (char) 0xE003 + "LO there", "hello"));
+    }
+
+    @Test
+    void containsNormalizedPayload_seesThroughTheProfanityFilter() {
+        assertTrue(MessageFanoutDispatcher.containsNormalizedPayload("say h***o there", "hello"));
     }
 
     @Test

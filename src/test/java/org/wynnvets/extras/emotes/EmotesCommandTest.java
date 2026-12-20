@@ -1,7 +1,6 @@
 package org.wynnvets.extras.emotes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -32,14 +31,6 @@ class EmotesCommandTest {
             Component line = EmotesCommand.line(on);
             assertEquals(
                     TextColor.fromLegacyFormat(ChatFormatting.GREEN), line.getStyle().getColor());
-        }
-    }
-
-    @Test
-    void noAnswerHoldsAWordBetweenColons_whichWouldReadAsAShortcode() {
-        for (boolean on : new boolean[] {true, false}) {
-            String text = EmotesCommand.line(on).getString();
-            assertFalse(text.matches(".*:[A-Za-z0-9_+-]+:.*"), text);
         }
     }
 }

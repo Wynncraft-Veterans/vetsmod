@@ -96,11 +96,11 @@ class WsClientLossTest {
     }
 
     @Test
-    void eachInstalledSocketGetsTheNextGeneration() {
-        assertEquals(0, client.generation());
+    void anInstalledSocketIsConnectedAndRunsTheOnConnectCallbackOnce() {
         client.installSocket(new StubSocket());
         assertEquals(1, client.generation());
         assertTrue(client.isConnected());
+        assertEquals(1, connects);
     }
 
     @Test
@@ -121,6 +121,7 @@ class WsClientLossTest {
         client.onError(socket, new RuntimeException("boom"));
         assertEquals(List.of(1L), lost);
         assertTrue(socket.aborted);
+        assertEquals(1, client.reconnectsScheduled());
     }
 
     @Test

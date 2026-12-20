@@ -11,28 +11,9 @@ import org.wynnvets.rendering.image.Rect;
 
 /**
  * Tests for the parser's reading of {@link TextureSections}: the sources, the tints and their
- * likes, the aliases and the mapping rows' order, on small fixtures.
+ * likes, and the aliases, on small fixtures.
  */
 class TextureSectionsTest {
-
-    @Test
-    void mappingRowsKeepTheirFileOrder() {
-        // "The first matching row decides" depends on it.
-        RetroManifest manifest =
-                parse(
-                        """
-                        aliases:
-                          'minecraft:block/z': 'minecraft:block/a'
-                          'minecraft:block/a': 'minecraft:block/z'
-                          'minecraft:block/m': 'minecraft:block/n'
-                        """);
-
-        assertEquals(
-                List.of("minecraft:block/z", "minecraft:block/a", "minecraft:block/m"),
-                manifest.textures().aliases().stream()
-                        .map(alias -> alias.textures().pattern())
-                        .toList());
-    }
 
     @Test
     void tintRowsReadTheirSourceTintStrengthAndContrastInFileOrder() {

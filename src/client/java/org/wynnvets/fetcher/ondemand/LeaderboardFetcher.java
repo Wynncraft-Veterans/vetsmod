@@ -33,8 +33,7 @@ public final class LeaderboardFetcher {
     private static final HttpClient HTTP_CLIENT = HttpClients.standard();
 
     /** How many rows a list prints: as many as {@code /gu list} does. */
-    // Package-private for unit tests. See LeaderboardFetcherTest.
-    static final int SHOWN = 25;
+    private static final int SHOWN = 25;
 
     /** Printed in place of the list when the request itself fails. Worded like
      *  {@link MotdFetcher}'s line for the same outage. */

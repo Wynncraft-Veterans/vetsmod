@@ -1,7 +1,6 @@
 package org.wynnvets.mwe.anni.bossbar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -135,23 +134,15 @@ class VetsBossBarContentBuilderTest {
                         .getString());
     }
 
-    @Test
-    void wontAssignWithNoReasonReadsTheSame() {
-        assertEquals(
-                "anni.wynnvets.org: You won't be assigned",
-                bar("{\"board\":{\"state\":\"wont_assign\"}}").getString());
-    }
-
     // ----- The assigned variant's TBD bar -----
 
     @Test
     void aSpecificRoleNotYetPlacedShowsTheAssignedVariantAllTbd() {
-        String text =
+        assertEquals(
+                "anni.wynnvets.org: Role: TBD | Party TBD | World: TBD",
                 bar("{\"registration\":{\"roles\":[{\"role\":\"TANK\"}]},"
                                 + "\"rsvp\":{\"notice\":\"hard\"}}")
-                        .getString();
-        assertEquals("anni.wynnvets.org: Role: TBD | Party TBD | World: TBD", text);
-        assertFalse(text.contains("HrdRSVP"), "a committed slot never shows the seeking line");
+                        .getString());
     }
 
     @Test

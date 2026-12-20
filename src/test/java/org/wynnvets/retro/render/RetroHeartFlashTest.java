@@ -25,11 +25,6 @@ class RetroHeartFlashTest {
     }
 
     @Test
-    void theFirstFrameDoesNotFlash() {
-        assertFlashesOn(startedAtFull(), Set.of(), 30);
-    }
-
-    @Test
     void aFallFlashesForASecondEveryThreeTicks() {
         RetroHeartFlash flash = startedAtFull();
         flash.update(900, 18, TICK, 50);

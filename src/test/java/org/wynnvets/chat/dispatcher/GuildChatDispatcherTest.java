@@ -12,7 +12,7 @@ import org.wynnvets.util.Json;
  * bare command, which typed chat delivers trimmed, still reaches its handler's usage line, and
  * for {@link GuildChatDispatcher#relayRefusalLine}, the line a relay the server refused gets.
  *
- * <p>Only the pure helper runs here: {@code intercept} itself reaches Wynntils' connection
+ * <p>Only the pure helpers run here: {@code intercept} itself reaches Wynntils' connection
  * state and the guild state. Loading the class is safe: its static state is plain fields.</p>
  */
 class GuildChatDispatcherTest {
@@ -71,6 +71,7 @@ class GuildChatDispatcherTest {
         assertEquals(
                 "Not delivered (not authenticated)",
                 refusalFor("Authentication required: send an `auth` frame first."));
+        assertEquals("Not delivered (not authenticated)", refusalFor("auth rejected: unknown key"));
         assertEquals(
                 "Not delivered (not allowed for your tier)",
                 refusalFor("Your tier (other) is not permitted to send 'honourary' messages."));

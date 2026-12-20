@@ -26,8 +26,6 @@ import org.wynnvets.retro.manifest.ManifestFixtures;
 import org.wynnvets.retro.manifest.RetroPart;
 import org.wynnvets.retro.manifest.RetroSource;
 import org.wynnvets.retro.pack.MemoryPack;
-import org.wynnvets.retro.pack.PackFiles;
-import org.wynnvets.retro.rules.ModelStub;
 
 /**
  * Tests for the generation steps, {@link GeneratedItemWriter} and {@link StubWriter}, each step run
@@ -123,30 +121,26 @@ class GenerationStepsTest {
                 "a Wynntils texture outranks the texture rules' file");
     }
 
-    /** An ingredient that parents a generated accessory, and that accessory's art. */
-    private GenerationContext ingredientOverAnAccessory() {
+    @Test
+    void aStubResolvesTheAccessoryAnEarlierStepWrote() {
         wynncraft
                 .texture("minecraft:wynn/ring", GREY_PNG)
                 .file("minecraft:models/item/wynn/ingredient/nose_ring.json", "{}");
-        return gen(
-                """
-                accessory_tiers:
-                  outline_below_luma: 64
-                  empty_outline: '#555555'
-                  art:
-                    'RING': 'minecraft:wynn/ring'
-                  tiers:
-                    - {name: iron, ramp: ['#000000', '#FFFFFF']}
-                """,
-                """
-                ingredients:
-                  nose_ring: 'vetsmod:item/retro/accessory/ring_iron'
-                """);
-    }
-
-    @Test
-    void aStubResolvesTheAccessoryAnEarlierStepWrote() {
-        GenerationContext gen = ingredientOverAnAccessory();
+        GenerationContext gen =
+                gen(
+                        """
+                        accessory_tiers:
+                          outline_below_luma: 64
+                          empty_outline: '#555555'
+                          art:
+                            'RING': 'minecraft:wynn/ring'
+                          tiers:
+                            - {name: iron, ramp: ['#000000', '#FFFFFF']}
+                        """,
+                        """
+                        ingredients:
+                          nose_ring: 'vetsmod:item/retro/accessory/ring_iron'
+                        """);
 
         new AccessoryTierStep().run(gen);
         new ModelStubStep().run(gen);
@@ -158,20 +152,18 @@ class GenerationStepsTest {
     }
 
     @Test
-    void theSameStubBeforeTheAccessoryIsSkipped() {
-        // What the order prevents.
-        GenerationContext gen = ingredientOverAnAccessory();
+    void anIngredientStubWhoseParentIsMissingIsSkipped() {
+        wynncraft.file("minecraft:models/item/wynn/ingredient/egg.json", "{}");
 
-        new ModelStubStep().run(gen);
-        new AccessoryTierStep().run(gen);
+        PackOutput out =
+                run(new ModelStubStep(), "", "ingredients:\n  egg: 'minecraft:item/egg'\n");
 
-        assertNull(file(gen.out, "minecraft:models/item/wynn/ingredient/nose_ring.json"));
+        assertEquals(Map.of(), out.files);
         assertEquals(
                 List.of(
-                        "the stub for minecraft:item/wynn/ingredient/nose_ring needs"
-                                + " vetsmod:models/item/retro/accessory/ring_iron.json, which is"
-                                + " missing"),
-                gen.out.skipped);
+                        "the stub for minecraft:item/wynn/ingredient/egg needs"
+                                + " minecraft:models/item/egg.json, which is missing"),
+                out.skipped);
     }
 
     @Test
@@ -214,7 +206,9 @@ class GenerationStepsTest {
     void aSameNameCopyTakesTheSourcesPngAndTheMcmetaBesideIt() {
         vanilla.texture("minecraft:block/a", GREY_PNG)
                 .file("minecraft:textures/block/a.png.mcmeta", MCMETA);
-        wynncraft.texture("minecraft:block/a", PngCodec.png(filled(1, 1, 0xFF112233)));
+        wynncraft
+                .texture("minecraft:block/a", PngCodec.png(filled(1, 1, 0xFF112233)))
+                .file("minecraft:textures/block/a.png.mcmeta", "{\"wynncrafts\":1}");
 
         PackOutput out =
                 run(
@@ -466,10 +460,11 @@ class GenerationStepsTest {
 
     @Test
     void aWynncraftCopyTakesThePngAndTheMcmetaOfOnePack() {
-        vanilla.file("minecraft:textures/block/a.png.mcmeta", "{\"vanillas\":1}");
+        vanilla.file("minecraft:textures/block/b.png.mcmeta", MCMETA);
         wynncraft
                 .texture("minecraft:block/a", GREY_PNG)
-                .file("minecraft:textures/block/a.png.mcmeta", MCMETA);
+                .file("minecraft:textures/block/a.png.mcmeta", MCMETA)
+                .texture("minecraft:block/b", GREY_PNG);
 
         PackOutput out =
                 run(
@@ -477,15 +472,19 @@ class GenerationStepsTest {
                         """
                         wynncraft_copies:
                           'vetsmod:block/retro/a': 'minecraft:block/a'
-                          'vetsmod:block/retro/b': 'minecraft:block/gone'
+                          'vetsmod:block/retro/b': 'minecraft:block/b'
+                          'vetsmod:block/retro/c': 'minecraft:block/gone'
                         """);
 
         assertArrayEquals(GREY_PNG, file(out, "vetsmod:textures/block/retro/a.png"));
         assertArrayEquals(MCMETA, file(out, "vetsmod:textures/block/retro/a.png.mcmeta"));
-        assertEquals(Set.of("vetsmod:block/retro/a"), out.wynncraftCopies);
-        assertEquals(1, count(out, Count.WYNNCRAFT_COPIES));
+        assertNull(
+                file(out, "vetsmod:textures/block/retro/b.png.mcmeta"),
+                "vanilla's, which is not beside Wynncraft's PNG");
+        assertEquals(Set.of("vetsmod:block/retro/a", "vetsmod:block/retro/b"), out.wynncraftCopies);
+        assertEquals(2, count(out, Count.WYNNCRAFT_COPIES));
         assertEquals(
-                List.of("Wynncraft has no minecraft:block/gone to copy to vetsmod:block/retro/b"),
+                List.of("Wynncraft has no minecraft:block/gone to copy to vetsmod:block/retro/c"),
                 out.skipped);
     }
 
@@ -493,6 +492,9 @@ class GenerationStepsTest {
     void aSourceCopyTakesTheSourcesFilesAsTheyAre() {
         vanilla.texture("minecraft:block/a", GREY_PNG)
                 .file("minecraft:textures/block/a.png.mcmeta", MCMETA);
+        wynncraft
+                .texture("minecraft:block/a", PngCodec.png(filled(1, 1, 0xFF112233)))
+                .file("minecraft:textures/block/a.png.mcmeta", "{\"wynncrafts\":1}");
 
         PackOutput out =
                 run(
@@ -700,24 +702,19 @@ class GenerationStepsTest {
     @Test
     void anItemModelStubDrawsItsRowsArtOnItsTintProofParent() {
         wynncraft.file("minecraft:models/item/wynn/x.json", "{}");
-        vanilla.texture("minecraft:item/stick", GREY_PNG);
-        GenerationContext gen = gen(STICK_ROW, "");
-        ModelStub.TintProof stub =
-                (ModelStub.TintProof)
-                        gen.modelRules.modelStub("minecraft:item/wynn/x").orElseThrow();
-        vanilla.file(PackFiles.modelFile(stub.parentModel()).toString(), "{}")
-                .texture(stub.blank(), GREY_PNG);
+        vanilla.texture("minecraft:item/stick", GREY_PNG)
+                .file("vetsmod:models/item/retro/tint_proof_generated_item.json", "{}")
+                .texture("vetsmod:item/retro/blank", GREY_PNG);
 
-        new ModelStubStep().run(gen);
+        PackOutput out = run(new ModelStubStep(), STICK_ROW);
 
         assertEquals(
-                "{\"parent\":\""
-                        + stub.parentModel()
-                        + "\",\"textures\":{\"art\":\"minecraft:item/stick\"}}",
-                text(gen.out, "minecraft:models/item/wynn/x.json"));
-        assertEquals(List.of("minecraft:item/wynn/x"), gen.out.modelIds);
-        assertEquals(Set.of("minecraft:item/wynn/x"), gen.out.stubbed);
-        assertEquals(1, count(gen.out, Count.ITEM_MODELS));
+                "{\"parent\":\"vetsmod:item/retro/tint_proof_generated_item\","
+                        + "\"textures\":{\"art\":\"minecraft:item/stick\"}}",
+                text(out, "minecraft:models/item/wynn/x.json"));
+        assertEquals(List.of("minecraft:item/wynn/x"), out.modelIds);
+        assertEquals(Set.of("minecraft:item/wynn/x"), out.stubbed);
+        assertEquals(1, count(out, Count.ITEM_MODELS));
     }
 
     @Test
@@ -893,24 +890,6 @@ class GenerationStepsTest {
     }
 
     @Test
-    void aBlockModelStubOfOurOwnModelReadsASpriteAndNeedsNoParticle() {
-        vanilla.file(
-                "vetsmod:models/block/retro/candle.json",
-                "{\"textures\":{\"art\":{\"sprite\":\"vetsmod:block/retro/art\"},"
-                        + "\"particle\":\"vetsmod:block/retro/gone\"}}");
-
-        assertEquals(
-                List.of(
-                        "the stub for minecraft:block/torch needs"
-                                + " vetsmod:textures/block/retro/art.png, which is missing"),
-                run(new BlockModelStep(), WALL_CANDLE_ROW).skipped);
-
-        vanilla.texture("vetsmod:block/retro/art", GREY_PNG);
-
-        assertEquals(1, count(run(new BlockModelStep(), WALL_CANDLE_ROW), Count.BLOCK_MODELS));
-    }
-
-    @Test
     void aBlockModelStubOfAnUnreadableModelOfOursIsSkipped() {
         vanilla.file("vetsmod:models/block/retro/candle.json", "not json");
 
@@ -936,7 +915,8 @@ class GenerationStepsTest {
         wynncraft
                 .file("minecraft:equipment/pale_iron.json", "{\"wynncrafts\":1}")
                 .file("minecraft:equipment/pale_gold.json", "{}")
-                .file("minecraft:equipment/hidden.json", "{}");
+                .file("minecraft:equipment/hidden.json", "{}")
+                .file("minecraft:equipment/iron.json", "{\"wynncrafts\":2}");
         vanilla.file("minecraft:equipment/iron.json", MCMETA);
 
         PackOutput out =
@@ -951,7 +931,11 @@ class GenerationStepsTest {
         assertArrayEquals(MCMETA, file(out, "minecraft:equipment/pale_iron.json"));
         assertEquals(1, count(out, Count.EQUIPMENT));
         assertEquals(
-                List.of("minecraft:hidden", "minecraft:pale_gold", "minecraft:pale_iron"),
+                List.of(
+                        "minecraft:hidden",
+                        "minecraft:iron",
+                        "minecraft:pale_gold",
+                        "minecraft:pale_iron"),
                 out.equipmentIds);
         assertEquals(
                 List.of("vanilla has no equipment asset minecraft:gold for minecraft:pale_gold"),
@@ -962,6 +946,7 @@ class GenerationStepsTest {
     @Test
     void anItemDefinitionIsCopiedUnderOurOwnId() {
         vanilla.file("minecraft:items/iron_helmet.json", MCMETA);
+        wynncraft.file("minecraft:items/iron_helmet.json", "{\"wynncrafts\":1}");
 
         PackOutput out =
                 run(

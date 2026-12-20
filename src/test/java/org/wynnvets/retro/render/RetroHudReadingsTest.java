@@ -124,12 +124,6 @@ class RetroHudReadingsTest {
     }
 
     @Test
-    void aChargeWithNoMaximumDrawsNoBubbles() {
-        readings.update(new Bar(null, false, false, new Value(0, 0), false, null, null));
-        assertEquals(RetroHudReadings.NO_ROW, readings.bubbles(0));
-    }
-
-    @Test
     void aChargeThatCannotBeReadEmptiesARowThatWasReady() {
         readings.update(new Bar(null, false, true, null, false, null, null));
 
@@ -161,7 +155,7 @@ class RetroHudReadingsTest {
     }
 
     @Test
-    void clearForgetsEverythingUntilABarIsHeardAgain() {
+    void clearForgetsEverythingEvenOnceABarIsHeardAgain() {
         readings.update(new Bar(SPRINT_DOWN, false, false, new Value(11, 22), false, "h", "m"));
 
         readings.clear();

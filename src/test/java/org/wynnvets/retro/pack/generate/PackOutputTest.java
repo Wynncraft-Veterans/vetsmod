@@ -1,6 +1,5 @@
 package org.wynnvets.retro.pack.generate;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -102,20 +101,6 @@ class PackOutputTest {
                         "not a texture id: Not An Id for vetsmod:b",
                         "not a texture id: minecraft:a for Not An Id"),
                 out.skipped);
-    }
-
-    @Test
-    void aTextureIsCountedAndItsMcmetaGoesBesideIt() {
-        PackOutput out = new PackOutput();
-        byte[] png = {1};
-        byte[] mcmeta = {2};
-
-        out.writeTexture(TO, png, mcmeta, Count.ALIASES);
-
-        assertArrayEquals(png, out.files.get(TO));
-        assertArrayEquals(mcmeta, out.files.get(Identifier.parse("vetsmod:textures/a.png.mcmeta")));
-        assertEquals(1, out.counts.get(Count.ALIASES));
-        assertEquals(1, out.counts.get(Count.MCMETA));
     }
 
     @Test

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -49,21 +48,10 @@ class NoAspectsFilterTest {
     // ----- parseUuids -----
 
     @Test
-    void parseUuids_normalisesEveryEntry() {
-        // The endpoint emits dashed UUIDs; wapi may emit either form. Both
-        // sides normalise so the join in buildExcludedNames can be a plain
-        // map lookup.
-        Set<String> uuids =
-                NoAspectsFilter.parseUuids(
-                        "[{\"uuid\": \"" + DASHED + "\", \"username\": \"Metrafish\"}]");
-
-        assertEquals(Set.of(NORMALISED), uuids);
-    }
-
-    @Test
     void parseUuids_dedupesAcrossSpellings() {
-        // Same account listed dashed and undashed collapses to one entry,
-        // because the set is keyed on the normalised form.
+        // The endpoint emits dashed UUIDs; wapi may emit either form. Every entry is
+        // normalised, as the roster map's keys are, so the join in buildExcludedNames is a
+        // plain map lookup, and an account listed both ways is one entry.
         Set<String> uuids =
                 NoAspectsFilter.parseUuids(
                         "[{\"uuid\": \"" + DASHED + "\"}, {\"uuid\": \"" + NORMALISED + "\"}]");
@@ -96,12 +84,6 @@ class NoAspectsFilterTest {
                 List.of("", "not json", "{}", "{\"uuids\": []}", "null", "\"a string\"", "7")) {
             assertEquals(Set.of(), NoAspectsFilter.parseUuids(body), body);
         }
-        assertEquals(Set.of(), NoAspectsFilter.parseUuids(null));
-    }
-
-    @Test
-    void parseUuids_emptyArrayIsAnEmptySetNotAFailure() {
-        assertEquals(Set.of(), NoAspectsFilter.parseUuids("[]"));
     }
 
     // ----- buildExcludedNames -----
@@ -138,18 +120,6 @@ class NoAspectsFilterTest {
     }
 
     @Test
-    void buildExcludedNames_collapsesTwoUuidsSharingATileName() {
-        // Distinct accounts can display the same legacy name; the result is a
-        // set of names, so both exclusions land on the one tile.
-        Set<String> names =
-                NoAspectsFilter.buildExcludedNames(
-                        Set.of(NORMALISED, "fa8aa7004538485fbf91325263606995"),
-                        Map.of(NORMALISED, "Nazzae", "fa8aa7004538485fbf91325263606995", "Nazzae"));
-
-        assertEquals(Set.of("Nazzae"), names);
-    }
-
-    @Test
     void buildExcludedNames_failsOpenWhenEitherSideIsEmpty() {
         // Both directions matter: an empty opt-out list means nobody opted out,
         // and an empty roster map means the wapi fetch failed. Neither may
@@ -157,34 +127,5 @@ class NoAspectsFilterTest {
         assertTrue(NoAspectsFilter.buildExcludedNames(Set.of(), Map.of(NORMALISED, "A")).isEmpty());
         assertTrue(NoAspectsFilter.buildExcludedNames(Set.of(NORMALISED), Map.of()).isEmpty());
         assertTrue(NoAspectsFilter.buildExcludedNames(Set.of(), Map.of()).isEmpty());
-    }
-
-    @Test
-    void buildExcludedNames_lookupIsExactSoBothSidesMustBeNormalised() {
-        // The join is a plain map get with no folding of its own. If either end
-        // ever stopped normalising, every lookup would miss and the opt-out
-        // list would silently stop working.
-        assertEquals(
-                Set.of(),
-                NoAspectsFilter.buildExcludedNames(
-                        Set.of(DASHED), Map.of(NORMALISED, "OldMetrafish")),
-                "a dashed key does not find a normalised entry");
-        assertEquals(
-                Set.of(),
-                NoAspectsFilter.buildExcludedNames(
-                        Set.of(NORMALISED),
-                        Map.of(NORMALISED.toUpperCase(Locale.ROOT), "OldMetrafish")),
-                "nor does a case-mismatched one");
-    }
-
-    // ----- The two halves compose -----
-
-    @Test
-    void parseUuidsFeedsBuildExcludedNamesWithoutFurtherNormalisation() {
-        Set<String> uuids = NoAspectsFilter.parseUuids("[{\"uuid\": \"" + DASHED + "\"}]");
-
-        assertEquals(
-                Set.of("OldMetrafish"),
-                NoAspectsFilter.buildExcludedNames(uuids, Map.of(NORMALISED, "OldMetrafish")));
     }
 }

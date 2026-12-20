@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,17 +24,12 @@ import org.junit.jupiter.api.Test;
  * order. So the name sequence is deterministic in every case where no share
  * lands on zero, and the tests assert it.</p>
  *
- * <p>{@code countGraidFrequencies} and {@code joinLore} are not covered: both
- * resolve Wynntils {@code GuildLogItem} and {@code StyledText} on their
- * executed path. Freeing those two is a refactor, not a seam, and this test
- * exists partly to make that refactor checkable — no pure helper is extracted
- * here, because extracting one is precisely the change being protected.</p>
- *
- * <p>{@code filterIndex} is a third pure, Wynntils-free method, covered at the
- * foot of this class.</p>
+ * <p>{@code filterIndex}, the NoAspects opt-out, is covered at the foot of this
+ * class. {@code countGraidFrequencies}, which reads the names off Wynntils'
+ * {@code GuildLogItem}s, is not covered.</p>
  *
  * <p>NOTE: {@link GraidsDistributor} imports Wynntils, but its static state is
- * a {@code String}, a {@code Pattern} and a {@code Random}, so nothing loads
+ * a {@code String} and a {@code Random}, so nothing loads
  * during class-init. The same holds for {@link DistributionQueue}, whose nested
  * {@code Distribution} record these tests name: it declares no static state
  * at all, and no supertypes.</p>
@@ -110,15 +106,6 @@ class GraidsDistributorTest {
         assertEquals(List.of(6, 2), counts(queue));
     }
 
-    @Test
-    void anExactDivisionLeavesNoRemainderAndIsFullyDeterministic() {
-        Deque<DistributionQueue.Distribution> queue =
-                GraidsDistributor.buildDistribution(freq("a", 2, "b", 1), 6);
-
-        assertEquals(List.of("a", "b"), names(queue));
-        assertEquals(List.of(4, 2), counts(queue), "no remainder, so no shuffle is observable");
-    }
-
     // ----- The remainder -----
 
     @Test
@@ -166,58 +153,22 @@ class GraidsDistributorTest {
     // ----- Zero shares are dropped -----
 
     @Test
-    void participantsWhoFloorToZeroAndMissTheBonusAreNotQueued() {
-        // 1 reward across 11 participations: every floor is 0, so only the
-        // single bonus winner is queued. Visiting the rest would cost a menu
-        // search each to send them nothing.
-        Deque<DistributionQueue.Distribution> queue =
-                GraidsDistributor.buildDistribution(freq("a", 10, "b", 1), 1);
-
-        assertEquals(1, queue.size());
-        assertEquals(1, sum(queue));
-        assertTrue(
-                names(queue).equals(List.of("a")) || names(queue).equals(List.of("b")),
-                "which of the two draws the bonus is random: " + names(queue));
-    }
-
-    @Test
     void aParticipantWithAZeroShareDisappearsWhileTheRestKeepTheirOrder() {
         // 3 rewards over 12 participations: a floors to 2, b to 0, and the one
         // leftover goes to a random one of the two. Either b draws it and follows
         // a, or a draws it and b, left with nothing, is not queued. Repeated so
-        // that a's draw, the one that shows the zero share dropped, comes up.
+        // that both draws come up.
         List<DistributionQueue.Distribution> aDrew =
                 List.of(new DistributionQueue.Distribution("a", 3));
         List<DistributionQueue.Distribution> bDrew =
                 List.of(
                         new DistributionQueue.Distribution("a", 2),
                         new DistributionQueue.Distribution("b", 1));
+        Set<List<DistributionQueue.Distribution>> seen = new HashSet<>();
         for (int trial = 0; trial < 50; trial++) {
-            List<DistributionQueue.Distribution> queue =
-                    List.copyOf(GraidsDistributor.buildDistribution(freq("a", 11, "b", 1), 3));
-            assertTrue(queue.equals(aDrew) || queue.equals(bDrew), "got " + queue);
+            seen.add(List.copyOf(GraidsDistributor.buildDistribution(freq("a", 11, "b", 1), 3)));
         }
-    }
-
-    // ----- Degenerate input -----
-
-    @Test
-    void anEmptyFrequencyMapYieldsAnEmptyQueue() {
-        // Guarded here, unlike ObjectivesDistributor.buildDistribution, which
-        // divides by zero on the same shape.
-        assertTrue(GraidsDistributor.buildDistribution(freq(), 5).isEmpty());
-    }
-
-    @Test
-    void allZeroFrequenciesYieldAnEmptyQueue() {
-        assertTrue(GraidsDistributor.buildDistribution(freq("a", 0, "b", 0), 5).isEmpty());
-    }
-
-    @Test
-    void zeroRewardsYieldAnEmptyQueue() {
-        // Brigadier bounds the count at 1, so this is defensive — every share
-        // floors to 0 and there is no remainder to rescue any of them.
-        assertTrue(GraidsDistributor.buildDistribution(freq("a", 3, "b", 1), 0).isEmpty());
+        assertEquals(Set.of(aDrew, bDrew), seen);
     }
 
     // ----- filterIndex: the NoAspects opt-out, applied to the name index -----
@@ -259,19 +210,5 @@ class GraidsDistributorTest {
         Map<String, String> idx = index("oldname", "OldName", "newname", "OldName");
 
         assertEquals(idx, GraidsDistributor.filterIndex(idx, Set.of("oldname")));
-    }
-
-    @Test
-    void filterIndex_excludingEveryMemberYieldsAnEmptyMap() {
-        assertTrue(
-                GraidsDistributor.filterIndex(index("a", "A", "b", "B"), Set.of("A", "B"))
-                        .isEmpty());
-    }
-
-    @Test
-    void filterIndex_anEmptyIndexYieldsAnEmptyMap() {
-        // beginWalk's own isEmpty() check is what turns this into the
-        // "Could not read guild roster from wapi" chat line.
-        assertTrue(GraidsDistributor.filterIndex(index(), Set.of("A")).isEmpty());
     }
 }

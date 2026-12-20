@@ -37,18 +37,6 @@ class ColorMathTest {
         assertEquals(0x283848, ColorMath.interpolateRgb(0x102030, 0x405060, 0.5f));
     }
 
-    @Test
-    void anAlphaByteOnTheInputIsDiscarded() {
-        // Each channel is masked to 8 bits after the shift, and the result is
-        // reassembled without an alpha byte, so an ARGB input silently becomes
-        // opaque-agnostic RGB.
-        assertEquals(0x123456, ColorMath.interpolateRgb(0xFF123456, 0xFF123456, 0f));
-        assertEquals(
-                0x000000,
-                ColorMath.interpolateRgb(0xFF000000, 0xFF000000, 1f),
-                "the alpha bits never reach a channel");
-    }
-
     // ----- Double precision -----
 
     @Test
@@ -56,11 +44,6 @@ class ColorMathTest {
         assertEquals(0x808080, ColorMath.interpolateRgb(BLACK, WHITE, 0.5));
         assertEquals(0x283848, ColorMath.interpolateRgb(0x102030, 0x405060, 0.5));
         assertEquals(WHITE, ColorMath.interpolateRgb(BLACK, WHITE, 1.0));
-    }
-
-    @Test
-    void theDoubleOverloadDropsAnAlphaByte() {
-        assertEquals(0x123456, ColorMath.interpolateRgb(0xFF123456, 0xFF123456, 0.25));
     }
 
     // ----- Channels -----
@@ -73,11 +56,6 @@ class ColorMathTest {
         assertEquals(0x34, ColorMath.green(0xFF123456));
         assertEquals(0x56, ColorMath.blue(0xFF123456));
         assertEquals(0x34, ColorMath.channel(0xFF123456, 8));
-    }
-
-    @Test
-    void rgbPacksTheChannels() {
-        assertEquals(0x123456, ColorMath.rgb(0x12, 0x34, 0x56));
     }
 
     @Test

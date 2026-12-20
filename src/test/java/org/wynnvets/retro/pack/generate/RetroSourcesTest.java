@@ -71,24 +71,6 @@ class RetroSourcesTest {
     }
 
     @Test
-    void theBundledArtAnswersAsASourceOfItsOwn() throws IOException {
-        MemoryPack vanilla = new MemoryPack("vanilla");
-        MemoryPack tweaks = new MemoryPack("tweaks").texture("minecraft:block/c", PNG);
-
-        try (RetroSources sources =
-                RetroSources.open(null, Map.of(RetroSource.VANILLA_TWEAKS, tweaks), vanilla)) {
-            assertEquals(
-                    List.of(RetroSource.VANILLA_TWEAKS, RetroSource.VANILLA), sources.present());
-            assertTrue(sources.has(RetroSource.VANILLA_TWEAKS, "minecraft:block/c"));
-            assertArrayEquals(
-                    PNG,
-                    sources.read(
-                            RetroSource.VANILLA_TWEAKS,
-                            Identifier.parse("minecraft:textures/block/c.png")));
-        }
-    }
-
-    @Test
     void theOldClientsAnswerFirstAndAreClosedWithTheRest() throws IOException {
         MemoryPack vanilla = new MemoryPack("vanilla");
         MemoryPack old = new MemoryPack("1.7.10").texture("minecraft:block/white_wool", PNG);

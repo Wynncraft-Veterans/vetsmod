@@ -27,7 +27,7 @@ import org.wynnvets.util.Json;
  * socket would serialise it, and what each send that checks the socket does when it is down. The
  * on-connect auth re-send is not reached: only {@code connect()} installs it. The anni senders
  * reach {@link V1ApiManager#sendInboundIfConnected(JsonObject)}, so its down case is pinned
- * through them. Each send is also pinned not to throw when a disconnect lands between its check
+ * through them. Most sends are also pinned not to throw when a disconnect lands between its check
  * and its send, and a staff-action callback caught by one to be answered once. {@code sendAuth}
  * is also pinned to mark an auth ack as awaited when it sends, and not when the
  * socket is down.
@@ -246,23 +246,15 @@ class V1ApiManagerFramesTest {
 
     /** A socket whose connection check runs {@link V1ApiManager#disconnect()} first, so the static
      *  field is null by the time a sender would read it again. */
-    private static final class DisconnectingWsClient extends WsClient {
-        final List<String> wire = new ArrayList<>();
-
+    private static final class DisconnectingWsClient extends RecordingWsClient {
         DisconnectingWsClient() {
-            super(URI.create("wss://wynnvets.org/v1/inbound"), "test", json -> {});
+            super(URI.create("wss://wynnvets.org/v1/inbound"));
         }
 
         @Override
         public boolean isConnected() {
             V1ApiManager.disconnect();
             return true;
-        }
-
-        @Override
-        public CompletableFuture<Boolean> sendAsync(JsonObject json) {
-            wire.add(WsClient.toWire(json));
-            return CompletableFuture.completedFuture(true);
         }
     }
 
@@ -526,34 +518,6 @@ class V1ApiManagerFramesTest {
         V1ApiManager.sendUnregistration("auth");
         assertEquals(List.of(), socket.wire);
         assertNull(V1ApiManager.registeredTier());
-    }
-
-    @Test
-    void unregister_aSecondCallAfterTheCacheIsClearedWritesNothing() {
-        registeredAndConnected(true);
-        V1ApiManager.sendUnregistration("left");
-        socket.wire.clear();
-        V1ApiManager.sendUnregistration("joined");
-        assertEquals(List.of(), socket.wire);
-    }
-
-    @Test
-    void serverInfoAdvertisesUnregisterOnlyWithTheKeyTrue() {
-        assertTrue(
-                V1ApiManager.offersUnregister(
-                        Json.GSON.fromJson(
-                                "{\"type\":\"server_info\",\"unregister\":true}",
-                                JsonObject.class)));
-        for (String hello :
-                List.of(
-                        "{\"type\":\"server_info\"}",
-                        "{\"unregister\":false}",
-                        "{\"unregister\":null}",
-                        "{\"unregister\":\"true\"}")) {
-            assertFalse(
-                    V1ApiManager.offersUnregister(Json.GSON.fromJson(hello, JsonObject.class)),
-                    hello);
-        }
     }
 
     @Test

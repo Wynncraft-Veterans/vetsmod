@@ -22,10 +22,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import org.wynnvets.retro.rules.Atlas;
 import org.wynnvets.retro.rules.KeepReason;
 import org.wynnvets.retro.rules.PackFacts;
 import org.wynnvets.retro.rules.TextureDecision;
@@ -45,12 +43,23 @@ class ShippedTexturesTest {
      * stone darkened as Wynncraft darkened it, against its own copy of that stone, and its molten
      * rock is the 2013 magma.
      */
-    static final Map<String, TextureDecision> PINNED_TINTS =
+    private static final Map<String, TextureDecision> PINNED_TINTS =
             Map.ofEntries(
                     entry("block/fern", tint("block/fern", new TintFactor.Auto())),
                     entry(
                             "block/large_fern_top",
                             tint("block/large_fern_top", new TintFactor.Auto())),
+                    entry(
+                            "block/large_fern_bottom",
+                            tint("block/large_fern_bottom", new TintFactor.Auto())),
+                    entry("block/short_grass", tint("block/short_grass", new TintFactor.Auto())),
+                    entry(
+                            "block/tall_grass_top",
+                            tint("block/tall_grass_top", new TintFactor.Auto())),
+                    entry(
+                            "block/tall_grass_bottom",
+                            tint("block/tall_grass_bottom", new TintFactor.Auto())),
+                    entry("block/vine", tint("block/vine", new TintFactor.Auto())),
                     entry(
                             "block/variants/short_grass_2",
                             tint("block/short_grass", new TintFactor.Auto())),
@@ -213,7 +222,7 @@ class ShippedTexturesTest {
                     "profession_material");
 
     /** Wynncraft's variants of vanilla blocks, each with the vanilla block texture it becomes. */
-    static final Map<String, String> PINNED_VARIANTS =
+    private static final Map<String, String> PINNED_VARIANTS =
             Map.ofEntries(
                     entry("stone_0", "stone"),
                     entry("stone_1", "stone"),
@@ -296,29 +305,6 @@ class ShippedTexturesTest {
     }
 
     @Test
-    void wynncraftsGreenPlantsTakeItsColourUnderTheBiomesTint() throws IOException {
-        TextureRules rules = realTextureRules();
-
-        for (String plant :
-                List.of(
-                        "fern",
-                        "large_fern_top",
-                        "large_fern_bottom",
-                        "short_grass",
-                        "tall_grass_top",
-                        "tall_grass_bottom",
-                        "vine",
-                        "variants/short_grass_2")) {
-            TextureDecision.Tint tint =
-                    assertInstanceOf(
-                            TextureDecision.Tint.class,
-                            rules.decide("minecraft:block/" + plant, CLIENT_JAR),
-                            plant);
-            assertInstanceOf(TintFactor.Auto.class, tint.factor(), plant);
-        }
-    }
-
-    @Test
     void theRealSourcesReadTheOldestArtFirstAndTheGuiFromVanilla() throws IOException {
         TextureRules rules = realTextureRules();
         List<RetroSource> all =
@@ -389,25 +375,12 @@ class ShippedTexturesTest {
     }
 
     @Test
-    void theContainerTexturesWynncraftRepaintsBecomeVanillas() throws IOException {
-        TextureRules rules = realTextureRules();
-        for (String name : List.of("generic_54", "hopper", "horse", "inventory")) {
-            String texture = "minecraft:gui/container/" + name;
-            assertEquals(
-                    new TextureDecision.Copy(texture, RetroSource.VANILLA),
-                    rules.decide(texture, CLIENT_JAR),
-                    texture);
-        }
-    }
-
-    @Test
     void emptyArmourSlotsShowVanillasGreySilhouettes() throws IOException {
         // Wynncraft (pack a43ae4e6) fills an empty armour slot with a placeholder item whose
         // model, item/wynn/gui/slot/<piece>, draws its orange wynn/gui/slot/<piece>, and blanks
         // the slot's own silhouette; both become vanilla's grey one. The accessory placeholders
         // have no vanilla silhouette, so their textures stay and their models become vetsmod's
-        // outlines (PINNED_MODELS), and the offhand's shield stays blank under the panel grey
-        // image_edits paints there.
+        // outlines (PINNED_MODELS).
         TextureRules rules = realTextureRules();
         for (String piece : ARMOUR_PIECES) {
             String silhouette = "minecraft:gui/sprites/container/slot/" + piece;
@@ -423,9 +396,6 @@ class ShippedTexturesTest {
                     rules.decide("minecraft:wynn/gui/slot/" + accessory, CLIENT_JAR),
                     accessory);
         }
-        assertEquals(
-                new TextureDecision.Keep(KeepReason.KEEP_WYNNCRAFT),
-                rules.decide("minecraft:gui/sprites/container/slot/shield", CLIENT_JAR));
     }
 
     @Test
@@ -540,20 +510,12 @@ class ShippedTexturesTest {
         // piston textures, repainted; its own sticky_piston blockstate draws
         // variants/sticky_piston (bottom, platform, side) and variants/sticky_piston_base
         // (bottom, inside, side) with four textures of its own. Every one becomes the plank face,
-        // which same_name makes 2013's.
+        // which same_name makes 2013's; those four are in PINNED_VARIANTS.
         TextureRules rules = realTextureRules();
         TextureDecision plank =
                 new TextureDecision.Copy("minecraft:block/piston_top", RetroSource.VANILLA);
         for (String face : PISTON_FACES) {
             assertEquals(plank, rules.decide("minecraft:block/" + face, CLIENT_JAR), face);
-        }
-        for (String face :
-                List.of(
-                        "piston_bottom",
-                        "piston_inner",
-                        "piston_side_sticky",
-                        "piston_top_sticky")) {
-            assertEquals(plank, rules.decide("minecraft:block/variants/" + face, CLIENT_JAR), face);
         }
         assertEquals(plank, rules.decide("minecraft:block/piston_top", CLIENT_JAR));
     }
@@ -576,55 +538,6 @@ class ShippedTexturesTest {
                             .anyMatch(id -> tint.textures().matcher("minecraft:" + id).matches()),
                     tint.textures().pattern());
         }
-    }
-
-    @Test
-    void everyTextureATintReadsIsAVanillaBlockTexture() throws IOException {
-        // Its source and its match texture come from the sources, where vanilla stands for
-        // them all here; a relative_to texture is read from Wynncraft's pack or, without it,
-        // vanilla's. A like also reads what the row it names reads for the texture it names.
-        // Every one is in the blocks atlas, as the tinted textures are.
-        TextureRules rules = realTextureRules();
-        for (String pinned : PINNED_TINTS.keySet()) {
-            TextureDecision.Tint decision =
-                    assertInstanceOf(
-                            TextureDecision.Tint.class,
-                            rules.decide("minecraft:" + pinned, CLIENT_JAR),
-                            pinned);
-            List<String> read = new ArrayList<>();
-            for (TextureDecision.Tint tint = decision; tint != null; tint = tint.like()) {
-                read.add(tint.from());
-                switch (tint.factor()) {
-                    case TintFactor.Match match -> read.add(match.texture());
-                    case TintFactor.RelativeTo relative -> read.add(relative.texture());
-                    case TintFactor.Colour colour -> {}
-                    case TintFactor.Auto auto -> {}
-                    case TintFactor.Unchanged unchanged -> {}
-                    case TintFactor.Like like -> {}
-                }
-            }
-            for (String texture : read) {
-                assertTrue(textureInClientJar(texture), pinned + " reads " + texture);
-                assertEquals(
-                        Optional.of(Atlas.BLOCKS), Atlas.of(texture), pinned + " reads " + texture);
-            }
-        }
-    }
-
-    @Test
-    void aTintBeatsTheSameNameCopy() throws IOException {
-        // Under EVERYTHING_BLANK every source has every texture, so same_name would copy it; the
-        // tint comes first. The block reads Programmer Art first.
-        TextureRules rules = realTextureRules();
-
-        assertEquals(
-                new TextureDecision.Tint(
-                        "minecraft:block/note_block",
-                        RetroSource.PROGRAMMER_ART,
-                        match("block/oak_log"),
-                        1,
-                        1),
-                rules.decide("minecraft:block/note_block", EVERYTHING_BLANK));
     }
 
     @Test

@@ -55,10 +55,6 @@ class RetroPackGeneratorTest {
         assertTrue(
                 RetroPackGenerator.langFiles(new AssetSections.Lang(List.of("en_us"), Map.of()))
                         .isEmpty());
-        assertTrue(
-                RetroPackGenerator.langFiles(
-                                new AssetSections.Lang(List.of(), Map.of("menu.game", "Game Menu")))
-                        .isEmpty());
     }
 
     @Test

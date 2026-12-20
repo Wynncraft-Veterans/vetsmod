@@ -54,11 +54,13 @@ public final class VetsConfigSchema {
      * The user-facing keys that take {@code true}, {@code false} or {@code null} (the default
      * behaviour).
      */
+    // Package-private for unit tests. See VetsConfigSchemaTest.
     static final String[] TRISTATE_KEYS = {
         VetsConfigKeys.HANDLE_SPOILERS,
     };
 
     /** The user-facing string keys. Internal string keys are not listed here. */
+    // Package-private for unit tests. See VetsConfigSchemaTest.
     static final String[] STRING_CONFIG_KEYS = {
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP,
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM,
@@ -69,6 +71,7 @@ public final class VetsConfigSchema {
     };
 
     /** The user-facing integer keys, stored as longs. Each is a percentage, 0 to 100. */
+    // Package-private for unit tests. See VetsConfigSchemaTest.
     static final String[] INT_CONFIG_KEYS = {
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_TOP_OPACITY,
         VetsConfigKeys.LEGACY_ITEM_BACKGROUND_GRADIENT_BOTTOM_OPACITY,

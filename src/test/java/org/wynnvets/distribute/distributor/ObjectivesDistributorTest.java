@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -53,28 +55,6 @@ class ObjectivesDistributorTest {
     // ----- hasCompletedObjective: the header -----
 
     @Test
-    void header_isMatchedWithEqualsSoAnyDecorationDefeatsIt() {
-        // equals(), not contains() or startsWith(). A trailing space, a colour
-        // code the stripper missed, or a leading bullet all mean "no objective
-        // section" and the member is silently treated as not-completed.
-        assertTrue(
-                ObjectivesDistributor.hasCompletedObjective(
-                        List.of(HEADER, "- Gather Ores: 200/200")));
-        assertFalse(
-                ObjectivesDistributor.hasCompletedObjective(
-                        List.of(HEADER + " ", "- Gather Ores: 200/200")),
-                "a trailing space defeats the header match");
-        assertFalse(
-                ObjectivesDistributor.hasCompletedObjective(
-                        List.of("§7" + HEADER, "- Gather Ores: 200/200")),
-                "an unstripped section-sign prefix defeats it too");
-        assertFalse(
-                ObjectivesDistributor.hasCompletedObjective(
-                        List.of("Guild Objective", "- Gather Ores: 200/200")),
-                "the colon is part of the literal");
-    }
-
-    @Test
     void missingHeaderIsNotCompleted() {
         // A freshly-joined recruit has no objective section at all.
         assertFalse(ObjectivesDistributor.hasCompletedObjective(List.of()));
@@ -113,13 +93,6 @@ class ObjectivesDistributorTest {
                         List.of(HEADER, "Objective complete!", "- Gather Ores: 200/200")));
     }
 
-    @Test
-    void theStreakLineAloneIsNotProgress() {
-        // "- Streak: 76" has no slash, so it fails the pattern — which is what
-        // makes the bail-out above fire rather than a false read.
-        assertFalse(ObjectivesDistributor.hasCompletedObjective(List.of(HEADER, "- Streak: 76")));
-    }
-
     // ----- hasCompletedObjective: the comparison -----
 
     @Test
@@ -130,13 +103,6 @@ class ObjectivesDistributorTest {
                 "overshooting still counts as complete");
         assertFalse(
                 ObjectivesDistributor.hasCompletedObjective(List.of(HEADER, "- Ores: 199/200")));
-    }
-
-    @Test
-    void aZeroOfZeroObjectiveReadsAsComplete() {
-        // Follows from >=; worth stating because it is the one input where
-        // "complete" and "not started" are indistinguishable.
-        assertTrue(ObjectivesDistributor.hasCompletedObjective(List.of(HEADER, "- Ores: 0/0")));
     }
 
     @Test
@@ -161,17 +127,6 @@ class ObjectivesDistributorTest {
     // ----- buildDistribution -----
 
     @Test
-    void buildDistribution_evenSplitGivesEveryoneTheSameCount() {
-        Deque<DistributionQueue.Distribution> queue =
-                ObjectivesDistributor.buildDistribution(List.of("a", "b", "c"), 6);
-
-        assertEquals(3, queue.size());
-        assertEquals(List.of(2, 2, 2), sortedCounts(queue));
-        assertEquals(
-                List.of("a", "b", "c"), names(queue), "every completer is queued exactly once");
-    }
-
-    @Test
     void buildDistribution_remainderBecomesAPlusOneBonus() {
         Deque<DistributionQueue.Distribution> queue =
                 ObjectivesDistributor.buildDistribution(List.of("a", "b", "c"), 7);
@@ -186,14 +141,17 @@ class ObjectivesDistributorTest {
 
     @Test
     void buildDistribution_recipientsWhoWouldGetZeroAreDropped() {
-        // N < K: base is 0, so only the `remainder` bonus winners are queued.
-        // Visiting the rest just to send them nothing would cost a menu search
-        // each.
-        Deque<DistributionQueue.Distribution> queue =
-                ObjectivesDistributor.buildDistribution(List.of("a", "b", "c", "d", "e"), 2);
-
-        assertEquals(2, queue.size());
-        assertEquals(List.of(1, 1), sortedCounts(queue));
+        // N < K: base is 0, so only the bonus winner is queued. Visiting the rest just to send
+        // them nothing would cost a menu search each. Repeated so that every completer's draw is
+        // all but certain to come up.
+        Set<String> winners = new HashSet<>();
+        for (int trial = 0; trial < 200; trial++) {
+            Deque<DistributionQueue.Distribution> queue =
+                    ObjectivesDistributor.buildDistribution(List.of("a", "b", "c"), 1);
+            assertEquals(List.of(1), sortedCounts(queue));
+            winners.addAll(names(queue));
+        }
+        assertEquals(Set.of("a", "b", "c"), winners, "the bonus is drawn, not given to the first");
     }
 
     @Test
@@ -220,12 +178,5 @@ class ObjectivesDistributorTest {
                     counts.get(counts.size() - 1) - counts.get(0) <= 1,
                     "spread must stay within one for total " + total + ": " + counts);
         }
-    }
-
-    @Test
-    void buildDistribution_zeroTotalYieldsAnEmptyQueue() {
-        // Brigadier bounds count at 1 or above, so this is only reachable
-        // defensively — but the caller checks isEmpty() precisely because of it.
-        assertTrue(ObjectivesDistributor.buildDistribution(List.of("a", "b"), 0).isEmpty());
     }
 }

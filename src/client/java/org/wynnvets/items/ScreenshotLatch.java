@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
 final class ScreenshotLatch {
 
     /** How long a press stays live: long enough to span the frame or two before the tooltip. */
+    // Package-private for unit tests. See ScreenshotLatchTest.
     static final long LIFETIME_MS = 1000;
 
     private static final long UNARMED = Long.MIN_VALUE;

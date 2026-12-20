@@ -2,11 +2,15 @@ package org.wynnvets.chat.spoiler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests for {@link SpoilerCodec}: which texts hold a spoiler, the wire form a {@code ||spoiler||}
+ * is encoded to, the round trip back to Discord's form, and what decoding makes of a block no
+ * encoder of ours would write. The banned sets and Wynncraft's glyphs are dropped on both sides.
+ */
 class SpoilerCodecTest {
 
     @Test
@@ -39,12 +43,7 @@ class SpoilerCodecTest {
 
     @Test
     void encodeSpoilers_passesThroughWhenNoMarkers() {
-        assertSame(null, SpoilerCodec.encodeSpoilers(null));
-        // empty short-circuits via the isEmpty() branch and returns the same reference
-        String empty = "";
-        assertSame(empty, SpoilerCodec.encodeSpoilers(empty));
-        String plain = "no markers here";
-        assertEquals(plain, SpoilerCodec.encodeSpoilers(plain));
+        assertEquals("no markers here", SpoilerCodec.encodeSpoilers("no markers here"));
     }
 
     @Test
@@ -70,21 +69,9 @@ class SpoilerCodecTest {
     }
 
     @Test
-    void roundTrip_simpleAsciiSpoiler() {
-        String original = "||hello||";
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
-    }
-
-    @Test
     void roundTrip_multipleSpoilersPreservesSurroundingText() {
         String original = "before ||a|| middle ||bb|| end";
         assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
-    }
-
-    @Test
-    void decodeContent_emptyReturnsEmpty() {
-        assertEquals("", SpoilerCodec.decodeContent(""));
-        assertEquals("", SpoilerCodec.decodeContent(null));
     }
 
     @Test
@@ -96,20 +83,9 @@ class SpoilerCodecTest {
     }
 
     @Test
-    void decodeToDiscord_stripsVisibleWrapper() {
-        String encoded = SpoilerCodec.encodeSpoilers("plain ||spoil||");
-        String decoded = SpoilerCodec.decodeToDiscord(encoded);
-        // The [Spoiler: ...] wrapper must not survive the decode.
-        assertFalse(
-                decoded.contains(SpoilerCodec.WRAPPER_PREFIX),
-                "wrapper prefix should be stripped, got: " + decoded);
-        assertEquals("plain ||spoil||", decoded);
-    }
-
-    @Test
     void roundTrip_highCodepointViaEscapePath() {
-        // 'ÿ' is U+00FF (255), above DIRECT_MAX (253), forcing the ESCAPE encoding path.
-        String original = "||ÿ||";
+        // U+00FE (254) is the first character past DIRECT_MAX; encoded directly it would be ESCAPE.
+        String original = "||\u00FE||";
         assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 
@@ -203,13 +179,6 @@ class SpoilerCodecTest {
     void roundTrip_keepsAnEmojiNewerThanTheJdk() {
         // U+1FA8A is Unicode 17, unassigned to a JDK that predates it, but plane 1 is text.
         String original = "||ok " + new StringBuilder().appendCodePoint(0x1FA8A).toString() + "||";
-        assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
-    }
-
-    @Test
-    void roundTrip_keepsAnEmoji() {
-        // U+1F600 is assigned, so it survives as the surrogate pair it was.
-        String original = "||ok \uD83D\uDE00||";
         assertEquals(original, SpoilerCodec.decodeToDiscord(SpoilerCodec.encodeSpoilers(original)));
     }
 

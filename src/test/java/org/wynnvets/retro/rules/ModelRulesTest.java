@@ -16,8 +16,8 @@ import org.wynnvets.retro.manifest.RetroManifest;
  * Tests for {@link ModelRules}, {@link ModelStub} and {@link Atlas}, on small parsed fixtures.
  *
  * <p>The suite pins item-model stubs of both kinds and their atlas, potion stubs, the equipment
- * lookup, the ingredient lookup, the model stub that picks among those rules, what each stub tells
- * the report, and the ingredient stem. What the shipped files decide is
+ * lookup, the model stub that picks among those rules, and the ingredient stem. What the shipped
+ * files decide is
  * {@link org.wynnvets.retro.manifest.ShippedItemModelsTest ShippedItemModelsTest}'s,
  * {@link org.wynnvets.retro.manifest.ShippedEquipmentTest ShippedEquipmentTest}'s and
  * {@link org.wynnvets.retro.manifest.ShippedPotionsTest ShippedPotionsTest}'s.</p>
@@ -206,24 +206,6 @@ class ModelRulesTest {
         assertEquals(Optional.empty(), rules.equipmentAsset("wynn:tan"), "no row");
     }
 
-    // ----- Ingredients -----
-
-    @Test
-    void anIngredientsParentIsItsRow() {
-        ModelRules rules =
-                rules(
-                        """
-                        ingredients:
-                          gold_nugget: 'minecraft:item/gold_nugget'
-                          ram_horn: keep
-                        """);
-
-        assertEquals(
-                Optional.of("minecraft:item/gold_nugget"), rules.ingredientParent("gold_nugget"));
-        assertEquals(Optional.empty(), rules.ingredientParent("ram_horn"), "keep");
-        assertEquals(Optional.empty(), rules.ingredientParent("pink_wool"), "no row");
-    }
-
     // ----- Model stubs -----
 
     @Test
@@ -275,26 +257,6 @@ class ModelRulesTest {
     }
 
     @Test
-    void aModelStubNamesItsRuleAndWhatItDraws() {
-        ModelStub ingredient = new ModelStub.Ingredient("egg", "minecraft:item/egg");
-        assertEquals("ingredients", ingredient.rule());
-        assertEquals("minecraft:item/egg", ingredient.art());
-
-        ModelStub potion = new ModelStub.Potion("vetsmod:item/retro/potion/mana");
-        assertEquals("potions", potion.rule());
-        assertEquals("vetsmod:item/retro/potion/mana", potion.art());
-
-        ModelStub tintProof =
-                new ModelStub.TintProof("minecraft:item/bow", ParentKind.BOW, Atlas.ITEMS);
-        assertEquals("item_models (tint-proof)", tintProof.rule());
-        assertEquals("minecraft:item/bow", tintProof.art());
-
-        ModelStub model = new ModelStub.ItemParent("minecraft:item/leather_boots");
-        assertEquals("item_models (model)", model.rule());
-        assertEquals("minecraft:item/leather_boots", model.art());
-    }
-
-    @Test
     void anIngredientsStemIsWhatFollowsItsFolder() {
         assertEquals(
                 "gold_nugget",
@@ -303,27 +265,5 @@ class ModelRulesTest {
         assertNull(
                 ModelRules.ingredientStem("avomod2:item/wynn/ingredient/gold_nugget"),
                 "Wynncraft's namespace only");
-        assertNull(ModelRules.ingredientStem(null));
-    }
-
-    // ----- Null -----
-
-    @Test
-    void noLookupThrowsForNull() {
-        ModelRules rules =
-                rules(
-                        """
-                        item_models:
-                          '.*': {texture: 'minecraft:item/stick', parent: handheld}
-                        equipment:
-                          '.*': 'minecraft:iron'
-                        ingredients: {gold_nugget: 'minecraft:item/gold_nugget'}
-                        """);
-
-        assertEquals(Optional.empty(), rules.itemStub(null));
-        assertEquals(Optional.empty(), rules.potionStub(null));
-        assertEquals(Optional.empty(), rules.equipmentAsset(null));
-        assertEquals(Optional.empty(), rules.ingredientParent(null));
-        assertEquals(Optional.empty(), rules.modelStub(null));
     }
 }

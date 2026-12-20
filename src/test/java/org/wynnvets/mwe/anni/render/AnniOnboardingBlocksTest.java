@@ -1,9 +1,7 @@
 package org.wynnvets.mwe.anni.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -17,13 +15,12 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
  * <p>Each golden is the block's {@code Component.toString()}, which spells out every segment's
  * text, colour, flags (an explicit {@code false} included), click and hover. That departs from
  * {@code HelpCommandsTest}'s walk over sibling text, because here the click and hover targets are
- * part of what the render produces. The string form is Minecraft 1.21.11's, so a Minecraft update
+ * part of what the render produces. The string form is Minecraft's own, so a Minecraft update
  * that changes {@code Component.toString()} will need the goldens regenerated.</p>
  *
  * <p>For a player with roles the block is {@code null}, since the roles go beside the dashboard
  * link, and {@link AnniOnboardingBlocks#vetsNotAnnouncedRoles} is {@code null} for everyone else;
- * both are pinned, as is {@link AnniOnboardingBlocks#showsUnregisteredNudge}, which tells the
- * render to leave out its dashboard link line above the nudge. Not covered: the roles line
+ * both are pinned. Not covered: the roles line
  * itself. Its role chips come from {@code AnniHoverBuilder.roleChip}, which reads the role style
  * (through {@code displayRole}) and whether hover details are on from {@code VetsConfig}, and
  * {@code VetsConfig} cannot initialise in a test.</p>
@@ -57,17 +54,6 @@ class AnniOnboardingBlocksTest {
         assertEquals(
                 UNREGISTERED_NUDGE,
                 AnniOnboardingBlocks.vetsNotAnnouncedRegistrationBlock(notRegistered).toString());
-    }
-
-    @Test
-    void showsUnregisteredNudge_onlyWithoutARegistration() {
-        assertTrue(AnniOnboardingBlocks.showsUnregisteredNudge(snapshot("{}")));
-        assertTrue(
-                AnniOnboardingBlocks.showsUnregisteredNudge(
-                        snapshot("{\"registration\": {\"registered\": false}}")));
-        assertFalse(
-                AnniOnboardingBlocks.showsUnregisteredNudge(
-                        snapshot("{\"registration\": {\"registered\": true, \"roles\": []}}")));
     }
 
     @Test

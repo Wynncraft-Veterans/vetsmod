@@ -112,7 +112,7 @@ public final class EncourageUpdateRewriter {
     }
 
     /** Whether version {@code local} is below {@code announced}, comparing part by part. */
-    static boolean isVersionLessThan(String local, String announced) {
+    private static boolean isVersionLessThan(String local, String announced) {
         int[] localParts = parseVersionParts(local);
         int[] announcedParts = parseVersionParts(announced);
 

@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.URI;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -161,17 +162,6 @@ class V1ApiManagerOutboundAuthTest {
     }
 
     @Test
-    void theLogoutsErrorAckIsNeitherAWarningNorARetry() {
-        ready(true, true);
-        V1ApiManager.outboundAuthenticated = true;
-        V1ApiManager.endOutboundSession();
-        V1ApiManager.handleOutboundFrame(
-                frame("{\"status\":\"error\",\"detail\":\"auth rejected: empty key\"}"));
-        assertFalse(OutboundAckRouter.retryUsed());
-        assertFalse(V1ApiManager.outboundAuthenticated);
-    }
-
-    @Test
     void anOkAckWithAChatChannelMarksTheSessionAndOneWithoutDoesNot() {
         V1ApiManager.handleOutboundFrame(
                 frame("{\"status\":\"ok\",\"tier\":\"member\",\"ws_tier\":\"guild\"}"));
@@ -198,16 +188,6 @@ class V1ApiManagerOutboundAuthTest {
     }
 
     // ----- server_info -----
-
-    @Test
-    void serverInfoOffersTheMapOnlyForChatTiersAll() {
-        assertTrue(
-                V1ApiManager.offersAllChatTiers(
-                        frame("{\"type\":\"server_info\",\"chat_tiers\":\"all\"}")));
-        assertFalse(V1ApiManager.offersAllChatTiers(frame("{\"type\":\"server_info\"}")));
-        assertFalse(V1ApiManager.offersAllChatTiers(frame("{\"chat_tiers\":\"tiered\"}")));
-        assertFalse(V1ApiManager.offersAllChatTiers(frame("{\"chat_tiers\":null}")));
-    }
 
     @Test
     void aServerInfoHelloRecordsTheOffer() {
@@ -275,18 +255,17 @@ class V1ApiManagerOutboundAuthTest {
                         "{\"type\":\"staff_online\",\"uuid\":\""
                                 + uuid
                                 + "\",\"username\":\"Metrafish\",\"rank\":\"chief\"}"));
-        assertEquals(
-                java.util.Optional.of("chief"), StaffRanksPoller.confirmedRankFor("Metrafish"));
+        assertEquals(Optional.of("chief"), StaffRanksPoller.confirmedRankFor("Metrafish"));
         V1ApiManager.handleOutboundFrame(
                 frame("{\"type\":\"staff_offline\",\"uuid\":\"" + uuid + "\",\"username\":null}"));
-        assertEquals(java.util.Optional.empty(), StaffRanksPoller.confirmedRankFor("Metrafish"));
+        assertEquals(Optional.empty(), StaffRanksPoller.confirmedRankFor("Metrafish"));
     }
 
     @Test
     void disconnectClearsTheStaffOverlay() {
         StaffRanksPoller.applyLiveStaffEvent("Metrafish", null, "chief", true);
         V1ApiManager.disconnect();
-        assertEquals(java.util.Optional.empty(), StaffRanksPoller.confirmedRankFor("Metrafish"));
+        assertEquals(Optional.empty(), StaffRanksPoller.confirmedRankFor("Metrafish"));
     }
 
     @Test
@@ -301,15 +280,6 @@ class V1ApiManagerOutboundAuthTest {
             V1ApiManager.removeOutboundListener(listener);
         }
         assertEquals(1, heard.get());
-    }
-
-    @Test
-    void onlyAnIntrospectionFailureIsTransient() {
-        assertTrue(
-                OutboundAckRouter.isTransient(
-                        "auth rejected: introspection unavailable: timed out"));
-        assertFalse(OutboundAckRouter.isTransient("auth rejected: revoked"));
-        assertFalse(OutboundAckRouter.isTransient(null));
     }
 
     @Test

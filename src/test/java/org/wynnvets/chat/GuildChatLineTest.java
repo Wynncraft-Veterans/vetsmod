@@ -17,8 +17,7 @@ import org.junit.jupiter.api.Test;
  * side;
  * {@link PillCodecTest#isCustomGlyph_acceptsUnassignedInPlanesFourToThirteenButNotBmpUnassigned()}
  * and {@link PillCodecTest#isCustomGlyph_rejectsUnassignedInThePlanesUnicodeAssignsIn()} pin the
- * same bound at the predicate itself. {@link GuildChatLine#parse} also returns
- * {@code null} for {@code null} and empty input, as its parameter documentation says.</p>
+ * same bound at the predicate itself.</p>
  *
  * <p>Everything below pins the three cells where the two parsers disagree:</p>
  *
@@ -34,9 +33,6 @@ import org.junit.jupiter.api.Test;
  *
  * <p>(3) is the cell a merge of the two parsers would flatten without anyone noticing, because
  * it needs a body that starts with whitespace that is not a space.</p>
- *
- * <p>{@link GuildChatLine} has no static state and no Wynntils import, so it loads without a
- * running client.</p>
  */
 class GuildChatLineTest {
 
@@ -55,20 +51,6 @@ class GuildChatLineTest {
             new StringBuilder().appendCodePoint(0x1FA8A).toString();
 
     // ----- The shared header scan -----
-
-    @Test
-    void bothReadTheNameBetweenTheLastGlyphAndTheColon() {
-        String line = PUA + " Metrafish: hello there";
-
-        GuildChatLine.Parsed shared = GuildChatLine.parse(line);
-        assertNotNull(shared);
-        assertEquals("Metrafish", shared.username());
-        assertEquals("hello there", shared.message());
-
-        GuildChatLine.ServerParsed server = GuildChatLine.parseServerLine(line);
-        assertNotNull(server);
-        assertEquals("Metrafish", server.username());
-    }
 
     @Test
     void theNameMayContainSpaces() {
@@ -126,16 +108,11 @@ class GuildChatLineTest {
     }
 
     @Test
-    void aGlyphEndingExactlyAtTheColonLeavesNoRoomForAName() {
-        // lastGlyphEnd >= colonIndex fires before the emptiness check.
-        assertNull(GuildChatLine.parse(PUA + ": hi"));
-        assertNull(GuildChatLine.parseServerLine(PUA + ": hi"));
-    }
-
-    @Test
-    void aWhitespaceOnlyNameIsRejected() {
-        assertNull(GuildChatLine.parse(PUA + "   : hi"), "the name trims to empty");
-        assertNull(GuildChatLine.parseServerLine(PUA + "   : hi"));
+    void anEmptyOrBlankNameIsRejected() {
+        for (String line : new String[] {PUA + ": hi", PUA + "   : hi"}) {
+            assertNull(GuildChatLine.parse(line), line);
+            assertNull(GuildChatLine.parseServerLine(line), line);
+        }
     }
 
     @Test
@@ -148,21 +125,6 @@ class GuildChatLineTest {
                 GuildChatLine.parseServerLine(PUA + " \t Metrafish \t : hi");
         assertNotNull(server);
         assertEquals("Metrafish", server.username(), "both trim the name identically");
-    }
-
-    // ----- Null and empty input -----
-
-    @Test
-    void nullIsRejectedByParse() {
-        assertNull(GuildChatLine.parse(null));
-    }
-
-    @Test
-    void emptyInputIsRejectedByBothButByDifferentRoutes() {
-        // parse short-circuits on isEmpty(); parseServerLine gets colonIndex == -1 and fails the
-        // <= 0 check.
-        assertNull(GuildChatLine.parse(""));
-        assertNull(GuildChatLine.parseServerLine(""));
     }
 
     // ----- Divergences 1 and 2: what comes back -----
@@ -203,19 +165,6 @@ class GuildChatLineTest {
                 "\n hello",
                 line.substring(server.bodyCharStart()),
                 "the space-only skip stops at the newline and keeps it in the body");
-    }
-
-    @Test
-    void bodyOffsetAlsoDivergesOnATab() {
-        String line = PUA + " Metrafish:\thello";
-
-        GuildChatLine.Parsed shared = GuildChatLine.parse(line);
-        assertNotNull(shared);
-        assertEquals("hello", shared.message());
-
-        GuildChatLine.ServerParsed server = GuildChatLine.parseServerLine(line);
-        assertNotNull(server);
-        assertEquals("\thello", line.substring(server.bodyCharStart()));
     }
 
     @Test

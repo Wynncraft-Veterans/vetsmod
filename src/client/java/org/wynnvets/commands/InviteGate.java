@@ -324,8 +324,7 @@ public final class InviteGate {
     }
 
     /** Whether a stored key may still be confirmed: no auth ack has rejected it. */
-    // Package-private for unit tests. See InviteGateTest.
-    static boolean keyStillChecking(boolean hasStoredKey, boolean keyRejected) {
+    private static boolean keyStillChecking(boolean hasStoredKey, boolean keyRejected) {
         return hasStoredKey && !keyRejected;
     }
 

@@ -33,10 +33,10 @@ import org.wynnvets.retro.RetroTestState;
  * that the static files never start it, what is served and listed, and that a failure leaves an
  * empty pack instead of an exception.
  *
- * <p>The failure test reaches {@link RetroModeManager#latch}, which sets the session latch and
- * then tries to post a chat line through Wynntils, which is absent at test runtime. The pack
- * swallows that failure too, which is the point: nothing it calls may throw into a reload. Each
- * test ends by clearing the latch through {@link org.wynnvets.retro.RetroTestState
+ * <p>The failure tests reach {@link RetroModeManager#latch}, which sets the session latch and
+ * then tries to put Wynntils' settings back and to post a chat line, with no client running here.
+ * The pack swallows that failure too, which is the point: nothing it calls may throw into a
+ * reload. Each test ends by clearing the latch through {@link org.wynnvets.retro.RetroTestState
  * RetroTestState}, so it never reaches another suite.</p>
  */
 class RetroPackResourcesTest {
@@ -46,6 +46,10 @@ class RetroPackResourcesTest {
     private static final Identifier STICK_MODEL =
             Identifier.parse("minecraft:models/item/wynn/stick.json");
     private static final Identifier BLANK = Identifier.parse("vetsmod:textures/item/blank.png");
+    private static final Identifier PALE_LEATHER =
+            Identifier.parse("minecraft:equipment/pale_leather.json");
+    private static final Identifier BOW =
+            Identifier.parse("vetsmod:items/retro/minecraft/bow.json");
 
     /** Shares the {@code textures} prefix, but not as a folder. */
     private static final Identifier LOOKALIKE = Identifier.parse("minecraft:texturesque/x.png");
@@ -60,7 +64,8 @@ class RetroPackResourcesTest {
 
     private static Map<Identifier, byte[]> files() {
         Map<Identifier, byte[]> files = new LinkedHashMap<>();
-        for (Identifier id : List.of(STONE, STONE_MCMETA, STICK_MODEL, BLANK, LOOKALIKE)) {
+        for (Identifier id :
+                List.of(STONE, STONE_MCMETA, STICK_MODEL, BLANK, PALE_LEATHER, BOW, LOOKALIKE)) {
             files.put(id, id.toString().getBytes(StandardCharsets.UTF_8));
         }
         return files;
@@ -170,41 +175,13 @@ class RetroPackResourcesTest {
                 Set.of(STICK_MODEL),
                 listed(pack, PackType.CLIENT_RESOURCES, "minecraft", "models"));
         assertEquals(Set.of(BLANK), listed(pack, PackType.CLIENT_RESOURCES, "vetsmod", "textures"));
+        assertEquals(
+                Set.of(PALE_LEATHER),
+                listed(pack, PackType.CLIENT_RESOURCES, "minecraft", "equipment"));
+        assertEquals(Set.of(BOW), listed(pack, PackType.CLIENT_RESOURCES, "vetsmod", "items"));
         assertEquals(Set.of(), listed(pack, PackType.CLIENT_RESOURCES, "minecraft", "item"));
         assertEquals(Set.of(), listed(pack, PackType.SERVER_DATA, "minecraft", "textures"));
         assertEquals(Set.of(), pack.getNamespaces(PackType.SERVER_DATA));
-    }
-
-    @Test
-    void theEquipmentFolderIsGeneratedLikeTexturesAndModels() {
-        // The equipment asset loader lists equipment/ on a reload worker, so a request there
-        // may start the generation.
-        Identifier leather = Identifier.parse("minecraft:equipment/pale_leather.json");
-        Map<Identifier, byte[]> files = files();
-        files.put(leather, leather.toString().getBytes(StandardCharsets.UTF_8));
-        AtomicInteger calls = new AtomicInteger();
-        RetroPackResources pack = pack(counting(calls, files));
-
-        assertEquals(
-                Set.of(leather), listed(pack, PackType.CLIENT_RESOURCES, "minecraft", "equipment"));
-        assertEquals(1, calls.get());
-        assertNotNull(pack.getResource(PackType.CLIENT_RESOURCES, leather));
-    }
-
-    @Test
-    void theItemsFolderIsGeneratedLikeTexturesAndModels() {
-        // The model manager's item definition loader lists items/ on a reload worker, so a
-        // request there may start the generation.
-        Identifier bow = Identifier.parse("vetsmod:items/retro/minecraft/bow.json");
-        Map<Identifier, byte[]> files = files();
-        files.put(bow, bow.toString().getBytes(StandardCharsets.UTF_8));
-        AtomicInteger calls = new AtomicInteger();
-        RetroPackResources pack = pack(counting(calls, files));
-
-        assertEquals(Set.of(bow), listed(pack, PackType.CLIENT_RESOURCES, "vetsmod", "items"));
-        assertEquals(1, calls.get());
-        assertNotNull(pack.getResource(PackType.CLIENT_RESOURCES, bow));
-        assertEquals(Set.of(), listed(pack, PackType.CLIENT_RESOURCES, "minecraft", "items"));
     }
 
     @Test

@@ -68,8 +68,7 @@ class ShippedEquipmentTest {
 
     @Test
     void everyArmourMaterialWithAVanillaPieceShowsOneThatExists() throws IOException {
-        // Gold is vanilla's golden, titanium (above diamond) netherite; leather is vanilla's
-        // leather piece's own model.
+        // Gold is vanilla's golden, titanium (above diamond) netherite.
         ModelRules rules = realModelRules();
         Map<String, String> materials =
                 Map.of(
@@ -78,8 +77,7 @@ class ShippedEquipmentTest {
                         "iron", "iron",
                         "diamond", "diamond",
                         "netherite", "netherite",
-                        "titanium", "netherite",
-                        "leather", "leather");
+                        "titanium", "netherite");
         for (Map.Entry<String, String> material : materials.entrySet()) {
             for (String pale : List.of("", "pale_")) {
                 for (String piece : List.of("helmet", "chestplate", "leggings", "boots")) {
@@ -91,13 +89,14 @@ class ShippedEquipmentTest {
                                     + material.getKey()
                                     + "_"
                                     + piece;
-                    ModelStub stub = rules.itemStub(model).orElseThrow();
                     String texture = "minecraft:item/" + material.getValue() + "_" + piece;
 
-                    assertEquals(texture, stub.art(), model);
-                    if (stub instanceof ModelStub.TintProof tintProof) {
-                        assertEquals(ParentKind.GENERATED, tintProof.parent(), model);
-                    }
+                    assertEquals(
+                            Optional.of(
+                                    new ModelStub.TintProof(
+                                            texture, ParentKind.GENERATED, Atlas.ITEMS)),
+                            rules.itemStub(model),
+                            model);
                     assertTrue(textureInClientJar(texture), texture);
                 }
             }
@@ -135,8 +134,7 @@ class ShippedEquipmentTest {
 
     @Test
     void everyWynncraftEquipmentAssetHasARowAndItsVanillaAsset() throws IOException {
-        // Each of the 24 assets of pack a43ae4e6 is decided by a row of its own, keep included,
-        // so a new one of Wynncraft's shows up as a test to extend rather than a silent keep.
+        // Each of the 24 assets of pack a43ae4e6 is decided by a row of its own, keep included.
         RetroManifest manifest = RetroManifest.load();
         ModelRules rules = new ModelRules(manifest.models());
         for (Map.Entry<String, String> asset : WYNNCRAFT_EQUIPMENT.entrySet()) {

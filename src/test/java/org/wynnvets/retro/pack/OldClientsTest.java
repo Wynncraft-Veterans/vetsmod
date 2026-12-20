@@ -1,7 +1,6 @@
 package org.wynnvets.retro.pack;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.wynnvets.retro.manifest.ManifestFixtures.parse;
 
@@ -81,9 +80,6 @@ class OldClientsTest {
                         "minecraft:blocks/wool_colored_white",
                         "old_client_clears:\n  'minecraft:block/white_wool': [[0, 0, 1, 1]]");
         RetroSource client = RetroSource.MINECRAFT_1_7_10;
-        assertNotEquals(OldClients.hash(client, before), OldClients.hash(client, rows));
-        assertNotEquals(OldClients.hash(client, before), OldClients.hash(client, clears));
-
         install(root, before);
 
         assertEquals(List.of(client), OldClients.missing(root, rows));

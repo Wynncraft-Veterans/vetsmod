@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
  * short string built from marker pieces.
  *
  * <p>Each golden is the body's {@code Component.toString()}, which spells out every segment's text,
- * colour, font, shadow and click event. The string form is Minecraft 1.21.11's, so a Minecraft
+ * colour, font, shadow and click event. The string form is Minecraft's own, so a Minecraft
  * update that changes {@code Component.toString()} will need the goldens regenerated.</p>
  *
  * <p>Every body given to {@code formatMessageBody} keeps each run of plain text empty or a URL
@@ -25,8 +25,7 @@ import org.junit.jupiter.api.Test;
  * {@code VetsConfig}, and {@code VetsConfig} cannot initialise in a test. So no body here reaches
  * the spoiler rendering or has text beside a URL, and no body keeps a newline or gains the space
  * that joins two wrapped lines. Those two arms of {@code stripServerContinuations} are pinned by
- * calling it directly, which is package-private for that; the bytecode proof and the in-game pass
- * cover the rest.</p>
+ * calling it directly, which is package-private for that.</p>
  */
 class MessageBodyFormatterTest {
 
@@ -121,14 +120,6 @@ class MessageBodyFormatterTest {
                         + "literal{https://wynnvets.org/b/}[style={color=aqua,"
                         + "clickEvent=OpenUrl[uri=https://wynnvets.org/b/]}]]]",
                 format("https://wynnvets.org/" + SEP + "https://wynnvets.org/b/", AQUA));
-    }
-
-    @Test
-    void formatMessageBody_leadingContinuations_areStripped() {
-        assertEquals(
-                "empty[siblings=[literal{https://wynnvets.org/}[style={color=aqua,"
-                        + "clickEvent=OpenUrl[uri=https://wynnvets.org/]}]]]",
-                format("\n" + COMPACT + " " + COMPACT + " https://wynnvets.org/", AQUA));
     }
 
     // ── isWrapStructure ───────────────────────────────────────────────

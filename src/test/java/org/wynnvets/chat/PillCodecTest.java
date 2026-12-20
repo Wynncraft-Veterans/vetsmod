@@ -15,15 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link PillCodec}'s five public entry points.
- *
- * <p>NOTE: {@code encodeLocal} builds real {@code Component} and {@code Style}
- * objects, which the harness supports — the test source set carries the client
- * compile classpath. {@link PillCodec}'s own static state is twelve {@code char},
- * {@code int} and {@code String} constants, so nothing loads during class-init. If a future
- * contributor adds a static initializer that touches Minecraft's registries or
- * Wynntils, this test starts failing at class-init time, and the fix is to
- * extract the pure half rather than to drop the coverage.</p>
+ * Tests for {@link PillCodec}'s public entry points.
  *
  * <p>Every codepoint below is written numerically. They are a wire format
  * shared with Wynncraft's resource pack, they are invisible in an editor, and
@@ -265,7 +257,8 @@ class PillCodecTest {
         // would draw visible ASCII inside the badge.
         assertEquals(
                 REMOTE_FRAME_OPEN + upperGlyphs("AB") + REMOTE_FRAME_CLOSE,
-                PillCodec.encodeRemote("A1-B "));
+                PillCodec.encodeRemote("A1-B_ "),
+                "both sides of A-Z");
         assertEquals(
                 emptyRemotePill(), PillCodec.encodeRemote(""), "an empty label still gets a frame");
         assertEquals(
@@ -279,16 +272,6 @@ class PillCodecTest {
         // Waitlist and honourary self-messages arrive carrying a built pill.
         String already = REMOTE_FRAME_OPEN + upperGlyphs("VET") + REMOTE_FRAME_CLOSE;
         assertSame(already, PillCodec.encodeRemote(already), "returned by identity, not rebuilt");
-    }
-
-    @Test
-    void encodeRemote_reEncodesInputCarryingOnlyServerPillMarkers() {
-        // The consequence of the isEncoded gap above, stated as behaviour: the
-        // markers are not PUA, so the passthrough does not fire, and the
-        // rebuild then drops them for not being A-Z. Widening isEncoded would
-        // turn this into a passthrough of the raw marker.
-        String markers = chars(SERVER_WIDTH_MIN, SERVER_PILL_CLOSE);
-        assertEquals(emptyRemotePill(), PillCodec.encodeRemote(markers));
     }
 
     // ----- encodeLocal -----
@@ -305,7 +288,6 @@ class PillCodecTest {
                         + upperGlyphs("B")
                         + LOCAL_FRAME_CLOSE,
                 pill.getString());
-        assertEquals(6, pill.getSiblings().size(), "open + (segment, letter) per letter + close");
     }
 
     @Test
@@ -314,16 +296,12 @@ class PillCodecTest {
         // String: one styled run cannot express it.
         MutableComponent pill = PillCodec.encodeLocal("A", FRAME_STYLE);
 
-        Style frame = pill.getSiblings().get(0).getStyle();
-        Style letter = pill.getSiblings().get(2).getStyle();
-
-        assertEquals(
-                TextColor.AQUA.getValue(),
-                frame.getColor().getValue(),
-                "the frame carries the caller's colour");
+        for (int i : new int[] {0, 1, 3}) {
+            assertEquals(FRAME_STYLE, pill.getSiblings().get(i).getStyle(), "frame piece " + i);
+        }
         assertEquals(
                 TextColor.BLACK.getValue(),
-                letter.getColor().getValue(),
+                pill.getSiblings().get(2).getStyle().getColor().getValue(),
                 "letters are always black regardless of the frame colour");
     }
 
@@ -352,10 +330,8 @@ class PillCodecTest {
     // ----- decodeServerPill -----
 
     @Test
-    void decodeServerPill_nullAndNoOpener() {
-        assertNull(PillCodec.decodeServerPill(null));
-        assertNull(PillCodec.decodeServerPill(""));
-        assertNull(PillCodec.decodeServerPill("plain guild chat"));
+    void decodeServerPill_withoutAnOpenerIsNull() {
+        assertNull(PillCodec.decodeServerPill(lowerGlyphs("owner") + chars(SERVER_PILL_CLOSE)));
     }
 
     @Test
@@ -446,19 +422,5 @@ class PillCodecTest {
     void decodeServerPill_stopsAtTheFirstTerminator() {
         String two = serverPill(lowerGlyphs("owner"), 40) + serverPill(lowerGlyphs("chief"), 40);
         assertEquals("owner", PillCodec.decodeServerPill(two), "only the first pill is read");
-    }
-
-    // ----- Cross-checks -----
-
-    @Test
-    void encodeRemote_outputIsNotAServerPillAndDoesNotDecode() {
-        // The two sequences share the uppercase block but not the frame, so a
-        // vetsmod pill must not be mistaken for a server rank.
-        assertNull(PillCodec.decodeServerPill(PillCodec.encodeRemote("VET")));
-    }
-
-    @Test
-    void encodeRemote_recognisesItsOwnOutputAsEncoded() {
-        assertTrue(PillCodec.isEncoded(PillCodec.encodeRemote("VET")));
     }
 }

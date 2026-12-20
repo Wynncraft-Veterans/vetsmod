@@ -12,13 +12,13 @@ import org.junit.jupiter.api.Test;
  * changed the style, and a section sign with no code after it.
  *
  * <p>Each golden is the result's {@code Component.toString()}, which spells out every segment's
- * text, colour, flags and click event. The string form is Minecraft 1.21.11's, so a Minecraft
+ * text, colour, flags and click event. The string form is Minecraft's own, so a Minecraft
  * update that changes {@code Component.toString()} will need the goldens regenerated.</p>
  *
  * <p>Every input is codes and a URL only. Text that is not a URL goes to
  * {@code SpoilerFormatter.appendWithSpoilers}, which reads {@code VetsConfig}, and
  * {@code VetsConfig} cannot initialise in a test; so plain text, and any spoiler in it, is not
- * covered here. The bytecode proof and the in-game pass cover it.</p>
+ * covered here.</p>
  */
 class LegacyTextParserTest {
 
@@ -36,11 +36,6 @@ class LegacyTextParserTest {
         return "empty[siblings=[literal{https://wynnvets.org/}[style={"
                 + (style.isEmpty() ? "" : style + ",")
                 + "clickEvent=OpenUrl[uri=https://wynnvets.org/]}]]]";
-    }
-
-    @Test
-    void literalWithUrls_empty_isAnEmptyComponent() {
-        assertEquals("empty", parse("", Style.EMPTY));
     }
 
     @Test

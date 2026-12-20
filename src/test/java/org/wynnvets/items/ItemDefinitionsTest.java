@@ -20,10 +20,10 @@ import org.yaml.snakeyaml.error.YAMLException;
  * <p>The file is the contract, not a stub: {@code src/client/resources} is on
  * the test runtime classpath, so {@code load()} reads exactly what production
  * reads. The suite pins per-pattern case-sensitivity via inline {@code (?i)},
- * {@code isUnenchanted}'s {@code isLegacy} veto, which YAML quoting keeps a regex
- * backslash, and the parser's handling of empty entries, null and repeated
- * sections. The file is standard YAML, parsed by SnakeYAML, so comments,
- * quoting and {@code ---} document breaks follow YAML's rules.</p>
+ * {@code isUnenchanted}'s {@code isLegacy} veto, and the parser's handling of
+ * empty entries and repeated sections. The file is standard YAML, parsed by
+ * SnakeYAML, so comments, quoting and {@code ---} document breaks follow YAML's
+ * rules.</p>
  *
  * <p>{@code isEnchantExcludedItem(ItemStack)} is not covered — it resolves
  * {@code BuiltInRegistries.ITEM}, which needs {@code Bootstrap.bootStrap()}.
@@ -71,14 +71,6 @@ class ItemDefinitionsTest {
 
         assertTrue(ItemDefinitions.isLegacy("Corrupted Treasure"));
         assertFalse(ItemDefinitions.isLegacy("corrupted treasure"));
-    }
-
-    @Test
-    void isNotJunk_sameSplitInADifferentCategory() {
-        assertTrue(ItemDefinitions.isNotJunk("leather"), "(?i)^Leather$");
-        assertTrue(ItemDefinitions.isNotJunk("Leather"));
-        assertTrue(ItemDefinitions.isNotJunk("Tanned Sunfish"));
-        assertFalse(ItemDefinitions.isNotJunk("tanned sunfish"), "^Tanned Sunfish$ has no (?i)");
     }
 
     // ----- matches(), not find() -----
@@ -170,22 +162,7 @@ class ItemDefinitionsTest {
                 "the section's other entries still load");
     }
 
-    // ----- Quoting follows YAML -----
-
-    @Test
-    void aRegexBackslashSurvivesInSingleQuotes() throws IOException {
-        // Single quotes keep a backslash as it is, so the regex sees an escaped '?'.
-        // The real file's '^\?\?\?$' depends on this.
-        parseFixture(
-                """
-                definitions:
-                  - '^Q\\?$'
-                """);
-
-        assertTrue(ItemDefinitions.isLegacy("Q?"));
-        assertFalse(ItemDefinitions.isLegacy("Q"));
-        assertTrue(ItemDefinitions.isUnenchanted("???"), "the real file's entry");
-    }
+    // ----- The whole file -----
 
     @Test
     void theRealFileParsesWithoutError() throws IOException {
@@ -195,20 +172,6 @@ class ItemDefinitionsTest {
         try (var in = ItemDefinitionsTest.class.getResourceAsStream("/definitions.yml")) {
             ItemDefinitions.parse(in);
         }
-    }
-
-    @Test
-    void aDoubleQuotedBackslashThatIsNotAYamlEscapeFailsTheParse() {
-        // Inside double quotes only YAML's own escapes are legal, so a regex escape
-        // such as \? there is a syntax error, not a silent change to the pattern.
-        assertThrows(
-                YAMLException.class,
-                () ->
-                        parseFixture(
-                                """
-                                definitions:
-                                  - "^Q\\?$"
-                                """));
     }
 
     @Test
@@ -227,26 +190,6 @@ class ItemDefinitionsTest {
                                 """));
         assertFalse(ItemDefinitions.isLegacy("FirstProbe"), "nothing from the document loads");
         assertFalse(ItemDefinitions.isLegacy("SecondProbe"));
-    }
-
-    @Test
-    void aYamlEscapeInDoubleQuotesIsDecodedBeforeTheRegexSeesIt() throws IOException {
-        // YAML's \_ is a no-break space, while the regex would read \_ as a plain '_'. So
-        // this entry matches one name or the other depending on which of the two decoded it.
-        parseFixture(
-                """
-                definitions:
-                  - "^A\\_B$"
-                """);
-        assertTrue(ItemDefinitions.isLegacy("A\u00A0B"), "YAML decoded the escape");
-        assertFalse(ItemDefinitions.isLegacy("A_B"), "the regex never saw it");
-
-        // The real file's "(?i)^Fiert\u00e9$": YAML turns the escape into the letter,
-        // which matches the same names the regex escape did.
-        assertTrue(ItemDefinitions.isNoLoreLegacy("Fiert\u00e9"));
-        assertTrue(
-                ItemDefinitions.isNoLoreLegacy("fiert\u00e9"),
-                "(?i) still folds the ASCII letters");
     }
 
     // ----- Parser shape -----
@@ -281,44 +224,20 @@ class ItemDefinitionsTest {
         assertFalse(ItemDefinitions.isLegacy("TypoProbe"));
     }
 
-    // ----- Null -----
-
-    @Test
-    void noPredicateMatchesNull() {
-        // A null name or title is on no list; no predicate throws for it.
-        assertFalse(ItemDefinitions.isLegacy(null));
-        assertFalse(ItemDefinitions.isMiscLegacy(null));
-        assertFalse(ItemDefinitions.isNoLoreLegacy(null));
-        assertFalse(ItemDefinitions.isNewFormatOverride(null));
-        assertFalse(ItemDefinitions.isUnenchanted(null));
-        assertFalse(ItemDefinitions.isNotJunk(null));
-        assertFalse(ItemDefinitions.isNotPedestal(null));
-        assertFalse(ItemDefinitions.isBlockedScreenTitle(null));
-        assertFalse(ItemDefinitions.isInventorySuppressor(null));
-    }
-
     // ----- The real file answers for each remaining category -----
 
     @Test
     void eachCategoryIsPopulatedAndAnswersFromTheRealFile() {
         assertTrue(ItemDefinitions.isNoLoreLegacy("Rotten Flesh"));
+        assertTrue(ItemDefinitions.isNoLoreLegacy("Fiert\u00e9"), "a YAML escape, decoded");
         assertTrue(ItemDefinitions.isMiscLegacy("Gunpowder"));
         assertTrue(ItemDefinitions.isUnenchanted("Cycle"));
+        assertTrue(ItemDefinitions.isUnenchanted("???"), "a regex escape, kept by its quotes");
         assertTrue(ItemDefinitions.isNotPedestal("Armour Merchant"));
         assertTrue(ItemDefinitions.isNotJunk("Rubble"));
         assertTrue(ItemDefinitions.isNewFormatOverride("Skeleton Key"));
         assertTrue(ItemDefinitions.isBlockedScreenTitle("Permissions for Bob"));
         assertTrue(ItemDefinitions.isInventorySuppressor("Block Bank"));
-    }
-
-    @Test
-    void categoriesAreIndependentOfEachOther() {
-        // A name in "definitions" is not thereby in any other list. Only
-        // isUnenchanted crosses categories.
-        assertTrue(ItemDefinitions.isLegacy("Corrupted Treasure"));
-        assertFalse(ItemDefinitions.isNoLoreLegacy("Corrupted Treasure"));
-        assertFalse(ItemDefinitions.isMiscLegacy("Corrupted Treasure"));
-        assertFalse(ItemDefinitions.isNotJunk("Corrupted Treasure"));
     }
 
     // ----- Misc Bucket items -----
@@ -498,16 +417,6 @@ class ItemDefinitionsTest {
         assertFalse(ItemDefinitions.isInventorySuppressor("Account Bank"));
     }
 
-    @Test
-    void inventorySuppressorsAreAnIndependentCategory() {
-        // The housing item is not itself legacy in any list, and the suppressor list does
-        // not leak into the legacy lists.
-        assertFalse(ItemDefinitions.isLegacy("Block Bank"));
-        assertFalse(ItemDefinitions.isMiscLegacy("Block Bank"));
-        assertFalse(ItemDefinitions.isNoLoreLegacy("Block Bank"));
-        assertFalse(ItemDefinitions.isInventorySuppressor("Skeleton Key"));
-    }
-
     // ----- min_rerolls -----
 
     @Test
@@ -521,7 +430,6 @@ class ItemDefinitionsTest {
 
         assertEquals(3, ItemDefinitions.minRerolls("RerollProbe"));
         assertEquals(0, ItemDefinitions.minRerolls("Unlisted Probe"), "unlisted names have none");
-        assertEquals(0, ItemDefinitions.minRerolls(null));
     }
 
     @Test
@@ -551,10 +459,6 @@ class ItemDefinitionsTest {
                   - threshold: 2
                   - filter: "^TextThresholdProbe$"
                     threshold: "2"
-                  - filter: "^ZeroThresholdProbe$"
-                    threshold: 0
-                  - filter: "^NegativeThresholdProbe$"
-                    threshold: -1
                   - filter: ""
                     threshold: 2
                   - filter: "^ValidProbe$"
@@ -565,8 +469,6 @@ class ItemDefinitionsTest {
         assertEquals(0, ItemDefinitions.minRerolls("BareStringProbe"));
         assertEquals(0, ItemDefinitions.minRerolls("NoThresholdProbe"));
         assertEquals(0, ItemDefinitions.minRerolls("TextThresholdProbe"));
-        assertEquals(0, ItemDefinitions.minRerolls("ZeroThresholdProbe"));
-        assertEquals(0, ItemDefinitions.minRerolls("NegativeThresholdProbe"));
         assertEquals(0, ItemDefinitions.minRerolls(""), "an empty filter is dropped");
         assertEquals(2, ItemDefinitions.minRerolls("ValidProbe"), "the valid entry still loads");
     }

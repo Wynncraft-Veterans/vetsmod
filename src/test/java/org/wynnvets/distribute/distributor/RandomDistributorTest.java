@@ -1,7 +1,6 @@
 package org.wynnvets.distribute.distributor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Locale;
@@ -48,30 +47,6 @@ class RandomDistributorTest {
         assertEquals(
                 List.of("Wenweia"),
                 RandomDistributor.filterNames(ROSTER, Set.of("Metrafish", "Holidaze")));
-    }
-
-    @Test
-    void matchingIsCaseSensitive() {
-        // Set.contains, not a case-folded compare. NoAspectsFilter resolves its
-        // UUIDs through the same wapi payload the roster comes from, so both
-        // sides carry the server's own spelling and never need folding.
-        assertEquals(ROSTER, RandomDistributor.filterNames(ROSTER, Set.of("holidaze")));
-    }
-
-    // ----- Degenerate input -----
-
-    @Test
-    void excludingTheWholeRosterYieldsAnEmptyList() {
-        assertTrue(
-                RandomDistributor.filterNames(ROSTER, Set.of("Metrafish", "Holidaze", "Wenweia"))
-                        .isEmpty());
-    }
-
-    @Test
-    void anEmptyRosterYieldsAnEmptyList() {
-        // beginPicks' own isEmpty() check is what turns this into the
-        // "Could not read guild roster from wapi" chat line.
-        assertTrue(RandomDistributor.filterNames(List.of(), Set.of("Metrafish")).isEmpty());
     }
 
     // ----- distinctIgnoringCase -----

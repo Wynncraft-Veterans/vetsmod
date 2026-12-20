@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+/** Tests for how {@link Durations} spells a time: the padding, the rollover and below zero. */
 class DurationsTest {
 
     @Test

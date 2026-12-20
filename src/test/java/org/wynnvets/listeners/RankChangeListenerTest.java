@@ -15,12 +15,6 @@ import org.junit.jupiter.api.Test;
  * helpers ({@code wasRecent}, {@code recordRecent}, {@code prune}) that remember the changes
  * recently sent, for a TTL and up to a capacity, so a repeat is not sent twice. The dedup state is
  * static, so every test ends with {@code clearForTesting()}.
- *
- * <p>NOTE: neither part touches a Minecraft or Wynntils API. {@link RankChangeListener} imports
- * Wynntils and event-bus types, but its static fields are a regex, a TTL, a capacity, a deque, a
- * lock and its own instance, so loading it needs no running client. If a future contributor adds
- * a static initializer that loads MC or Wynntils classes, this test starts failing at class-init
- * time, and the fix is to extract these parts into a pure class.</p>
  */
 class RankChangeListenerTest {
 
@@ -42,11 +36,6 @@ class RankChangeListenerTest {
     }
 
     @Test
-    void captainToRecruitIsBan() {
-        assertEquals("ban", RankChangeListener.classify("Captain", "Recruit"));
-    }
-
-    @Test
     void captainToCaptainIsMote() {
         // Same-rank non-Recruit self-loop is a "mote" signal.
         assertEquals("mote", RankChangeListener.classify("Captain", "Captain"));
@@ -61,22 +50,20 @@ class RankChangeListenerTest {
     // ----- Dedup helpers (wasRecent / recordRecent / prune) -----
 
     @Test
-    void wasRecent_neverSeen_returnsFalse() {
-        assertFalse(RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Captain"));
-    }
-
-    @Test
-    void recordRecent_thenWasRecent_returnsTrue() {
-        RankChangeListener.recordRecent("captain", "metrafish", "Captain", "Captain");
-        assertTrue(RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Captain"));
-    }
-
-    @Test
-    void wasRecent_distinguishesByActor() {
-        // The 4-tuple fingerprint is symmetric across the four fields, so we
-        // only need to demonstrate the discrimination with one of them.
-        RankChangeListener.recordRecent("captain", "metrafish", "Captain", "Captain");
-        assertFalse(RankChangeListener.wasRecent("OTHER", "metrafish", "Captain", "Captain"));
+    void wasRecent_tellsEveryFieldApart() {
+        RankChangeListener.recordRecent("captain", "metrafish", "Captain", "Recruit");
+        assertTrue(RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Recruit"));
+        assertFalse(
+                RankChangeListener.wasRecent("other", "metrafish", "Captain", "Recruit"), "actor");
+        assertFalse(
+                RankChangeListener.wasRecent("captain", "holidaze", "Captain", "Recruit"),
+                "target");
+        assertFalse(
+                RankChangeListener.wasRecent("captain", "metrafish", "Chief", "Recruit"),
+                "old rank");
+        assertFalse(
+                RankChangeListener.wasRecent("captain", "metrafish", "Captain", "Captain"),
+                "new rank");
     }
 
     @Test

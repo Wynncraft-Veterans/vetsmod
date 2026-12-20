@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
  * ({@link WsClient#toWire}), and reports the connection state, send outcome and socket number the
  * test sets.
  */
-final class RecordingWsClient extends WsClient {
+class RecordingWsClient extends WsClient {
 
     /** Each frame sent, in order, as the socket would serialise it. */
     final List<String> wire = new ArrayList<>();

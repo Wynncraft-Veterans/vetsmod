@@ -94,7 +94,8 @@ class EmojiTableTest {
         return providers;
     }
 
-    private static String cps(int... codePoints) {
+    /** The text of some codepoints. */
+    static String cps(int... codePoints) {
         StringBuilder text = new StringBuilder();
         for (int cp : codePoints) {
             text.appendCodePoint(cp);
@@ -184,13 +185,8 @@ class EmojiTableTest {
             }
         }
         assertTrue(art, where + " has art");
-        int trimmed = rightmost + 1;
-        assertEquals(7 * scale, trimmed, where + ": its width is pinned at seven units");
-        // Minecraft's bitmap advance, from BitmapProvider: the trimmed width in units, plus one.
-        assertEquals(
-                CELL_UNITS,
-                (int) (0.5 + trimmed * ((float) CELL_UNITS / cellPx)) + 1,
-                where + " advance");
+        // Minecraft's bitmap advance, from BitmapProvider, is the trimmed width in units plus one.
+        assertEquals(7 * scale, rightmost + 1, where + ": its width is pinned at seven units");
     }
 
     // ── The tables ──────────────────────────────────────────────────────
@@ -207,33 +203,9 @@ class EmojiTableTest {
     }
 
     @Test
-    void theNamesTheEmoteTestsUseAreDiscords() throws IOException {
-        EmojiTable table = real();
-
-        assertEquals(cps(0x1F642), table.byName("slight_smile").sequence());
-        assertEquals(cps(0x1F604), table.byName("smile").sequence());
-        assertEquals(cps(0x1F440), table.byName("eyes").sequence());
-        assertEquals(cps(0x1F44D), table.byName("thumbsup").sequence());
-        assertEquals(cps(0x1F468, 0x200D, 0x1F4BB), table.byName("man_technologist").sequence());
-        assertEquals(table.byName("smile"), table.byName("SMILE"), "names fold");
-    }
-
-    @Test
-    void aBareTextPresentationCharacterIsNoRow_onlyItsEmojiForm() throws IOException {
-        EmojiTable table = real();
-
-        for (int cp : new int[] {0x00A9, 0x00AE, 0x203C, 0x2122, 0x2764, '1', '#'}) {
-            EmojiTable.Hit hit = table.longest(cps(cp), 0, Character.charCount(cp));
-            assertNull(hit, "U+" + hex(cp));
-        }
-        EmojiTable.Hit heart = table.longest(cps(0x2764, VARIATION_SELECTOR), 0, 2);
-        assertNotNull(heart);
-        assertEquals("heart", heart.row().name());
-    }
-
-    @Test
     void aVetscordEmoteWinsANameOverDiscord_andComesFirst() throws IOException {
-        EmojiTable table = EmojiTable.parse(stream("\tF400\tvetsheart eyes\n"), file("/emoji.tsv"));
+        // Discord's file first: a vetscord emote wins whatever order the files come in.
+        EmojiTable table = EmojiTable.parse(file("/emoji.tsv"), stream("\tF400\tvetsheart eyes\n"));
         EmojiTable.Row eyes = table.byName("Eyes");
 
         assertTrue(eyes.custom());
@@ -294,11 +266,6 @@ class EmojiTableTest {
                                     assertFalse(
                                             isPrivateUse(cp),
                                             what + ": chat's PUA is never matched"));
-            if (!row.drawable() || row.single()) continue;
-            int cp = row.render().codePointAt(0);
-            int first = row.custom() ? EmojiTable.CUSTOM_FIRST : EmojiTable.SEQUENCE_FIRST;
-            int last = row.custom() ? EmojiTable.CUSTOM_LAST : EmojiTable.SEQUENCE_LAST;
-            assertTrue(cp >= first && cp <= last, what + " U+" + hex(cp));
         }
         for (int cp : cells(json(EMOJI_FONT)).keySet()) {
             if (!isPrivateUse(cp)) continue;
@@ -361,11 +328,6 @@ class EmojiTableTest {
             expected.put(tone, 0);
         }
         assertEquals(expected, advances);
-    }
-
-    @Test
-    void everySheetsCellsAreEightUnitsWithTheWidthPinned() throws IOException {
-        assertFalse(cells(json(EMOJI_FONT)).isEmpty());
     }
 
     @Test

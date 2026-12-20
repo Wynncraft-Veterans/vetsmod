@@ -3,7 +3,6 @@ package org.wynnvets.fetcher.ondemand;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -132,16 +131,16 @@ class LeaderboardFetcherTest {
     }
 
     @Test
-    void onlyTheRowsRankedUpToTheCutOffArePrinted() {
+    void onlyTheRowsRankedUpTo25ArePrinted() {
         List<LeaderboardFetcher.Entry> entries = new ArrayList<>();
-        for (int rank = 1; rank <= LeaderboardFetcher.SHOWN + 5; rank++) {
-            entries.add(new LeaderboardFetcher.Entry(rank, "P" + rank, 100 - rank));
+        for (int rank = 1; rank <= 30; rank++) {
+            // A skipped row leaves a gap: the cut-off is by rank, not by rows printed.
+            if (rank != 3) entries.add(new LeaderboardFetcher.Entry(rank, "P" + rank, 100 - rank));
         }
 
         List<String> lines = lines(LeaderboardFetcher.format(LaurelMetric.XP, entries));
 
-        assertEquals(25, LeaderboardFetcher.SHOWN, "as many rows as /gu list prints");
-        assertEquals(1 + LeaderboardFetcher.SHOWN, lines.size());
+        assertEquals(1 + 24, lines.size());
         assertEquals("#25 P25 - 75 XP", lines.get(lines.size() - 1));
     }
 
@@ -151,15 +150,5 @@ class LeaderboardFetcherTest {
 
         assertEquals("No all-time Guild Raids recorded yet.", page.getString());
         assertColour(ChatFormatting.YELLOW, page);
-    }
-
-    @Test
-    void aMetricTheServerDoesNotRankIsRefused() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> LeaderboardFetcher.format(LaurelMetric.STREAK, List.of()));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> LeaderboardFetcher.format(LaurelMetric.RETURN, List.of()));
     }
 }

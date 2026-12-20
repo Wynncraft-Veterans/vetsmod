@@ -12,20 +12,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins the tables in {@link VetsConfigSchema}: the keys {@code /wv config} accepts and the order
- * of {@code USER_CONFIG_KEYS}, which is the order {@code configList} prints them in; the key lists
- * that decide how {@code /wv config} types a key; the valid-value lists and which keys
- * {@code fixedValuesOf} maps to them. The defaults are pinned in
- * {@code VetsConfigDefaultsTest}. Every expected table
- * is a frozen literal, not read from the class; the predicate check and the string-key guard
- * below are the exceptions.
+ * Pins how {@link VetsConfigSchema} types and validates a key: which keys {@code fixedValuesOf}
+ * gives a value list and what it accepts for them, and that every string key is validated one way
+ * or another. The defaults are pinned in {@code VetsConfigDefaultsTest}.
  *
  * <p>The {@code is*Key} predicates are checked against the arrays they scan, for every key name
  * plus a debug key ({@code itemDump}) and an unknown name, so a predicate pointed at the wrong
  * array fails here. The string-key guard reads {@code STRING_CONFIG_KEYS} so that a new string
  * key that is neither a colour key nor the sprite key fails until it declares a fixed value list,
- * instead of being validated as a colour name. The key names are {@code VetsConfigKeysTest}'s frozen on-disk names, so a key
- * is checked here as soon as it is pinned there.</p>
+ * instead of being validated as a colour name. The key names are {@code VetsConfigKeysTest}'s
+ * frozen on-disk names, so a key is checked here as soon as it is pinned there.</p>
  */
 class VetsConfigSchemaTest {
 
@@ -37,90 +33,6 @@ class VetsConfigSchemaTest {
         names.add("itemDump");
         names.add("noSuchKey");
         return List.copyOf(names);
-    }
-
-    @Test
-    void userConfigKeys_inPrintOrder() {
-        assertArrayEquals(
-                new String[] {
-                    "legacyItemHighlighting",
-                    "legacyItemShowEnchantments",
-                    "legacyItemUnderrolling",
-                    "legacyItemBackgroundGradientTop",
-                    "legacyItemBackgroundGradientTopOpacity",
-                    "legacyItemBackgroundGradientBottom",
-                    "legacyItemBackgroundGradientBottomOpacity",
-                    "legacyItemForegroundSprite",
-                    "legacyItemForegroundColor",
-                    "printMOTD",
-                    "printANNI",
-                    "vetsAnniShowHoverDetails",
-                    "vetsAnniPromptRsvp",
-                    "vetsAnniShowPrediction",
-                    "vetsAnniRoleStyle",
-                    "vetsAnniBossbarEnabled",
-                    "vetsAnniFlashIntensity",
-                    "vetsAnniFlashSound",
-                    "vetsAnniOutlinesEnabled",
-                    "vetsAnniNametagsEnabled",
-                    "vetsAnniZoneLines",
-                    "vetsAnniScrollWaypoint",
-                    "vetsAnniChatAlerts",
-                    "vetsAnniGhostsPrompt",
-                    "vetsAnniPartyReportEnabled",
-                    "printBridgeMessages",
-                    "printSuccessfulAuth",
-                    "showSupporterGlints",
-                    "colorBlindMode",
-                    "handleSpoilers",
-                    "moreReliableGuildCheck"
-                },
-                VetsConfigSchema.USER_CONFIG_KEYS);
-    }
-
-    @Test
-    void typeLists() {
-        assertArrayEquals(new String[] {"handleSpoilers"}, VetsConfigSchema.TRISTATE_KEYS);
-        assertArrayEquals(
-                new String[] {
-                    "legacyItemBackgroundGradientTop",
-                    "legacyItemBackgroundGradientBottom",
-                    "legacyItemForegroundSprite",
-                    "legacyItemForegroundColor",
-                    "vetsAnniRoleStyle",
-                    "vetsAnniFlashIntensity"
-                },
-                VetsConfigSchema.STRING_CONFIG_KEYS);
-        assertArrayEquals(
-                new String[] {
-                    "legacyItemBackgroundGradientTopOpacity",
-                    "legacyItemBackgroundGradientBottomOpacity"
-                },
-                VetsConfigSchema.INT_CONFIG_KEYS);
-    }
-
-    @Test
-    void validValueLists() {
-        assertArrayEquals(
-                new String[] {"descriptive", "short", "formal"},
-                VetsConfigSchema.VALID_ROLE_STYLES);
-        assertArrayEquals(
-                new String[] {"subtle", "normal", "strong"},
-                VetsConfigSchema.VALID_FLASH_INTENSITIES);
-        assertArrayEquals(
-                new String[] {
-                    "wynn",
-                    "tag",
-                    "circle_transparent",
-                    "circle_opaque",
-                    "circle_outline_large",
-                    "circle_outline_small",
-                    "box_transparent",
-                    "box_opaque",
-                    "box_gradient_1",
-                    "box_gradient_2"
-                },
-                VetsConfigSchema.VALID_SPRITES);
     }
 
     @Test

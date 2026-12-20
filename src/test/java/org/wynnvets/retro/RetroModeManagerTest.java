@@ -46,15 +46,11 @@ class RetroModeManagerTest {
     }
 
     @Test
-    void aLivePackIsNotLiveOnWynncraftWhileWynntilsCannotSaySo() {
-        assertFalse(RetroModeManager.isLiveOnWynncraft(), "no pack");
-
+    void aLivePackIsNotLiveOnWynncraftBeforeTheClientHasStarted() {
         RetroModeManager.packWentLive(RetroModeManager.reloadStarted());
 
         assertTrue(RetroModeManager.isPackLive());
-        assertFalse(
-                RetroModeManager.isLiveOnWynncraft(),
-                "the client has not started, so Wynntils, absent here, is not asked");
+        assertFalse(RetroModeManager.isLiveOnWynncraft(), "the client has not started");
     }
 
     @Test
@@ -189,6 +185,6 @@ class RetroModeManagerTest {
         assertFalse(RetroModeManager.isPartLive(RetroPart.HUD), "the part is off");
         assertFalse(
                 RetroModeManager.isPartLiveOnWynncraft(RetroPart.WEAPONS),
-                "the client has not started, so Wynntils, absent here, is not asked");
+                "the client has not started, so the game is not on Wynncraft");
     }
 }

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.wynnvets.rendering.image.Pixels;
 import org.wynnvets.rendering.image.PngCodec;
 import org.wynnvets.rendering.image.Rect;
+import org.wynnvets.rendering.image.TestImages;
 import org.wynnvets.retro.manifest.TextureSections.OldClientClear;
 import org.wynnvets.retro.manifest.TextureSections.OldClientRow;
 
@@ -26,9 +27,7 @@ class OldClientFetchTest {
             "{\"animation\":{\"frametime\":2}}".getBytes(StandardCharsets.UTF_8);
 
     private static byte[] opaque(int width, int height) {
-        int[] argb = new int[width * height];
-        Arrays.fill(argb, 0xFF336699);
-        return PngCodec.png(new Pixels(width, height, argb));
+        return PngCodec.png(TestImages.filled(width, height, 0xFF336699));
     }
 
     private static final byte[] WOOL = opaque(16, 16);

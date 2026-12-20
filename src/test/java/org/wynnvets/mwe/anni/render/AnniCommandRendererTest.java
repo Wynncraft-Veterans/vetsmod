@@ -32,7 +32,7 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
  * <p>Each golden is a {@code Component.toString()}, which spells out every segment's text,
  * colour, flags (an explicit {@code false} included), click and hover. That departs from
  * {@code HelpCommandsTest}'s walk over sibling text, because here the click and hover targets are
- * part of what the render produces. The string form is Minecraft 1.21.11's, so a Minecraft update
+ * part of what the render produces. The string form is Minecraft's own, so a Minecraft update
  * that changes {@code Component.toString()} will need the goldens regenerated.</p>
  *
  * <p>The prediction line reads the clock and formats the median in the JVM's default zone and
@@ -43,7 +43,7 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
  * bodies ({@code renderFarOut} builds its header link through {@code AnniHoverBuilder.linkBadge},
  * which asks whether hover details are on), and the not-announced body ({@code renderNotAnnounced}
  * reads whether to show the prediction, and its vets form builds its dashboard link through
- * {@code linkBadge} too). The bytecode proof and the in-game pass cover them.</p>
+ * {@code linkBadge} too).</p>
  */
 class AnniCommandRendererTest {
 
@@ -59,12 +59,7 @@ class AnniCommandRendererTest {
     /** An announced anni {@code seconds} from now, and nothing else. */
     private static AnniSnapshot announcedIn(long seconds) {
         long stamp = Instant.now().getEpochSecond() + seconds;
-        return AnniSnapshot.fromJson(
-                JsonParser.parseString(
-                                "{\"event\": {\"stamp_epoch\": "
-                                        + stamp
-                                        + ", \"announced\": true}}")
-                        .getAsJsonObject());
+        return snapshot("{\"event\": {\"stamp_epoch\": " + stamp + ", \"announced\": true}}");
     }
 
     @Test

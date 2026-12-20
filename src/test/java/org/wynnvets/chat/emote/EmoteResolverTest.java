@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.wynnvets.chat.emote.EmojiTableTest.cps;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,14 +32,6 @@ class EmoteResolverTest {
     private static final Style BASE = Style.EMPTY.withColor(ChatFormatting.AQUA);
     private static final FontDescription EMOJI =
             new FontDescription.Resource(Identifier.parse("vetsmod:emoji"));
-
-    private static String cps(int... codePoints) {
-        StringBuilder text = new StringBuilder();
-        for (int cp : codePoints) {
-            text.appendCodePoint(cp);
-        }
-        return text.toString();
-    }
 
     private static MutableComponent line(String body) {
         MutableComponent line = Component.empty();

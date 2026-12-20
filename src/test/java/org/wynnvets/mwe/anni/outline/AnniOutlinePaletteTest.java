@@ -14,10 +14,8 @@ import org.junit.jupiter.api.Test;
  * {@link org.wynnvets.mwe.anni.render.AnniHoverBuilder#roleColor AnniHoverBuilder#roleColor},
  * which delegates here.
  *
- * <p>The palette declares no fields and imports nothing from Wynntils, so it loads in
- * a test. {@link AnniOutlineRegistry}, which reads it, does not: it builds a Wynntils
- * {@code CustomColor} both in {@code <clinit>} and in {@code ownPartyEntry}, and
- * Wynntils is {@code modCompileOnly}, so it is absent at test runtime.</p>
+ * <p>The palette declares no fields and imports nothing from Wynntils, so a test can load it
+ * without running any of Wynntils' initializers.</p>
  */
 class AnniOutlinePaletteTest {
 
@@ -58,14 +56,6 @@ class AnniOutlinePaletteTest {
                 ChatFormatting.GRAY,
                 AnniOutlinePalette.chatFormattingForRole(" TANK "),
                 "no trimming — the switch matches the folded string exactly");
-    }
-
-    @Test
-    void chatFormattingForRole_foldsCase() {
-        assertSame(ChatFormatting.AQUA, AnniOutlinePalette.chatFormattingForRole("tank"));
-        assertSame(ChatFormatting.AQUA, AnniOutlinePalette.chatFormattingForRole("Tank"));
-        assertSame(
-                ChatFormatting.LIGHT_PURPLE, AnniOutlinePalette.chatFormattingForRole("tertiary"));
     }
 
     // ----- Locale independence -----

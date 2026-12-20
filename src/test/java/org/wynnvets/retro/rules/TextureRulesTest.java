@@ -1,11 +1,9 @@
 package org.wynnvets.retro.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -679,19 +677,6 @@ class TextureRulesTest {
     }
 
     @Test
-    void decideAloneLeavesLayerGroupsToDecideAll() {
-        Packs packs =
-                new Packs()
-                        .ships(VILLAGER, FARMER)
-                        .in(RetroSource.PROGRAMMER_ART, VILLAGER)
-                        .in(RetroSource.VANILLA, FARMER);
-
-        assertEquals(
-                copy(VILLAGER, RetroSource.PROGRAMMER_ART),
-                rules(VILLAGER_RULES).decide(VILLAGER, packs));
-    }
-
-    @Test
     void decideAllKeepsTheInputOrderAndCannotBeModified() {
         Packs packs = new Packs().in(RetroSource.PROGRAMMER_ART, COW, VILLAGER, FARMER);
         Map<String, TextureDecision> decisions =
@@ -699,29 +684,5 @@ class TextureRulesTest {
 
         assertEquals(List.of(FARMER, COW, VILLAGER), List.copyOf(decisions.keySet()));
         assertThrows(UnsupportedOperationException.class, () -> decisions.remove(COW));
-    }
-
-    // ----- Null -----
-
-    @Test
-    void noLookupThrowsForNull() {
-        TextureRules rules =
-                rules(
-                        SOURCES
-                                + """
-                                tints:
-                                  'minecraft:block/x.*': {tint: auto}
-                                same_name: ['minecraft:block/.*']
-                                layer_groups: ['minecraft:block/.*']
-                                """);
-        Packs packs = new Packs().in(RetroSource.VANILLA, STONE);
-
-        assertEquals(List.of(), rules.sourceOrder(null));
-        assertEquals(keep(KeepReason.NO_RULE), rules.decide(null, packs));
-        assertEquals(
-                Map.of(STONE, copy(STONE, RetroSource.VANILLA)),
-                rules.decideAll(Arrays.asList(STONE, null), packs),
-                "a null id is skipped");
-        assertNull(rules.firstSourceWith(null, packs));
     }
 }

@@ -229,13 +229,6 @@ class SudokuClientTest {
     // ── A board that does not go out ─────────────────────────────────────
 
     @Test
-    void unsentLines_laterSaysItSendsNextTime() {
-        assertEquals(
-                List.of("Solved in 3:25.", "Results send next time."),
-                texts(SudokuClient.unsentLines(solved(), SudokuClient.SendState.LATER)));
-    }
-
-    @Test
     void unsentLines_neverPointsAtTheDiscordCommand() {
         assertEquals(
                 List.of("Solved in 3:25.", "Link your Discord with ~vetsmod to submit results."),

@@ -10,9 +10,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link VanillaGuiColors}: every colour is opaque ARGB, since {@code GuiGraphicsExtractor}
- * draws nothing for a fill or string whose alpha is 0. The constants are found by reflection, so a colour added
- * later is checked too.
+ * Tests for {@link VanillaGuiColors}: every colour is opaque ARGB, since
+ * {@code GuiGraphicsExtractor} draws nothing for a fill or string whose alpha is 0. The constants
+ * are found by reflection, so a colour added later is checked too.
  */
 class VanillaGuiColorsTest {
 
