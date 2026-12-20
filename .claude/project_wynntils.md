@@ -4,9 +4,9 @@ description: Public API surface of Wynntils that vetsmod depends on — events (
 type: reference
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
-**Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. The 26.4 classes below are in its tag `v5.0.0-beta.1`. Upstream: <https://github.com/Wynntils/Wynntils>.
-**Version used by vetsmod:** the `26.4` branch compiles against `v5.0.0-beta.1-fabric` from Modrinth, the first build for 26.4, and runs with any later one (`*` in `fabric.mod.json`; see vetsmod's CLAUDE.md, "Versions on 26.4"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
-**Platform:** Architectury, LGPL v3.0. 4.x: Fabric + NeoForge, MC 1.21.11, Java 21. 5.0.0-beta.1: Fabric only (NeoForge support is dropped for now), MC 26.4, Java 25.
+**Repo:** sibling clone at `../Wynntils/` (on `main`) — read-only reference, not edited. The 26.4 classes below are in its tag `v5.0.0-beta.4`. Upstream: <https://github.com/Wynntils/Wynntils>.
+**Version used by vetsmod:** the `26.4` branch compiles against `v5.0.0-beta.4-fabric` from Modrinth, the first build that allows 26.4.1, and runs with any build for 26.4 (`*` in `fabric.mod.json`; see vetsmod's CLAUDE.md, "Versions on 26.4"). The 4.1.4 floor and 4.1.17 compile target named below are the `1.21.11` branch's.
+**Platform:** Architectury, LGPL v3.0. 4.x: Fabric + NeoForge, MC 1.21.11, Java 21. 5.0.0 betas: Fabric only (NeoForge support is dropped for now), MC 26.4 (26.4.1 too from beta.4), Java 25.
 
 ## Component types (4)
 
@@ -209,7 +209,7 @@ exists at Wynntils 4.1.4 (the `1.21.11` branch's floor; the first build for this
 member with no helper keeps a `McUtils.mc()` local and reads every field from it. Never call `McUtils` from a
 static initializer or a static field.
 
-The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.1:
+The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.4:
 
 - `mc(): Minecraft`
 - `player(): LocalPlayer` (`mc().player`)

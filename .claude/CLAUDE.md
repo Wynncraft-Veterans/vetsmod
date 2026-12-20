@@ -4,8 +4,8 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 ## Key facts
 
-- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4 on this branch (`26.4`); `1.21.11` is the release branch | **Java:** 25
-- **Wynntils dependency:** compiled against `v5.0.0-beta.1-fabric` from Modrinth (`compileOnly`, plus `localRuntime` for dev runs), but not tied to it: any Wynntils for 26.4 should work. See [Versions on 26.4](#versions-on-264).
+- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4.x on this branch (`26.4`), compiled against 26.4.1; `1.21.11` is the release branch | **Java:** 25
+- **Wynntils dependency:** compiled against `v5.0.0-beta.4-fabric` from Modrinth (`compileOnly`, plus `localRuntime` for dev runs), but not tied to it: any Wynntils for 26.4 should work. See [Versions on 26.4](#versions-on-264).
 - Most client code lives under `src/client/`. `src/main/` holds a tiny server stub plus `org.wynnvets.logging.VetsLogger` (shared by both sides), and the client assets, which sit there so they resolve from the main source set: the mod icon, the laurel sheet, and the retro pack's own models and textures under `models/{item,block}/retro` and `textures/{item,block}/retro`. Art that only retro's rules draw (the Vanilla Tweaks art) sits outside `assets/`, under `src/client/resources/retro/`, so Fabric never loads it as a pack. The jar holds no panoramas: vetsmod's two main-menu panoramas (Old Detlas for retro, Vetlas for `/wv extras panorama`, 12 PNGs, about 10.3 MB) are hosted on i.wynnvets.org and downloaded only when wanted, into `vetsmod/panoramas/<set>/<hash>/` in the game folder, each face checked against a pinned size and SHA-256; the jar is about 1.8 MB.
 - JUnit 5 harness under `src/test/java/`. Run via `./gradlew test` (also runs with `./gradlew build`). This bullet is the single owner of how the harness works — no other doc restates it, and none of them carries a file count. The rules:
   - **Not gated on imports.** `build.gradle` deliberately puts the client compile classpath on the test source set, so tests build real `Component`/`Style`/`HoverEvent` objects. There is no rule against a subject importing `net.minecraft`.
@@ -18,11 +18,13 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 Anything made for 26.4 will probably work, so `fabric.mod.json` leaves the gating to Minecraft. `~26.4` takes every 26.4.x, and Wynntils and Fabric API are `*`, since a build of either that runs on 26.4 is already from the right series. Fabric Loader and Java are the lowest that work: Loader 0.20.0 is what Fabric API's 26.4 builds ask for, and Java 25 is what Minecraft asks for.
 
+**vetsmod targets what Wynntils targets.** The Minecraft and Fabric API versions in `gradle.properties` are the ones in the compiled Wynntils tag's `gradle.properties` (`minecraft_version`, `fabric_version`), and vetsmod should run on every Minecraft that tag accepts (`fabric_minecraft_version_range`), unless that is non-trivial. At `v5.0.0-beta.4` that is Minecraft 26.4.1 and Fabric API 0.169.5+26.4.1, accepting 26.4 and 26.4.1; `~26.4` covers both. When the accepted range has more than one version, build against each before calling it supported: `./gradlew build -x deployToPrism -Pminecraft_version=26.4 -Pfabric_api_version=0.169.4+26.4` checks the older one (Fabric API's own build for that Minecraft).
+
 The Wynntils version in `build.gradle` is only what vetsmod compiles against. A new Wynntils build needs no change there; raise it only for something vetsmod needs, since players may still run an older build. When raising it, or when a new build misbehaves, diff its tag against the compiled one for the APIs listed in [project_wynntils.md](project_wynntils.md), and run the laurels' [bump-time check](vetsmod_laurels.md#6-bump-time-check). Look for events Wynntils no longer posts as well as changed signatures: those still compile. When Minecraft moves, re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)).
 
 Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` copied from before this branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` now does, and point it at a 26.4 instance, never at a 1.21.11 one.
 
-**Wynntils' own commands do not work beside vetsmod on 5.0.0-beta.1.** Fabric API refuses the argument types Wynntils registers them with, so `/wynntils`, `/compass` and the rest are missing, and the log shows `Invalid argument type: string()` at each login and each tab-completion rebuild (`CommandCompletionSync` is in the trace because it asks for the rebuild). `/wv` is unaffected. It is Wynntils' bug, met by everyone who has Fabric API, which vetsmod requires; Wynntils fixed it after the beta ([#4450](https://github.com/Wynntils/Wynntils/pull/4450)).
+**Wynntils' own commands do not work beside vetsmod on 5.0.0-beta.1.** Fabric API refuses the argument types Wynntils registers them with, so `/wynntils`, `/compass` and the rest are missing, and the log shows `Invalid argument type: string()` at each login and each tab-completion rebuild (`CommandCompletionSync` is in the trace because it asks for the rebuild). `/wv` is unaffected. It is Wynntils' bug, met by everyone who has Fabric API, which vetsmod requires; Wynntils fixed it in 5.0.0-beta.2 ([#4450](https://github.com/Wynntils/Wynntils/pull/4450)).
 
 **Before vetsmod releases for 26.4:**
 
@@ -37,7 +39,7 @@ The six repos in this workspace make up one auth/chat ecosystem (the seventh sib
 - `../auth-stack` — Fork of [PicoLimbo](https://github.com/Quozul/PicoLimbo) at `verify.wynnvets.org:25565`. Forwards every chat line on its mini-server to dazebot's `/api/auth/{uuid}/{msg}` for the link-code consumption flow (separate from vetsmod auth — handles the Discord↔Minecraft account *link*, not the vetsmod *unlock*).
 - `../vets-anni` — Annihilation-event app at `anni.wynnvets.org` (FastAPI web board + **fishbot**). Owns RSVP, party/role assignment and the MWE snapshots temporary-server polls and pushes to vetsmod over the `anni_*` frames; vetsmod pulls them (`anni_query`) and also receives the `anni_state` push once its outbound socket is authenticated, which it is only for a confirmed member tier ([vetsmod_networking.md](vetsmod_networking.md) §1). See [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md).
 - `../vets-deploy` — Docker stack definitions + ops docs for the VPS at `timasca.wynnvets.org`. Where the five above actually run.
-- `../Wynntils` — Read-only reference copy of the Wynntils mod source, on `main`. This branch compiles against its tag `v5.0.0-beta.1`, so read that tag. Do not edit.
+- `../Wynntils` — Read-only reference copy of the Wynntils mod source, on `main`. This branch compiles against its tag `v5.0.0-beta.4`, so read that tag. Do not edit.
 
 ## Discord bots in this workspace — command prefixes
 
