@@ -7,14 +7,14 @@ import net.minecraft.network.chat.MutableComponent;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.emote.EmojiTable;
 import org.wynnvets.chat.emote.EmoteFormatter;
-import org.wynnvets.extras.emotes.ExtrasEmotes;
+import org.wynnvets.chat.emote.EmoteGate;
 
 /**
  * {@code /wv debug trigger emotesDump}: the emotes' state, for whoever edits {@code emotes.tsv}.
- * It prints whether {@code /wv extras emotes} is on and whether its gate passes now, how many
- * rows each table loaded, by how they draw, and every vetscord emote with its glyph, names and
- * codepoint. It reads only the loaded table ({@link EmojiTable#get()}, which never throws), so
- * it has nothing to fail on while the egg is off.
+ * It prints whether {@code showEmotes} is on and whether its gate passes now, how many rows each
+ * table loaded, by how they draw, and every vetscord emote with its glyph, names and codepoint.
+ * It reads only the loaded table ({@link EmojiTable#get()}, which never throws), so it has
+ * nothing to fail on while emotes are off.
  */
 public final class EmoteDebugCommands {
 
@@ -63,12 +63,12 @@ public final class EmoteDebugCommands {
         MutableComponent msg = Component.empty();
         msg.append(line(ChatFormatting.GOLD, "Emotes: "));
         msg.append(
-                ExtrasEmotes.isOn()
+                EmoteGate.isOn()
                         ? line(ChatFormatting.GREEN, "on")
                         : line(ChatFormatting.GRAY, "off"));
         msg.append(line(ChatFormatting.GRAY, "\nDrawn in vets chat now: "));
         msg.append(
-                ExtrasEmotes.applies()
+                EmoteGate.applies()
                         ? line(ChatFormatting.GREEN, "yes")
                         : line(ChatFormatting.GRAY, "no"));
         msg.append(

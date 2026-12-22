@@ -1,16 +1,15 @@
 ---
 name: vetsmod Emotes
-description: Emoji and Discord :shortcodes: drawn in Noto Emoji in vets chat by /wv extras emotes — scope, precedence over Wynncraft and under wynnmod, fonts and metrics, the tables, adding a custom emote, and rebuilding the emoji sheets
+description: Emoji and Discord :shortcodes: drawn in Noto Emoji in vets chat (showEmotes, on by default) — scope, precedence over Wynncraft and under wynnmod, fonts and metrics, the tables, adding a custom emote, and rebuilding the emoji sheets
 type: project
 ---
 # vetsmod Emotes
 
-`/wv extras emotes on` makes vets chat draw emoji, and the `:shortcodes:` Discord knows, in Noto Emoji Bold, where it would otherwise draw them in Minecraft's Unifont fallback or leave a shortcode as text. vetscord's own custom emotes come the same way, by name. It is off by default, anyone can turn it on, from Wynncraft, where `/wv` is, and it changes only the lines [below](#scope-and-gate), only while the mod is unlocked. Nothing about the wire changes: the chat input stays plain text, and what vetsmod sends and receives is what it was.
+Vets chat draws emoji, and the `:shortcodes:` Discord knows, in Noto Emoji Bold, where it would otherwise draw them in Minecraft's Unifont fallback or leave a shortcode as text. vetscord's own custom emotes come the same way, by name. It is on by default, and it changes only the lines [below](#scope-and-gate), only while the mod is unlocked. Nothing about the wire changes: the chat input stays plain text, and what vetsmod sends and receives is what it was.
 
 | Piece | Where |
 |---|---|
-| Command | [`EmotesCommand`](../src/client/java/org/wynnvets/extras/emotes/EmotesCommand.java) |
-| Setting and gate | [`ExtrasEmotes`](../src/client/java/org/wynnvets/extras/emotes/ExtrasEmotes.java) |
+| Setting and gate | [`EmoteGate`](../src/client/java/org/wynnvets/chat/emote/EmoteGate.java) |
 | The two tables, one parser and lookup | [`EmojiTable`](../src/client/java/org/wynnvets/chat/emote/EmojiTable.java), over `src/client/resources/emoji.tsv` and `emotes.tsv` |
 | The only matcher | [`EmoteScanner`](../src/client/java/org/wynnvets/chat/emote/EmoteScanner.java) |
 | Spans and pending segments | [`EmoteFormatter`](../src/client/java/org/wynnvets/chat/emote/EmoteFormatter.java) |
@@ -20,13 +19,13 @@ type: project
 | Debug | `/wv debug trigger emotesDump`, [`EmoteDebugCommands`](../src/client/java/org/wynnvets/debug/emotes/EmoteDebugCommands.java) |
 | The Discord side | temporary-server, `app/parsers/emoji.py` and `discord_emoji.tsv` ([server_discord_bot.md](server_discord_bot.md) §4, §8) |
 
-## Command and setting
+## Setting
 
-`extrasEmotes` ([vetsmod_config.md](vetsmod_config.md) §1) is read as each line is built, so a change needs no reload and lines already in chat stay as they were drawn.
+`showEmotes` ([vetsmod_config.md](vetsmod_config.md) §2), set with `/wv config showEmotes <default|true|false>`, is read as each line is built, so a change needs no reload and lines already in chat stay as they were drawn. It is a new key rather than a new default for `extrasEmotes`, the key of the easter egg it was: every saved `config.json` holds that key's old `false`, which would have kept emotes off on every existing install.
 
 ## Scope and gate
 
-Every call site asks one gate, `ExtrasEmotes.applies()`: the egg is on and the mod is unlocked (the Returners in-game guild, or waitlist or honourary auth). A player who is not a member sees no change. The lines it covers are the vets-scoped ones:
+Every call site asks one gate, `EmoteGate.applies()`: `showEmotes` is on and the mod is unlocked (the Returners in-game guild, or waitlist or honourary auth). A player who is not a member sees no change. The lines it covers are the vets-scoped ones:
 
 - native Returners guild chat, rebuilt by `ServerGuildChatRewriter` (a remapped rank, a supporter's glint) or by `GuildEmoteRewriter` (every other guild line with an emote: a Recruit's, an unknown rank's, glints off, the player's own `/g` echo, a line with a spoiler);
 - the WS guild, queue, waitlist, honourary and bridge lines, and the `/wg` and queue echoes, which also draw a Unicode emoji in the sender's name, but never a `:name:`;

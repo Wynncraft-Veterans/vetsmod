@@ -9,13 +9,13 @@ import org.wynnvets.chat.GuildLineBody;
 import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.Prepend;
 import org.wynnvets.chat.emote.EmoteFormatter;
-import org.wynnvets.extras.emotes.ExtrasEmotes;
+import org.wynnvets.chat.emote.EmoteGate;
 import org.wynnvets.guild.GuildStateManager;
 
 /**
- * Draws the emotes of {@code /wv extras emotes} in a line of VETS' guild chat that
- * {@link ServerGuildChatRewriter} left as the server sent it: a Recruit's, an unknown rank's, a
- * supporter's while glints are off, the player's own {@code /g} echo, and a line with a spoiler.
+ * Draws the emotes in a line of VETS' guild chat that {@link ServerGuildChatRewriter} left as the
+ * server sent it: a Recruit's, an unknown rank's, a supporter's while glints are off, the player's
+ * own {@code /g} echo, and a line with a spoiler.
  *
  * <p>The header is kept fragment by fragment, so the name keeps its nick hover and Wynntils still
  * reads the line as guild chat. The body is rebuilt ({@link GuildLineBody}) with interactive
@@ -38,7 +38,7 @@ public final class GuildEmoteRewriter {
      * @return {@code true} if rewritten (caller should cancel the original)
      */
     public static boolean tryRewrite(Component component, String messageString) {
-        if (!ExtrasEmotes.applies() || !GuildStateManager.isVetsGuildChat()) return false;
+        if (!EmoteGate.applies() || !GuildStateManager.isVetsGuildChat()) return false;
         GuildChatLine.ServerParsed parsed = GuildChatLine.parseServerLine(messageString);
         if (parsed == null) return false;
         int bodyStart = parsed.bodyCharStart();

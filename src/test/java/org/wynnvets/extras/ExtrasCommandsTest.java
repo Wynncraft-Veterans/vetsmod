@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The {@code /wv extras} tree from {@link ExtrasCommands#buildCommandTree()}: that every node,
- * {@code extras}, {@code sudoku}, {@code panorama} and {@code emotes} and their {@code on} and
- * {@code off}, runs when typed bare, and that no {@code requires} gates any of them.
+ * {@code extras}, {@code sudoku}, {@code panorama} and its {@code on} and {@code off}, runs when
+ * typed bare, and that no {@code requires} gates any of them.
  *
  * <p>A node with no command of its own makes brigadier report an unknown command, and Fabric
  * forwards such a client command to the server, so a bare {@code /wv extras} would leave the
@@ -56,30 +56,15 @@ class ExtrasCommandsTest {
     }
 
     @Test
-    void theEmotesAndTheirOnAndOffRunWhenTypedBare() {
-        CommandNode<FabricClientCommandSource> emotes = extras().getChild("emotes");
-
-        assertNotNull(emotes, "extras has an emotes child");
-        assertNotNull(emotes.getCommand(), "a bare emotes says whether they are on");
-        assertEquals(List.of("on", "off"), names(emotes));
-        for (String leaf : List.of("on", "off")) {
-            assertNotNull(emotes.getChild(leaf).getCommand(), leaf);
-            assertEquals(List.of(), names(emotes.getChild(leaf)), leaf);
-        }
-    }
-
-    @Test
     void everyoneCanPlay_soNothingGatesTheTree() {
         LiteralCommandNode<FabricClientCommandSource> extras = extras();
+        CommandNode<FabricClientCommandSource> panorama = extras.getChild("panorama");
 
         assertTrue(extras.getRequirement().test(null), "extras");
         assertTrue(extras.getChild("sudoku").getRequirement().test(null), "sudoku");
-        for (String toggle : List.of("panorama", "emotes")) {
-            CommandNode<FabricClientCommandSource> node = extras.getChild(toggle);
-            assertTrue(node.getRequirement().test(null), toggle);
-            for (String leaf : List.of("on", "off")) {
-                assertTrue(node.getChild(leaf).getRequirement().test(null), toggle + " " + leaf);
-            }
+        assertTrue(panorama.getRequirement().test(null), "panorama");
+        for (String leaf : List.of("on", "off")) {
+            assertTrue(panorama.getChild(leaf).getRequirement().test(null), leaf);
         }
     }
 }

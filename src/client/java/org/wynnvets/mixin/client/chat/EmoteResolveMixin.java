@@ -11,7 +11,7 @@ import org.wynnvets.chat.emote.EmoteResolver;
 import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
- * Resolves the pending {@code :name:} segments of {@code /wv extras emotes} as each line is added
+ * Resolves the pending {@code :name:} segments of vets chat's emotes as each line is added
  * to a chat component ({@link EmoteResolver}).
  *
  * <p>The hook is the {@code GuiMessage} the private
@@ -24,7 +24,8 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * Chat Tabs components.</p>
  *
  * <p>Until a pending segment has been built ({@link EmoteFormatter#emittedAny()}) no line can hold
- * one, so a player who has never turned emotes on pays one read per line.</p>
+ * one, so while {@code showEmotes} is off, and until vets chat first holds a {@code :name:}
+ * emote, each line costs one read.</p>
  */
 @Mixin(ChatComponent.class)
 public class EmoteResolveMixin {

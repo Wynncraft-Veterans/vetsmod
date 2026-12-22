@@ -41,9 +41,8 @@ Longs default to 0, strings to empty, and booleans to `false` except `vetsAutome
 | `retroWynntilsSnapshot` | string | The player's own values of the Wynntils settings retro has switched, as a JSON array, so a crash with retro on can't lose them. [vetsmod_retro.md](vetsmod_retro.md) §7 |
 | `sudokuProgress` | string | The `/wv extras sudoku` board, as a JSON object. [vetsmod_extras.md](vetsmod_extras.md) has its shape |
 | `extrasPanorama` | bool | Whether `/wv extras panorama` is on |
-| `extrasEmotes` | bool | Whether `/wv extras emotes` is on |
 
-The two `extras` keys are easter eggs, left out of `/wv config` so that it doesn't reveal them ([vetsmod_extras.md](vetsmod_extras.md)).
+`extrasPanorama` is an easter egg's, left out of `/wv config` so that it doesn't reveal it ([vetsmod_extras.md](vetsmod_extras.md)).
 
 ## 2. User-facing keys (USER_CONFIG_KEYS array, settable via /wv config)
 
@@ -72,6 +71,7 @@ The two `extras` keys are easter eggs, left out of `/wv config` so that it doesn
 | `printSuccessfulAuth` | true | Shows `Authentication verified` once. Showing it sets the key to `false`, and an authentication failure the player is told about sets it back to `true`, so reconnects stay quiet until something has gone wrong. The reply to `/unlock` shows even while the key is `false` |
 | `showSupporterGlints` | true | The animated supporter glint on nametags, chat pills and `/wv list` names |
 | `colorBlindMode` | false | Wider brightness steps in the glint, for colour-blind players |
+| `showEmotes` | true | Draws emoji and Discord `:shortcodes:` in vets chat in Noto Emoji, while the mod is unlocked ([vetsmod_emotes.md](vetsmod_emotes.md)) |
 | `moreReliableGuildCheck` | true | Runs `/gu stats` about 5 s after a world join, instead of relying on Wynntils' guild scan alone |
 
 [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md) has when each `vetsAnni*` feature is active, and [project_legacy_items.md](project_legacy_items.md) has the legacy item rules.

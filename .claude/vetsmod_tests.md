@@ -349,15 +349,7 @@ Subject: [`NoAspectsFilter`](../src/client/java/org/wynnvets/distribute/recipien
 
 Subject: [`ExtrasCommands`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java)
 
-Pins that every node of `/wv extras` (`extras`, `sudoku`, `panorama` and `emotes`, and the `on` and `off` under the last two) runs when typed bare, and that no `requires` gates any of them. A node with no command of its own makes Brigadier report an unknown command, and Fabric forwards such a client command to the server, so a bare `/wv extras` would leave the client instead of printing its usage line. Several `/wv` subtrees are gated on the player's guild standing; this one is open to everyone. Not covered: running the commands, since an answer goes through Wynntils' chat.
-
-## `org.wynnvets.extras.emotes`
-
-### `EmotesCommandTest`
-
-Subject: [`EmotesCommand`](../src/client/java/org/wynnvets/extras/emotes/EmotesCommand.java)
-
-Pins the text and colour of the reply to `/wv extras emotes on` and `off`, `EmotesCommand.line(on)`. The tree is `ExtrasCommandsTest`'s. Not covered: running the command, which writes the stored setting and answers through Wynntils' chat.
+Pins that every node of `/wv extras` (`extras`, `sudoku`, `panorama`, and the `on` and `off` under the last) runs when typed bare, and that no `requires` gates any of them. A node with no command of its own makes Brigadier report an unknown command, and Fabric forwards such a client command to the server, so a bare `/wv extras` would leave the client instead of printing its usage line. Several `/wv` subtrees are gated on the player's guild standing; this one is open to everyone. Not covered: running the commands, since an answer goes through Wynntils' chat.
 
 ## `org.wynnvets.extras.panorama`
 

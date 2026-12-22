@@ -10,7 +10,7 @@ vetsmod reads each system message as it reaches the chat HUD, hides the answers 
 
 ## 1. High-level flow
 
-**Incoming (server → client):** `ChatComponent.addServerSystemMessage` or `addClientSystemMessage` → `ChatLogMixin` (§2) → vanilla, unless a suppression or a rewriter cancelled the line. As vanilla stores it (`ChatComponent.addMessage`), `EmoteResolveMixin` turns any pending `:name:` segment of `/wv extras emotes` into its glyph (§11). Player chat and disguised chat go to `addPlayerMessage`, which is not hooked: Wynncraft sends its chat as system messages.
+**Incoming (server → client):** `ChatComponent.addServerSystemMessage` or `addClientSystemMessage` → `ChatLogMixin` (§2) → vanilla, unless a suppression or a rewriter cancelled the line. As vanilla stores it (`ChatComponent.addMessage`), `EmoteResolveMixin` turns any pending `:name:` segment of an emote into its glyph (§11). Player chat and disguised chat go to `addPlayerMessage`, which is not hooked: Wynncraft sends its chat as system messages.
 
 **Outbound (user → server):** `ClientPacketListener.sendCommand()` → `GuildChatCommandMixin` HEAD → `GuildChatDispatcher.intercept()` for the prefixes in [vetsmod_commands.md](vetsmod_commands.md) §2's table, `/g`, `/wg` and `/v` among them. `/msg` is not among them.
 
@@ -186,7 +186,7 @@ Wraps each new chat line so its marker colours draw as a moving gradient. [vetsm
 | `chat/prefix` | Guild badge, alerts, block markers | `\uDAFF\uDFFC` (guild badge) |
 | `banner/pill` | Server-rendered rank pills | background (aqua) + foreground (dark) composite |
 | Spoiler PUA | Encoded spoilers | `\uF600`/`\uF601` delimiters, `\uF602–\uF700` content |
-| `vetsmod:emoji` | Unicode emoji in vets lines, with `/wv extras emotes` on | Noto Emoji Bold bitmaps: a single emoji draws as its own codepoints, any other sequence as one stand-in in `U+F000–F3FF`. Falls back to `minecraft:include/unifont` ([vetsmod_emotes.md](vetsmod_emotes.md)) |
+| `vetsmod:emoji` | Unicode emoji in vets lines, with `showEmotes` on | Noto Emoji Bold bitmaps: a single emoji draws as its own codepoints, any other sequence as one stand-in in `U+F000–F3FF`. Falls back to `minecraft:include/unifont` ([vetsmod_emotes.md](vetsmod_emotes.md)) |
 | `vetsmod:emote` | vetscord emotes | One codepoint each in `U+F400–F5FF`, no fallback. The font file does not exist until the first custom emote is added |
 | `vetsmod:emote_pending` | A known `:name:` token until `EmoteResolver` runs | The token's text plus `U+2060`, drawn as plain `minecraft:default` text with the joiner at zero width |
 
@@ -232,7 +232,7 @@ Rank-letter glyphs aren't `chat/prefix`: vetsmod's own pills render in the defau
 - `PRINT_BRIDGE_MESSAGES` — display of all WebSocket-relayed chat, not only bridge; server-pushed `warning` frames bypass it (default true)
 - `SHOW_SUPPORTER_GLINTS` — enable animated gradient pill (default true)
 - `HANDLE_SPOILERS` — tri-state: null=default(on)/true/false
-- `EXTRAS_EMOTES` — set by `/wv extras emotes`, not `/wv config` (default false). Every call site asks `ExtrasEmotes.applies()`, which also needs `GuildStateManager.isUnlocked()`, as it builds the line, so a toggle needs no reload and lines already in chat keep how they were drawn. The call sites:
+- `SHOW_EMOTES` — emoji and `:shortcodes:` drawn in Noto Emoji in vets lines (default true). Every call site asks `EmoteGate.applies()`, which also needs `GuildStateManager.isUnlocked()`, as it builds the line, so a toggle needs no reload and lines already in chat keep how they were drawn. The call sites:
   - `ChatUtils`' `sendGuildChatMessage`, `sendHonouraryChatMessage` and `sendGuildChatMessageRed`;
   - `StaffGuildAlertRewriter`, for a native line only in VETS' own guild chat (`isVetsGuildChat()`);
   - `ServerGuildChatRewriter` and `GuildEmoteRewriter`, for a line `ChatChannels.isGuild` says is guild chat.

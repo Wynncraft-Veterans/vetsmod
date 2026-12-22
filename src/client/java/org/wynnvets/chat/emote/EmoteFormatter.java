@@ -13,8 +13,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Draws the emotes in a run of chat text, for the lines vetsmod builds. Whether a line gets them
- * is its caller's decision ({@link org.wynnvets.extras.emotes.ExtrasEmotes#applies()
- * ExtrasEmotes.applies()} on a vets line); nothing here reads a setting.
+ * is its caller's decision ({@link EmoteGate#applies()} on a vets line); nothing here reads a
+ * setting.
  *
  * <p>Each match ({@link EmoteScanner}) becomes a span in the line's own style, so it takes the
  * line's colour:</p>

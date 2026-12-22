@@ -19,7 +19,7 @@ import org.wynnvets.chat.NickResolver;
 import org.wynnvets.chat.PillCodec;
 import org.wynnvets.chat.Prepend;
 import org.wynnvets.chat.RankDisplayMap;
-import org.wynnvets.extras.emotes.ExtrasEmotes;
+import org.wynnvets.chat.emote.EmoteGate;
 import org.wynnvets.fetcher.polling.SupportersPoller;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
@@ -112,7 +112,7 @@ public final class ServerGuildChatRewriter {
         }
 
         // The line is VETS' own (checked above); its body gets emotes only if it is guild chat.
-        boolean emotes = ExtrasEmotes.applies() && ChatChannels.isGuild(component);
+        boolean emotes = EmoteGate.applies() && ChatChannels.isGuild(component);
         MutableComponent messageBody =
                 GuildLineBody.extract(
                         component, parsed.bodyCharStart(), ChatUtils.RANK_STYLE, emotes);

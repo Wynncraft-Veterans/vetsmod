@@ -21,6 +21,7 @@ Vetsmod is a client-side Fabric mod for [Wynncraft](https://wynncraft.com), made
 Returners members, waitlisted players and honourary members. Get a key first ([Unlocking](#unlocking)).
 
 - **Chat bridge**: guild chat and the community's Discord in one place. Waitlisted players without a guild talk in it with `/g`, and honourary members with `/wg`.
+- **Emoji**: emoji in community chat, and the Discord names for them between colons, draw as Noto Emoji. `/wv config showEmotes false` turns them off.
 - **Who is on**: `/wv list` shows who in the community is online, `/wv list xp` and `/wv list graids` rank the guild, and `/wv staff` shows the stewards online.
 - **Annihilation planning**: `/wv anni` adds your role, party and RSVP, and `/wv anni <silent|passive|aggressive>` sets how much help you get during one.
 - **Laurels**: above the nametags of the top three in each guild ranking.
@@ -56,7 +57,7 @@ vetsmod downloads screenshots of Old Detlas and Vetlas for the main menu from i.
 
 Noto Emoji: https://github.com/googlefonts/noto-emoji
 
-`/wv extras emotes` draws emoji from sheets rasterised from Google's Noto Emoji, which is licensed under the SIL Open Font License 1.1. The sheets are a modified version of the font, and the licence ships with them in the jar. See [credits.txt](src/client/resources/retro/credits.txt) for the notice.
+Vets chat draws emoji from sheets rasterised from Google's Noto Emoji, which is licensed under the SIL Open Font License 1.1. The sheets are a modified version of the font, and the licence ships with them in the jar. See [credits.txt](src/client/resources/retro/credits.txt) for the notice.
 
 discord_emoji: https://github.com/xCykrix/discord_emoji
 

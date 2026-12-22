@@ -1,11 +1,11 @@
 ---
 name: vetsmod Extras
-description: /wv extras, the unlisted easter eggs — the daily sudoku in a Wynntils book, the Vetlas main-menu panorama and the Noto Emoji emotes in vets chat (vetsmod_emotes.md), with the recipe for new panorama faces
+description: /wv extras, the unlisted easter eggs — the daily sudoku in a Wynntils book and the Vetlas main-menu panorama, with the recipe for new panorama faces
 type: project
 ---
 # vetsmod Extras
 
-`/wv extras` holds the easter eggs, each a subsystem of its own in a sub-package of [`org.wynnvets.extras`](../src/client/java/org/wynnvets/extras/): the daily sudoku (`extras.sudoku`), the Vetlas panorama behind the main menu (`extras.panorama`) and the emotes in vets chat (`extras.emotes`, whose table and drawing are in `chat.emote`; [vetsmod_emotes.md](vetsmod_emotes.md) has them). Nothing gates the commands, every node runs when typed bare, so none goes to the server, and `/wv help` never lists them. [vetsmod_commands.md](vetsmod_commands.md) has each command and its reply.
+`/wv extras` holds the easter eggs, each a subsystem of its own in a sub-package of [`org.wynnvets.extras`](../src/client/java/org/wynnvets/extras/): the daily sudoku (`extras.sudoku`) and the Vetlas panorama behind the main menu (`extras.panorama`). Nothing gates the commands, every node runs when typed bare, so none goes to the server, and `/wv help` never lists them. [vetsmod_commands.md](vetsmod_commands.md) has each command and its reply.
 
 ## The daily sudoku
 

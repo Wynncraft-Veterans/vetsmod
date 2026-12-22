@@ -10,7 +10,7 @@ import org.wynnvets.chat.ChatChannels;
 import org.wynnvets.chat.GuildChatLine;
 import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.MessageBodyFormatter;
-import org.wynnvets.extras.emotes.ExtrasEmotes;
+import org.wynnvets.chat.emote.EmoteGate;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.guild.GuildStateManager;
 
@@ -81,7 +81,7 @@ public final class StaffGuildAlertRewriter {
                         .append(Component.literal(": ").setStyle(bodyStyle))
                         .append(
                                 MessageBodyFormatter.formatMessageBody(
-                                        alertMessage, bodyStyle, ExtrasEmotes.applies()));
+                                        alertMessage, bodyStyle, EmoteGate.applies()));
 
         LocalChatDispatch.dispatchToChat(body, SHOUT_PREFIX_STYLE);
         return true;
@@ -113,7 +113,7 @@ public final class StaffGuildAlertRewriter {
 
         Style bodyStyle = boldBody ? ALERT_BODY_BOLD_STYLE : ALERT_BODY_STYLE;
         // Any guild's staff can alert their own guild: only an alert in VETS' gets emotes.
-        boolean emotes = ExtrasEmotes.applies() && GuildStateManager.isVetsGuildChat();
+        boolean emotes = EmoteGate.applies() && GuildStateManager.isVetsGuildChat();
 
         MutableComponent body =
                 Component.empty()

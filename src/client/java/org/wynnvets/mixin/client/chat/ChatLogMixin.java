@@ -136,8 +136,8 @@ public class ChatLogMixin {
             return;
         }
 
-        // Draw the emotes of the remaining VETS guild chat lines, while /wv extras emotes
-        // applies; their spoilers are decoded with the body, as ServerGuildChatRewriter does.
+        // Draw the emotes of the remaining VETS guild chat lines, while EmoteGate.applies();
+        // their spoilers are decoded with the body, as ServerGuildChatRewriter does.
         if (GuildEmoteRewriter.tryRewrite(message, messageString)) {
             ci.cancel();
             return;

@@ -23,7 +23,7 @@ another doc owns a command's behaviour, its entry links there.
 | `/wv distribute` | [`DistributeCommands`](../src/client/java/org/wynnvets/distribute/DistributeCommands.java) |
 | `/wv laurels` | [`LaurelCommands`](../src/client/java/org/wynnvets/laurels/LaurelCommands.java) |
 | `/wv retro` | [`RetroCommands`](../src/client/java/org/wynnvets/retro/RetroCommands.java) |
-| `/wv extras` | [`ExtrasCommands`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java), which mounts [`SudokuCommand`](../src/client/java/org/wynnvets/extras/sudoku/SudokuCommand.java), [`PanoramaCommand`](../src/client/java/org/wynnvets/extras/panorama/PanoramaCommand.java) and [`EmotesCommand`](../src/client/java/org/wynnvets/extras/emotes/EmotesCommand.java) |
+| `/wv extras` | [`ExtrasCommands`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java), which mounts [`SudokuCommand`](../src/client/java/org/wynnvets/extras/sudoku/SudokuCommand.java) and [`PanoramaCommand`](../src/client/java/org/wynnvets/extras/panorama/PanoramaCommand.java) |
 
 Fabric asks for the tree at every login, with a new dispatcher, and `VetsmodClient` adds it only on
 Wynncraft. `CommandRegistryTest` builds the whole of it, so a throw anywhere in it, debug subtrees included,
@@ -187,7 +187,6 @@ The trigger leaves:
 - `retroDump` — retro's setting, whether its pack is drawn now, why it stopped if it did, the parts that are off
   and the Wynntils settings it switched.
 - `emotesDump` — whether emotes are on and drawn now, the row counts of their tables and every vetscord emote.
-  It is left off `/wv help debug trigger`, as `/wv extras` is unlisted.
 
 **The anni debug harness** has the literals `snapshot`, `guess`, `external`, `time`, `zone`, `flash`, `mode`,
 `scrollspot`, `alert`, `rsvp` and `registry`, which [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md) §Debug harness
@@ -227,7 +226,6 @@ Nothing gates these, and `/wv help` does not list them. [vetsmod_extras.md](vets
 |---|---|---|---|
 | `/wv extras sudoku` | `SudokuCommand.run` | Opens the day's puzzle | a `sudoku_submit` frame for a result still unsent; `sudokuProgress` |
 | `/wv extras panorama [on\|off]` | `PanoramaCommand` → `ExtrasPanorama.setOn` | Turns the Vetlas panorama behind the main menu on or off, and says whether it shows | `extrasPanorama`; `on` downloads the faces from i.wynnvets.org when they are missing |
-| `/wv extras emotes [on\|off]` | `EmotesCommand` → `ExtrasEmotes.setOn` | Turns emotes in vets chat on or off, and says which | `extrasEmotes` |
 
 ### `/wv retro`
 

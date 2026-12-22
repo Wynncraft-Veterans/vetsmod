@@ -101,14 +101,6 @@ public final class VetsConfigKeys {
      */
     public static final String EXTRAS_PANORAMA = "extrasPanorama";
 
-    // ── The emotes easter egg ────────────────────────────────────────────
-
-    /**
-     * Whether {@code /wv extras emotes} is on. Left out of {@code /wv config} so that the easter
-     * egg stays unlisted.
-     */
-    public static final String EXTRAS_EMOTES = "extrasEmotes";
-
     // ── User-facing configuration keys (toggled via /wv config) ─────────────
     // The internal anni keys sit among these, beside the settings they belong to.
 
@@ -267,6 +259,12 @@ public final class VetsConfigKeys {
      * {@code null} means on.
      */
     public static final String HANDLE_SPOILERS = "handleSpoilers";
+
+    /**
+     * Whether emoji and Discord {@code :shortcodes:} in vets chat draw in Noto Emoji, for an
+     * unlocked player ({@link org.wynnvets.chat.emote.EmoteGate EmoteGate}). On by default.
+     */
+    public static final String SHOW_EMOTES = "showEmotes";
 
     /**
      * Whether a {@code /gu stats} check runs after each world join

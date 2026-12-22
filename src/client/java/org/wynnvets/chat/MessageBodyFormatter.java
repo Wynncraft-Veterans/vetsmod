@@ -67,7 +67,7 @@ public final class MessageBodyFormatter {
      * As {@link #formatMessageBody(String, Style)}, and with {@code emotes} the plain text, not
      * URLs or spoilers, also gets its emotes
      * ({@link org.wynnvets.chat.emote.EmoteFormatter#append EmoteFormatter.append}). The caller
-     * decides: {@link org.wynnvets.extras.emotes.ExtrasEmotes#applies() ExtrasEmotes.applies()} on
+     * decides: {@link org.wynnvets.chat.emote.EmoteGate#applies() EmoteGate.applies()} on
      * a vets line.
      */
     public static MutableComponent formatMessageBody(

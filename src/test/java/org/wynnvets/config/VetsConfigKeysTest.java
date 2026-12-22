@@ -48,7 +48,6 @@ class VetsConfigKeysTest {
         EXPECTED.put("RETRO_PARTS_OFF", "retroPartsOff");
         EXPECTED.put("SUDOKU_PROGRESS", "sudokuProgress");
         EXPECTED.put("EXTRAS_PANORAMA", "extrasPanorama");
-        EXPECTED.put("EXTRAS_EMOTES", "extrasEmotes");
         EXPECTED.put("LEGACY_ITEM_HIGHLIGHTING", "legacyItemHighlighting");
         EXPECTED.put("LEGACY_ITEM_SHOW_ENCHANTMENTS", "legacyItemShowEnchantments");
         EXPECTED.put("LEGACY_ITEM_UNDERROLLING", "legacyItemUnderrolling");
@@ -77,6 +76,7 @@ class VetsConfigKeysTest {
         EXPECTED.put("SHOW_SUPPORTER_GLINTS", "showSupporterGlints");
         EXPECTED.put("COLOR_BLIND_MODE", "colorBlindMode");
         EXPECTED.put("HANDLE_SPOILERS", "handleSpoilers");
+        EXPECTED.put("SHOW_EMOTES", "showEmotes");
         EXPECTED.put("MORE_RELIABLE_GUILD_CHECK", "moreReliableGuildCheck");
         EXPECTED.put("PRINT_SUCCESSFUL_AUTH", "printSuccessfulAuth");
         EXPECTED.put("LEGACY_ITEM_BACKGROUND_GRADIENT_TOP", "legacyItemBackgroundGradientTop");

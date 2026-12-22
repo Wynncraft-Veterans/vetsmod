@@ -50,7 +50,6 @@ public final class VetsConfigDefaults {
 
         // Easter eggs
         config.put(VetsConfigKeys.EXTRAS_PANORAMA, false);
-        config.put(VetsConfigKeys.EXTRAS_EMOTES, false);
 
         // User-facing booleans
         config.put(VetsConfigKeys.LEGACY_ITEM_HIGHLIGHTING, true);
@@ -74,6 +73,7 @@ public final class VetsConfigDefaults {
         config.put(VetsConfigKeys.PRINT_SUCCESSFUL_AUTH, true);
         config.put(VetsConfigKeys.SHOW_SUPPORTER_GLINTS, true);
         config.put(VetsConfigKeys.COLOR_BLIND_MODE, false);
+        config.put(VetsConfigKeys.SHOW_EMOTES, true);
         config.put(VetsConfigKeys.MORE_RELIABLE_GUILD_CHECK, true);
 
         // Tri-state: null means the default behaviour.

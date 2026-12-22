@@ -47,6 +47,7 @@ public final class VetsConfigSchema {
         VetsConfigKeys.SHOW_SUPPORTER_GLINTS,
         VetsConfigKeys.COLOR_BLIND_MODE,
         VetsConfigKeys.HANDLE_SPOILERS,
+        VetsConfigKeys.SHOW_EMOTES,
         VetsConfigKeys.MORE_RELIABLE_GUILD_CHECK,
     };
 

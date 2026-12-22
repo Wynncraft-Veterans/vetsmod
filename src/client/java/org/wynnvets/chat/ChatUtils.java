@@ -9,7 +9,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import org.wynnvets.chat.emote.EmoteFormatter;
-import org.wynnvets.extras.emotes.ExtrasEmotes;
+import org.wynnvets.chat.emote.EmoteGate;
 import org.wynnvets.fetcher.polling.SupportersPoller;
 
 /**
@@ -109,7 +109,7 @@ public final class ChatUtils {
      * @param rank the rank label, or an already encoded pill; may be empty for no pill
      */
     public static void sendGuildChatMessage(String rank, String displayName, String message) {
-        boolean emotes = ExtrasEmotes.applies();
+        boolean emotes = EmoteGate.applies();
         sendGuildStyleLine(
                 Prepend.GUILD,
                 RANK_STYLE,
@@ -129,7 +129,7 @@ public final class ChatUtils {
      * {@code honourary} frame through {@link #sendGuildChatMessage}.</p>
      */
     public static void sendHonouraryChatMessage(String rank, String displayName, String message) {
-        boolean emotes = ExtrasEmotes.applies();
+        boolean emotes = EmoteGate.applies();
         sendGuildStyleLine(
                 Prepend.GUILD_HONOURARY,
                 HONOURARY_RANK_STYLE,
@@ -157,7 +157,7 @@ public final class ChatUtils {
                 .append(Component.literal(": ").setStyle(ADMIN_RANK_STYLE))
                 .append(
                         MessageBodyFormatter.formatMessageBody(
-                                message, ADMIN_RANK_STYLE, ExtrasEmotes.applies()));
+                                message, ADMIN_RANK_STYLE, EmoteGate.applies()));
 
         LocalChatDispatch.dispatchBadged(Prepend.STAFF_CHANNEL, body, false);
     }

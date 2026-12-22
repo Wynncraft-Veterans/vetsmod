@@ -274,6 +274,12 @@ final class HelpCommands {
                                 + " and render them as hoverable labels\n"));
         row(
                 msg,
+                "showEmotes\n",
+                gray(
+                        "  Draw emoji, and emoji names between colons, in vets chat"
+                                + " as Noto Emoji\n"));
+        row(
+                msg,
                 "moreReliableGuildCheck\n",
                 gray("  Run /gu stats on world join to detect your membership,"),
                 gray(" instead of relying solely on Wynntils (it can lag on join)"));
@@ -596,6 +602,12 @@ final class HelpCommands {
                 gray("  Dump retro textures' state to chat.\n"),
                 dim("  Whether drawn, why stopped, the last build's\n"),
                 dim("  counts, parts off, Wynntils settings switched.\n"));
+        row(
+                msg,
+                "/wv debug trigger emotesDump\n",
+                gray("  Dump the emotes' state to chat.\n"),
+                dim("  Whether drawn, the emoji table's row counts,\n"),
+                dim("  every vetscord emote.\n"));
         requires(msg, Access.PUBLIC, "None (public)");
         return msg;
     }

@@ -45,11 +45,11 @@ class VetsConfigDefaultsTest {
         }
     }
 
-    /** Installing vetsmod must not change how Wynncraft, the main menu or chat looks. */
+    /** Installing vetsmod must not change how Wynncraft or the main menu looks. */
     @Test
     void theOptInLooksStartOff() {
         Map<String, Object> values = VetsConfigDefaults.firstRunValues();
-        for (String key : List.of("retroTextures", "extrasPanorama", "extrasEmotes")) {
+        for (String key : List.of("retroTextures", "extrasPanorama")) {
             assertEquals(false, values.get(key), key);
         }
     }

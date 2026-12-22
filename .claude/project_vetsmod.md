@@ -22,7 +22,7 @@ Client packages, under `org.wynnvets`:
 | `api` | The two WebSockets: `V1ApiManager` over `WsClient`, `V1Frames` (builds the frames), the ack routers, and `SessionAuthState` (what the auth ack said). `VetsApi`, `WynnCraftApi` and `MojangApi` hold the HTTP endpoints | [networking](vetsmod_networking.md) §1–§3 |
 | `chat` | Lines in and out: `OutboundDisplayHandler` shows what the server relays, `WarningFrameRenderer` its warnings, `PillCodec` and `PillFormatter` the rank pills, and the line parsers and formatters the rest share | [chat pipeline](vetsmod_chat_pipeline.md), [PUA pills](vetsmod_pua_pills.md) |
 | `chat.dispatcher` | `GuildChatDispatcher`, which routes the typed commands vetsmod intercepts, the `/v` fan-out and the `/find` batches | [chat pipeline](vetsmod_chat_pipeline.md) §9, [commands](vetsmod_commands.md) §2 |
-| `chat.emote` | The emote table, scanner and drawing behind `/wv extras emotes` | [emotes](vetsmod_emotes.md) |
+| `chat.emote` | The emotes in vets chat: their gate (`EmoteGate`, on `showEmotes`), table, scanner and drawing | [emotes](vetsmod_emotes.md) |
 | `chat.rewriter` | The rewriters `ChatLogMixin` runs over each incoming line | [chat pipeline](vetsmod_chat_pipeline.md) §2–§3 |
 | `chat.spoiler` | The private-use encoding of `\|\|spoilers\|\|` | [chat pipeline](vetsmod_chat_pipeline.md) §4 |
 | `commands` | The `/wv` tree (`CommandRegistry`), its help and config commands, the caution family, the invite gate, and `CommandCompletionSync`, which keeps tab completion in step with the gates | [commands](vetsmod_commands.md) |
@@ -30,7 +30,7 @@ Client packages, under `org.wynnvets`:
 | `datamodels` | Gson DTOs for Wynncraft, Mojang and `check_membership` responses | — |
 | `debug` | The `/wv debug` tree and its keys. `.anni` is the anni harness, `.retro` the retro report, `.diagnostics` the readout, `.dump` the item, container and tab-list dumps, `.emotes` the emote dump | [commands](vetsmod_commands.md) §1, [MWE](vetsmod_mwe_anni.md), [retro](vetsmod_retro.md) §9 |
 | `distribute` | `/wv distribute`, which drives Wynncraft's Guild Management menus | [distribute](vetsmod_distribute.md) |
-| `extras` | `/wv extras`, the unlisted easter eggs: `.sudoku`, `.panorama` and `.emotes` | [extras](vetsmod_extras.md) |
+| `extras` | `/wv extras`, the unlisted easter eggs: `.sudoku` and `.panorama` | [extras](vetsmod_extras.md) |
 | `fetcher.lookup` | `PlayerLookup`, the cascading name-to-UUID resolver, and its `.providers` | [CLAUDE.md](CLAUDE.md) §External name-resolution providers |
 | `fetcher.ondemand` | HTTP fetches a command or a world join asks for, and the online roster the lists are built from | [networking](vetsmod_networking.md) §4 |
 | `fetcher.polling` | The scheduled fetchers, on the shared `PollingService` lifecycle | [networking](vetsmod_networking.md) §5 |
