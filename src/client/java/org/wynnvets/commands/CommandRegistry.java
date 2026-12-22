@@ -2,11 +2,17 @@ package org.wynnvets.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.tree.CommandNode;
+import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.debug.DebugCommands;
 import org.wynnvets.distribute.DistributeCommands;
@@ -36,6 +42,11 @@ import org.wynnvets.retro.RetroCommands;
  * <p>Fabric calls {@link #register} on every login, so the tree is built afresh each time. A
  * {@code .requires} gate is tested live when a command is typed, but tab completion reads a copy
  * that {@link CommandCompletionSync} keeps up to date.</p>
+ *
+ * <p>While vetsmod is turned off ({@link VetsmodSwitch}), every command here is refused but
+ * {@code /wv config}, which turns it back on ({@link ConfigCommands} refuses its other keys).
+ * {@link #register} adds that gate to each {@code /wv} subtree itself, so a new one gets it too. A
+ * refused {@code /motd} goes to the server, as it would without vetsmod.</p>
  */
 public final class CommandRegistry {
 
@@ -46,15 +57,28 @@ public final class CommandRegistry {
     /** The {@code /wv} root literal, which {@link CommandCompletionSync} also looks up. */
     static final String WV = "wv";
 
+    /** The {@code /motd} root literal. */
+    static final String MOTD = "motd";
+
+    /** The root literals {@link #register} adds, for {@link CommandCompletionSync}. */
+    static final List<String> ROOTS = List.of(WV, MOTD);
+
+    /** The one {@code /wv} subtree a turned-off vetsmod keeps. */
+    private static final String CONFIG = "config";
+
     private CommandRegistry() {}
 
     // ── Registration ────────────────────────────────────────────────────
 
     /** Adds the client commands to a new login's dispatcher. */
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(ClientCommands.literal("motd").executes(CommandRegistry::motd));
-
         dispatcher.register(
+                ClientCommands.literal(MOTD)
+                        .requires(src -> VetsmodSwitch.isEnabled())
+                        .executes(CommandRegistry::motd));
+
+        // Every /wv subtree, ungated: the loop below gates and mounts them.
+        LiteralArgumentBuilder<FabricClientCommandSource> subtrees =
                 ClientCommands.literal(WV)
                         // /wv help
                         .then(
@@ -263,7 +287,30 @@ public final class CommandRegistry {
                         .then(RetroCommands.buildCommandTree())
 
                         // /wv extras — full sub-tree built by ExtrasCommands
-                        .then(ExtrasCommands.buildCommandTree()));
+                        .then(ExtrasCommands.buildCommandTree());
+
+        LiteralArgumentBuilder<FabricClientCommandSource> wv = ClientCommands.literal(WV);
+        for (CommandNode<FabricClientCommandSource> subtree : subtrees.getArguments()) {
+            if (subtree.getName().equals(CONFIG)) {
+                wv.then(subtree);
+            } else {
+                wv.then(whileEnabled(subtree));
+            }
+        }
+        dispatcher.register(wv);
+    }
+
+    /**
+     * A copy of {@code node}, children and all, that a turned-off vetsmod refuses on top of its
+     * own gate. The tree has no redirects, so the copy is exact.
+     */
+    private static ArgumentBuilder<FabricClientCommandSource, ?> whileEnabled(
+            CommandNode<FabricClientCommandSource> node) {
+        Predicate<FabricClientCommandSource> own = node.getRequirement();
+        ArgumentBuilder<FabricClientCommandSource, ?> copy =
+                node.createBuilder().requires(src -> VetsmodSwitch.isEnabled() && own.test(src));
+        node.getChildren().forEach(copy::then);
+        return copy;
     }
 
     // ── Command handlers ────────────────────────────────────────────────

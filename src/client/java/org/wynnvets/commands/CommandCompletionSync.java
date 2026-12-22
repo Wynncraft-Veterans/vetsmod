@@ -11,7 +11,7 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mixin.client.accessors.CommandBoxAccessor;
 
 /**
- * Keeps tab completion for the {@code /wv} tree in step with the tree's {@code .requires} gates.
+ * Keeps tab completion for vetsmod's commands in step with their {@code .requires} gates.
  *
  * <p>The chat box completes and highlights a command from the vanilla dispatcher, not from the
  * client tree. Fabric copies the client tree into it when a {@code minecraft:commands} packet
@@ -21,17 +21,18 @@ import org.wynnvets.mixin.client.accessors.CommandBoxAccessor;
  * box marks it red as an incorrect argument. {@code /wv distribute} and {@code /wv check} would
  * hit this at a join, whose packet arrives before the auth ack can confirm staff.</p>
  *
- * <p>Each client tick, while connected, this walks the {@code /wv} tree beside its copy. A node
- * whose gate passes but which has no copy, or whose gate fails but which has one, makes the copy
- * stale, and {@code ClientCommands.refreshCommandCompletions()} rebuilds it from the last
- * packet with every gate tested again. Comparing against the copy itself, rather than against the
- * gates' last values, needs no list of the signals the gates read, and leaves no window in which
- * a packet can land between a gate's change and the check.</p>
+ * <p>Each client tick, while connected, this walks the trees of {@code /wv} and {@code /motd}
+ * ({@link CommandRegistry#ROOTS}) beside their copies. A node whose gate passes but which has no
+ * copy, or whose gate fails but which has one, makes the copy stale, and
+ * {@code ClientCommands.refreshCommandCompletions()} rebuilds it from the last packet with every
+ * gate tested again. Comparing against the copy itself, rather than against the gates' last
+ * values, needs no list of the signals the gates read, and leaves no window in which a packet can
+ * land between a gate's change and the check.</p>
  *
- * <p>Only {@code /wv} is walked: the root {@code /motd} has no gate. A rebuild that leaves the copy
- * stale gives up until the next login rather than rebuilding every tick. That needs a server node
- * with a gated-out node's name in the same place, which the walk cannot tell from vetsmod's own;
- * Wynncraft has no {@code /wv} command, so it is not expected.</p>
+ * <p>A rebuild that leaves the copy stale gives up until the next login rather than rebuilding
+ * every tick. That needs a server node with a gated-out node's name in the same place, which the
+ * walk cannot tell from vetsmod's own; Wynncraft has no {@code /wv} or {@code /motd} command, so
+ * it is not expected.</p>
  */
 public final class CommandCompletionSync {
 
@@ -67,36 +68,44 @@ public final class CommandCompletionSync {
         // Fabric's own source for a client command, as its copy and its executor use.
         FabricClientCommandSource source =
                 (FabricClientCommandSource) connection.getSuggestionsProvider();
-        if (!wvIsStale(connection, dispatcher, source)) return;
+        if (!rootsAreStale(connection, dispatcher, source)) return;
 
         ClientCommands.refreshCommandCompletions();
-        if (wvIsStale(connection, dispatcher, source)) {
+        if (rootsAreStale(connection, dispatcher, source)) {
             givenUpOn = dispatcher;
             VetsLogger.warn(
-                    "Tab completion for /wv still disagrees with its gates after a rebuild; not"
-                            + " retrying until the next login");
+                    "Tab completion for vetsmod's commands still disagrees with their gates after"
+                            + " a rebuild; not retrying until the next login");
         } else {
-            VetsLogger.debug("Rebuilt tab completion: a /wv gate changed since the last packet");
+            VetsLogger.debug(
+                    "Rebuilt tab completion: a vetsmod gate changed since the last packet");
         }
     }
 
-    /** {@link #isStale} for the {@code /wv} subtree. {@code false} while the copy holds no
-     *  {@code /wv}: no command-tree packet has arrived yet, and Fabric tests every gate when one
-     *  does. */
-    private static boolean wvIsStale(
+    /**
+     * {@link #isStale} for each of {@link CommandRegistry#ROOTS}, the roots' own gates included.
+     * {@code false} while the copy holds no {@code /wv}, which has no gate: no command-tree packet
+     * has arrived yet, and Fabric tests every gate when one does.
+     */
+    private static boolean rootsAreStale(
             ClientPacketListener connection,
             CommandDispatcher<FabricClientCommandSource> dispatcher,
             FabricClientCommandSource source) {
-        CommandNode<FabricClientCommandSource> wv =
-                dispatcher.getRoot().getChild(CommandRegistry.WV);
         // The vanilla copy is the protected CommandBox#dispatcher of the packet listener's
         // SuggestionBox, hence the accessor.
-        CommandNode<?> copy =
+        CommandNode<?> copyRoot =
                 ((CommandBoxAccessor) connection.commandSuggestions())
                         .vetsmod$getDispatcher()
-                        .getRoot()
-                        .getChild(CommandRegistry.WV);
-        return wv != null && copy != null && isStale(wv, copy, source);
+                        .getRoot();
+        if (copyRoot.getChild(CommandRegistry.WV) == null) return false;
+        for (String name : CommandRegistry.ROOTS) {
+            CommandNode<FabricClientCommandSource> root = dispatcher.getRoot().getChild(name);
+            if (root == null) continue;
+            CommandNode<?> copied = copyRoot.getChild(name);
+            if (root.canUse(source) != (copied != null)) return true;
+            if (copied != null && isStale(root, copied, source)) return true;
+        }
+        return false;
     }
 
     /**

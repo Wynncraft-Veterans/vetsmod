@@ -121,7 +121,8 @@ public class VetsmodClient implements ClientModInitializer {
         DebugKeyHandler.register();
 
         // Register the /wv command tree (and standalone /motd alias). Fabric asks at each login,
-        // so another server's login gets a tree without them.
+        // so another server's login gets a tree without them. A Wynncraft login gets it while
+        // vetsmod is off too, since /wv config turns it back on; CommandRegistry gates the rest.
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> {
                     if (ServerConnectionListener.onWynncraft()) {

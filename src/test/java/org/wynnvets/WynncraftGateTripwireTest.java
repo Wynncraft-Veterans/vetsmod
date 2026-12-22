@@ -59,7 +59,7 @@ class WynncraftGateTripwireTest {
                     "AggressiveAlertDispatcher.java",
                     "AnniZoneLineRenderer.java",
                     "GhostsPromptHandler.java",
-                    // Works on the /wv tree, which only a Wynncraft login gets.
+                    // Works on vetsmod's command trees, which only a Wynncraft login gets.
                     "CommandCompletionSync.java",
                     // Clears queue state on a disconnect.
                     "QueueDetector.java",

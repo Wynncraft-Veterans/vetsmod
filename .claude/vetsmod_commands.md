@@ -26,7 +26,7 @@ another doc owns a command's behaviour, its entry links there.
 | `/wv extras` | [`ExtrasCommands`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java), which mounts [`SudokuCommand`](../src/client/java/org/wynnvets/extras/sudoku/SudokuCommand.java) and [`PanoramaCommand`](../src/client/java/org/wynnvets/extras/panorama/PanoramaCommand.java) |
 
 Fabric asks for the tree at every login, with a new dispatcher, and `VetsmodClient` adds it only on
-Wynncraft. `CommandRegistryTest` builds the whole of it, so a throw anywhere in it, debug subtrees included,
+Wynncraft, where it is added while vetsmod is turned off too. `CommandRegistryTest` builds the whole of it, so a throw anywhere in it, debug subtrees included,
 fails the tests.
 
 A node with children but no command of its own goes to the server when typed bare, which answers
@@ -64,6 +64,11 @@ What each gate checks:
 | the `/stream` mutex | refuses a change to passive or aggressive while Wynntils' streamer mode or `StreamerModeChatDetector` says `/stream` is on | `AnniModeManager.transitionTo` |
 
 [vetsmod_guild_system.md](vetsmod_guild_system.md) §1 describes the guild and unlock state behind these.
+
+**The off switch.** Every node but `/wv config` also has the parse gate `VetsmodSwitch.isEnabled()`, which the
+tables leave out: `CommandRegistry.register` adds it to each `/wv` subtree, and the root `/motd` has it too, so
+a turned-off vetsmod sends a typed `/motd` to the server. `/wv config` refuses every key but `enabled` instead
+(below).
 
 ### Root `/motd`
 

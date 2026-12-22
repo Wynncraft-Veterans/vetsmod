@@ -16,7 +16,9 @@ import org.wynnvets.retro.RetroModeManager;
  *
  * <p>Off counts every server as off Wynncraft:
  * {@link ServerConnectionListener#enabledOnWynncraft()} answers {@code false}, and retro
- * ({@link RetroModeManager#isActive()}) asks this class.</p>
+ * ({@link RetroModeManager#isActive()}) asks this class.
+ * {@link org.wynnvets.commands.CommandRegistry CommandRegistry} keeps only {@code /wv config}
+ * usable.</p>
  *
  * <p>{@link #setEnabled} is the only writer, because a stored value alone does not take effect.
  * Wynntils reports a connection to Wynncraft whatever the switch says, so each half of the toggle
