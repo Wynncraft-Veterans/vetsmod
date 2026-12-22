@@ -110,7 +110,10 @@ public final class AnniSnapshot {
 
     /** Schema v2 {@code event.all_parties[]} entry: one anni party and its members. */
     public static final class PartySummary {
+        // Read only by Gson: the anni debug commands write the snapshot back out.
+        @SuppressWarnings("unused")
         private Integer ordinal;
+
         private List<MemberRef> members;
 
         public List<MemberRef> members() {
@@ -143,7 +146,11 @@ public final class AnniSnapshot {
 
     public static final class Registration {
         private Boolean registered;
+
+        // Read only by Gson: the anni debug commands write the snapshot back out.
+        @SuppressWarnings("unused")
         private Boolean core;
+
         private List<RoleEntry> roles;
 
         public boolean registered() {
@@ -217,7 +224,11 @@ public final class AnniSnapshot {
     public static final class Party {
         private Integer ordinal;
         private String world;
+
+        // Read only by Gson: the anni debug commands write the snapshot back out.
+        @SuppressWarnings("unused")
         private String result;
+
         private PlayerRef host;
         private List<MemberRef> members;
         private ScrollSpot scroll_spot;
@@ -266,7 +277,10 @@ public final class AnniSnapshot {
     }
 
     public static final class PlayerRef {
+        // Read only by Gson: the anni debug commands write the snapshot back out.
+        @SuppressWarnings("unused")
         private String uuid;
+
         private String username;
 
         public String username() {

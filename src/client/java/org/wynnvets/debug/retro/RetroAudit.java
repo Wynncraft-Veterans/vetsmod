@@ -282,8 +282,8 @@ public final class RetroAudit {
             case TintFactor.Colour colour -> String.format(Locale.ROOT, "'#%06X'", colour.rgb());
             case TintFactor.Match match -> "{match: '" + match.texture() + "'}";
             case TintFactor.RelativeTo relative -> "{relative_to: '" + relative.texture() + "'}";
-            case TintFactor.Auto auto -> TintFactor.AUTO;
-            case TintFactor.Unchanged unchanged -> "none";
+            case TintFactor.Auto _ -> TintFactor.AUTO;
+            case TintFactor.Unchanged _ -> "none";
             case TintFactor.Like like -> "{like: '" + like.texture() + "'}";
         };
     }

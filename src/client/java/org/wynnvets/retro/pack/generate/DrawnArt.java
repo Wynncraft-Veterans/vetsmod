@@ -87,7 +87,7 @@ record DrawnArt(Set<String> on, Set<String> off) {
         Set<String> stubArt(ModelStub stub) {
             return switch (stub) {
                 case ModelStub.TintProof tintProof -> Set.of(tintProof.art());
-                case ModelStub.Potion potion -> Set.of(RetroAssetIds.POTION_BOTTLE);
+                case ModelStub.Potion _ -> Set.of(RetroAssetIds.POTION_BOTTLE);
                 case ModelStub.Ingredient ingredient -> textures(ingredient.parent());
                 case ModelStub.ItemParent parent -> textures(parent.model());
             };

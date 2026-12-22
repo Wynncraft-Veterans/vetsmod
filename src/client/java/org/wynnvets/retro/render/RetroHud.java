@@ -1,6 +1,7 @@
 package org.wynnvets.retro.render;
 
 import com.wynntils.core.components.Models;
+import com.wynntils.models.abilities.AbilityModel;
 import com.wynntils.models.worlds.type.WorldState;
 import com.wynntils.utils.mc.McUtils;
 import com.wynntils.utils.type.CappedValue;
@@ -347,7 +348,7 @@ public final class RetroHud {
         HeartType type =
                 McUtils.player().hasEffect(MobEffects.POISON)
                         ? HeartType.POISONED
-                        : isCurrentBar(Models.Ability.corruptedBar.getEvent(), staleCorruptedBar)
+                        : isCurrentBar(AbilityModel.corruptedBar.getEvent(), staleCorruptedBar)
                                 ? HeartType.WITHERED
                                 : HeartType.NORMAL;
         List<Layer> layers = new ArrayList<>();
@@ -415,7 +416,7 @@ public final class RetroHud {
     public static void worldStateChanged(WorldState newState) {
         READINGS.clear();
         if (newState == WorldState.WORLD) return;
-        GUARD.run(() -> staleCorruptedBar = Models.Ability.corruptedBar.getEvent());
+        GUARD.run(() -> staleCorruptedBar = AbilityModel.corruptedBar.getEvent());
     }
 
     /**

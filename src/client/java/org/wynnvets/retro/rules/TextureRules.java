@@ -227,7 +227,7 @@ public final class TextureRules {
         return switch (decision) {
             case TextureDecision.Copy copy -> copy.source();
             case TextureDecision.Tint tint -> tint.source();
-            case TextureDecision.Keep keep -> null;
+            case TextureDecision.Keep _ -> null;
         };
     }
 

@@ -41,7 +41,10 @@ class RetroSourcesTest {
 
     @Test
     void eachSourceAnswersForItsOwnTextures() throws IOException {
+        // JDT can't see that texture() returns this same pack.
+        @SuppressWarnings("resource")
         MemoryPack vanilla = new MemoryPack("vanilla").texture("minecraft:block/a", PNG);
+        @SuppressWarnings("resource")
         MemoryPack art = new MemoryPack("art").texture("minecraft:block/b", PNG);
 
         try (RetroSources sources = RetroSources.open(new ListedPack(art), Map.of(), vanilla)) {
@@ -73,6 +76,8 @@ class RetroSourcesTest {
     @Test
     void theOldClientsAnswerFirstAndAreClosedWithTheRest() throws IOException {
         MemoryPack vanilla = new MemoryPack("vanilla");
+        // JDT can't see that texture() returns this same pack.
+        @SuppressWarnings("resource")
         MemoryPack old = new MemoryPack("1.7.10").texture("minecraft:block/white_wool", PNG);
         MemoryPack tweaks = new MemoryPack("tweaks");
 

@@ -102,11 +102,11 @@ final class TintWriter {
                 switch (tint.factor()) {
                     case TintFactor.Match match -> gen.sourceImage(match.texture());
                     case TintFactor.RelativeTo relative -> gen.liveImage(relative.texture());
-                    case TintFactor.Colour colour -> null;
-                    case TintFactor.Auto auto -> null;
-                    case TintFactor.Unchanged unchanged -> null;
+                    case TintFactor.Colour _ -> null;
+                    case TintFactor.Auto _ -> null;
+                    case TintFactor.Unchanged _ -> null;
                     // Never asked: tint() takes a like's factors from the row it names.
-                    case TintFactor.Like like -> null;
+                    case TintFactor.Like _ -> null;
                 };
         boolean measuresLive =
                 tint.factor() instanceof TintFactor.RelativeTo

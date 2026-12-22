@@ -54,10 +54,10 @@ final class TintFactors {
                                 ColorMath.green(colour.rgb()) / 255.0,
                                 ColorMath.blue(colour.rgb()) / 255.0
                             };
-                    case TintFactor.Match match -> ratio(reference, source);
-                    case TintFactor.RelativeTo relative -> ratio(live, reference);
-                    case TintFactor.Auto auto -> ratio(live, source);
-                    case TintFactor.Unchanged unchanged -> new double[] {1, 1, 1};
+                    case TintFactor.Match _ -> ratio(reference, source);
+                    case TintFactor.RelativeTo _ -> ratio(live, reference);
+                    case TintFactor.Auto _ -> ratio(live, source);
+                    case TintFactor.Unchanged _ -> new double[] {1, 1, 1};
                     case TintFactor.Like like ->
                             throw new IllegalArgumentException(
                                     "a like takes the factors of the row for " + like.texture());

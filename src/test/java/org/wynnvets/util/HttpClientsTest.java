@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 /** Pins {@link HttpClients#text()}: an answer comes as text, and one over the limit fails. */
 class HttpClientsTest {
 
+    // JDT can't see that answer() and start() return this same server.
+    @SuppressWarnings("resource")
     private static HttpResponse<String> get(byte[] body) throws Exception {
         try (LocalHttpServer server =
                 new LocalHttpServer().answer("/", exchange -> send(exchange, body)).start()) {

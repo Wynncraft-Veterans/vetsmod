@@ -142,8 +142,8 @@ public final class RetroSlotIcons {
     /** Draws the overlay: nothing, the glinting book, or the icon, over the book if it glints. */
     private static void draw(GuiGraphicsExtractor graphics, SlotOverlay overlay, int x, int y) {
         switch (overlay) {
-            case SlotOverlay.None none -> {}
-            case SlotOverlay.Glint glint -> graphics.fakeItem(RetroStacks.glintingBook(), x, y);
+            case SlotOverlay.None _ -> {}
+            case SlotOverlay.Glint _ -> graphics.fakeItem(RetroStacks.glintingBook(), x, y);
             case SlotOverlay.Icon icon -> {
                 if (icon.glint()) graphics.fakeItem(RetroStacks.glintingBook(), x, y);
                 drawIcon(graphics, icon, x, y);

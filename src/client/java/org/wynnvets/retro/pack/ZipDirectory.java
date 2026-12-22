@@ -137,8 +137,7 @@ final class ZipDirectory {
 
     /** Raw deflate data, inflated to exactly {@code size} bytes. */
     private static byte[] inflate(byte[] data, int size, String name) throws IOException {
-        Inflater inflater = new Inflater(true);
-        try {
+        try (Inflater inflater = new Inflater(true)) {
             // With nowrap, zlib may need one byte past the data (Inflater's Javadoc).
             inflater.setInput(Arrays.copyOf(data, data.length + 1));
             byte[] out = new byte[size];
@@ -152,8 +151,6 @@ final class ZipDirectory {
             return out;
         } catch (DataFormatException e) {
             throw new IOException(name + ": not deflate data", e);
-        } finally {
-            inflater.end();
         }
     }
 }

@@ -21,6 +21,8 @@ class PackFilesTest {
 
     @Test
     void aFoldersJsonFilesAreThoseOfThatNamespaceAndFolderAlone() {
+        // JDT can't see that file() returns this same pack.
+        @SuppressWarnings("resource")
         MemoryPack pack =
                 new MemoryPack("pack")
                         .file("minecraft:models/item/a.json", "{}")

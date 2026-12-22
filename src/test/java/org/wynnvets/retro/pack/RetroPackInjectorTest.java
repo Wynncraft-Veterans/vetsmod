@@ -17,6 +17,8 @@ class RetroPackInjectorTest {
 
     private static final String PROBE = "minecraft:font/banner/box.json";
 
+    // JDT can't see that file() returns this same pack.
+    @SuppressWarnings("resource")
     private static PackResources wynncraft(String id) {
         return new MemoryPack(id).file(PROBE, "{}");
     }
@@ -33,6 +35,8 @@ class RetroPackInjectorTest {
                 "the player's own pack, whatever it holds");
     }
 
+    // The pack is never closed: a MemoryPack holds nothing to close.
+    @SuppressWarnings("resource")
     @Test
     void aPackThatThrowsIsNotWynncrafts() {
         assertFalse(

@@ -87,8 +87,7 @@ public final class PngCodec {
     }
 
     private static byte[] deflate(byte[] raw) {
-        Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION);
-        try {
+        try (Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION)) {
             deflater.setInput(raw);
             deflater.finish();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -97,8 +96,6 @@ public final class PngCodec {
                 out.write(buffer, 0, deflater.deflate(buffer));
             }
             return out.toByteArray();
-        } finally {
-            deflater.end();
         }
     }
 
