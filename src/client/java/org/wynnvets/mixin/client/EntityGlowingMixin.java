@@ -26,7 +26,7 @@ public class EntityGlowingMixin {
 
     @Inject(method = "isCurrentlyGlowing()Z", at = @At("HEAD"), cancellable = true)
     private void vetsmod$forceGlowForOverrideColor(CallbackInfoReturnable<Boolean> cir) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (((EntityExtension) this).getGlowColor() != CustomColor.NONE) {
             cir.setReturnValue(true);
         }

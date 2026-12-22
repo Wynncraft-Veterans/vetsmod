@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.listeners.ServerConnectionListener;
@@ -15,7 +16,8 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * Intercepts the {@code /unlock <key>} command, in any letter case, on the
  * client side so the key is consumed by vetsmod instead of being sent to the
  * Wynncraft server. Off Wynncraft the command is left to the server it was typed on, except
- * that one carrying a vetsmod key is stopped, so the key reaches no other server either.
+ * that one carrying a vetsmod key is stopped, so the key reaches no other server either. While
+ * vetsmod is turned off ({@link VetsmodSwitch}) every server gets it.
  *
  * <p>The key is a bearer token issued by dazebot's {@code /vetsmod} Discord command.
  * {@link org.wynnvets.guild.UnlockManager UnlockManager} stores it and sends it in an
@@ -41,8 +43,11 @@ public class UnlockCommandMixin {
         }
 
         String[] parts = command.split(" ", 2);
-        if (!ServerConnectionListener.onWynncraft()) {
-            if (parts.length == 2 && GuildStateManager.isUnlockKeyShaped(parts[1].trim())) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) {
+            // Turned on, failing the test means off Wynncraft.
+            if (VetsmodSwitch.isEnabled()
+                    && parts.length == 2
+                    && GuildStateManager.isUnlockKeyShaped(parts[1].trim())) {
                 ci.cancel();
                 ChatUtils.sendLocalMessage(
                         Component.literal(

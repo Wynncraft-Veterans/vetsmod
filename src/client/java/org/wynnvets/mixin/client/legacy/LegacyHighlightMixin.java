@@ -41,7 +41,7 @@ public abstract class LegacyHighlightMixin {
                     "updateQuickCrafting(Lnet/minecraft/client/gui/components/inventory/SlotWidget;)V",
             at = @At("HEAD"))
     private void vetsmod$detectNewTooltipStyles(SlotWidget slotWidget, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         ItemStack stack = slotWidget.slot().getItem();
         if (stack.isEmpty()) return;
         // BEGIN PATCH(old-server-compat): Remove this block.
@@ -58,7 +58,8 @@ public abstract class LegacyHighlightMixin {
             method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At("HEAD"))
     private void vetsmod$captureHoveredItem(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
-        SlotWidget hoveredWidget = ServerConnectionListener.onWynncraft() ? getHoveredSlot() : null;
+        SlotWidget hoveredWidget =
+                ServerConnectionListener.enabledOnWynncraft() ? getHoveredSlot() : null;
         Slot hoveredSlot = hoveredWidget == null ? null : hoveredWidget.slot();
         if (hoveredSlot != null && hoveredSlot.hasItem()) {
             LegacyItemHandler.setHoveredItem(hoveredSlot.getItem());

@@ -84,6 +84,7 @@ public final class RankChangeListener {
 
     @SubscribeEvent
     public void onChat(ChatMessageEvent.Match event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (event.getRecipientType() != RecipientType.GUILD) {
             return;
         }

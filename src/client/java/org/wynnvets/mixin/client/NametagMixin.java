@@ -63,7 +63,7 @@ public class NametagMixin {
             at = @At("TAIL"))
     private void vetsmod$rewriteNameTag(
             Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
-        if (ServerConnectionListener.onWynncraft()) applyOverride(state, entity, false);
+        if (ServerConnectionListener.enabledOnWynncraft()) applyOverride(state, entity, false);
     }
 
     /**
@@ -97,7 +97,7 @@ public class NametagMixin {
             CameraRenderState cameraRenderState,
             Operation<Void> original) {
         Entity entity = ((EntityRenderStateExtension) state).getEntity();
-        if (ServerConnectionListener.onWynncraft()) applyOverride(state, entity, true);
+        if (ServerConnectionListener.enabledOnWynncraft()) applyOverride(state, entity, true);
         original.call(instance, state, poseStack, submitNodeCollector, cameraRenderState);
     }
 

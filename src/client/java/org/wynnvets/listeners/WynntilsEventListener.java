@@ -103,6 +103,7 @@ public final class WynntilsEventListener {
      */
     @SubscribeEvent
     public void onWorldStateChanged(WorldStateEvent event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (event.getNewState() == WorldState.WORLD) {
             VetsLogger.debug(
                     "WorldStateEvent: entered WORLD (world={}, firstJoin={})",
@@ -121,6 +122,7 @@ public final class WynntilsEventListener {
      */
     @SubscribeEvent
     public void onGuildJoined(GuildEvent.Joined event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         VetsLogger.debug("GuildEvent.Joined: {}", event.getGuildName());
         GuildLifecycle.onGuildJoined();
     }
@@ -132,6 +134,7 @@ public final class WynntilsEventListener {
      */
     @SubscribeEvent
     public void onGuildLeft(GuildEvent.Left event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         VetsLogger.debug("GuildEvent.Left: {}", event.getGuildName());
         GuildLifecycle.onGuildLeft();
     }
@@ -148,6 +151,7 @@ public final class WynntilsEventListener {
      */
     @SubscribeEvent
     public void onGuildChat(ChatMessageEvent.Match event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (event.getRecipientType() != RecipientType.GUILD) {
             return;
         }

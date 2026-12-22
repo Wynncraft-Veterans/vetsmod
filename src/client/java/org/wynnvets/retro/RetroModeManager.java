@@ -109,14 +109,15 @@ public final class RetroModeManager {
     }
 
     /**
-     * Whether retro art is drawn right now and the game is on Wynncraft. The pack can stay live
+     * Whether retro art is drawn right now and vetsmod acts
+     * ({@link ServerConnectionListener#enabledOnWynncraft()}). The pack can stay live
      * elsewhere: Wynntils' preloaded copy of Wynncraft's pack, and the retro pack above it, stay
      * loaded in singleplayer. A mixin that runs on every server asks this before it acts, as
      * Wynntils' events do not reach it there. It is cheap, and safe before the client has started,
      * when the answer is {@code false}.
      */
     public static boolean isLiveOnWynncraft() {
-        return packLive && ServerConnectionListener.onWynncraft();
+        return packLive && ServerConnectionListener.enabledOnWynncraft();
     }
 
     /**

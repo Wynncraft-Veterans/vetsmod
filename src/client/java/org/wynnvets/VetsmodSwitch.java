@@ -15,8 +15,9 @@ import org.wynnvets.retro.RetroModeManager;
  * whatever the player's tier, except take the {@code /wv config enabled} that turns it on again.
  *
  * <p>Off counts every server as off Wynncraft:
- * {@link ServerConnectionListener#enabledOnWynncraft()} answers {@code false}, and retro
- * ({@link RetroModeManager#isActive()}) asks this class.
+ * {@link ServerConnectionListener#enabledOnWynncraft()}, which every hook, poller and socket asks,
+ * answers {@code false}. What runs off Wynncraft as well asks this class: retro
+ * ({@link RetroModeManager#isActive()}), the extras panorama and the {@code /unlock} guard.
  * {@link org.wynnvets.commands.CommandRegistry CommandRegistry} keeps only {@code /wv config}
  * usable.</p>
  *

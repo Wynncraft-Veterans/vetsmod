@@ -33,7 +33,7 @@ public class LegacyHotbarMixin {
             ItemStack stack,
             int seed,
             CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         LegacyHighlightPainter.paintIfLegacy(guiGraphics, stack, x, y);
     }
 }

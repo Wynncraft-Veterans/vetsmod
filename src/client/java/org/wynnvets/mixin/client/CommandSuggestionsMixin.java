@@ -32,7 +32,7 @@ public class CommandSuggestionsMixin {
             cancellable = true)
     private void vetsmod$suppressQueueUsageErrors(
             GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
-        if (ServerConnectionListener.onWynncraft() && QueueStateManager.isInQueue()) {
+        if (ServerConnectionListener.enabledOnWynncraft() && QueueStateManager.isInQueue()) {
             ci.cancel();
         }
     }
@@ -50,7 +50,7 @@ public class CommandSuggestionsMixin {
             cancellable = true)
     private void vetsmod$suppressQueueInputFormatting(
             String string, int i, CallbackInfoReturnable<FormattedCharSequence> cir) {
-        if (ServerConnectionListener.onWynncraft() && QueueStateManager.isInQueue()) {
+        if (ServerConnectionListener.enabledOnWynncraft() && QueueStateManager.isInQueue()) {
             cir.setReturnValue(null);
         }
     }

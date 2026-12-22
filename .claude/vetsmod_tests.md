@@ -21,7 +21,7 @@ A build tripwire, not a unit test of one class. Under a Turkish or Azeri default
 
 Subject: the mod's own client source tree (`src/client/java/org/wynnvets`), scanned as text
 
-A build tripwire, not a unit test of one class. vetsmod does nothing off Wynncraft, so every hook that runs on every server must ask `ServerConnectionListener.onWynncraft()`. The suite fails for a class with too few mentions of it (one per hook for some kinds of hook, otherwise one in all) unless the test's exempt list names the class with its reason, and it fails for an exemption that is no longer used. A new hook class that does not gate needs an entry there. This suite and `LocaleFoldTripwireTest` list their sources through `SourceTree.javaFiles`.
+A build tripwire, not a unit test of one class. vetsmod does nothing off Wynncraft, nor while it is turned off, so every mixin injector, Fabric callback and Wynntils subscriber must ask `ServerConnectionListener.enabledOnWynncraft()`. The suite fails for a class with too few mentions of it (one per hook for some kinds of hook, otherwise one in all) unless the test's exempt list names the class with its reason, and it fails for an exemption that is no longer used. A new hook class that does not gate needs an entry there. This suite and `LocaleFoldTripwireTest` list their sources through `SourceTree.javaFiles`.
 
 ## `org.wynnvets.api`
 

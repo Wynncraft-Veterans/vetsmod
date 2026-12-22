@@ -154,7 +154,7 @@ public final class AnniOutlineTicker {
     }
 
     private static boolean gateHolds(LocalPlayer player) {
-        if (!ServerConnectionListener.onWynncraft()) return false;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return false;
         AnniMode mode = AnniModeManager.current();
         if (mode == AnniMode.SILENT) return false;
 

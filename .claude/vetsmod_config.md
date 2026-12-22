@@ -110,7 +110,7 @@ Longs default to 0, strings to empty, and booleans to `false` except `vetsAutome
 
 ### `enabled`, the off switch
 
-`/wv config` sets it, but hands the value to `VetsmodSwitch.setEnabled`, its only writer, since a stored value alone would not take effect either. Turning it off on Wynncraft does what leaving does, and on again what joining does; retro's pack and Wynntils settings follow, while `retroTextures` keeps the player's choice. While it is off, `/wv config` refuses every other key and is the only command left.
+`/wv config` sets it, but hands the value to `VetsmodSwitch.setEnabled`, its only writer, since a stored value alone would not take effect either. Turning it off on Wynncraft does what leaving does, and on again what joining does; retro's pack and Wynntils settings follow, while `retroTextures` keeps the player's choice. While it is off, `/wv config` refuses every other key and is the only command left. [CLAUDE.md](CLAUDE.md) §Off Wynncraft has what it turns off.
 
 ## 3. API
 

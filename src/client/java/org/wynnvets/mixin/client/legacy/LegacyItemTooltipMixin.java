@@ -70,7 +70,7 @@ public class LegacyItemTooltipMixin {
             int mouseY,
             Identifier background,
             CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         boolean reentry = vetsmod$processing;
         if (reentry) {
             TooltipCapture.record(
@@ -151,7 +151,7 @@ public class LegacyItemTooltipMixin {
             @Local(argsOnly = true) Font font,
             @Local(argsOnly = true) ItemStack stack,
             @Share("vetsmod$border") LocalRef<Identifier> border) {
-        if (!ServerConnectionListener.onWynncraft()) return original.call(components, image);
+        if (!ServerConnectionListener.enabledOnWynncraft()) return original.call(components, image);
         // Nothing else records this stack: Wynntils posts ItemTooltipRenderEvent for container
         // slots only, so the rewrite would judge this tooltip by the last slot hovered.
         LegacyItemHandler.setHoveredItem(stack);
@@ -215,7 +215,7 @@ public class LegacyItemTooltipMixin {
             require = 2)
     private Identifier vetsmod$legacyItemStackBorder(
             Identifier style, @Share("vetsmod$border") LocalRef<Identifier> border) {
-        if (!ServerConnectionListener.onWynncraft()) return style;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return style;
         Identifier legacyBorder = border.get();
         return legacyBorder != null ? legacyBorder : style;
     }

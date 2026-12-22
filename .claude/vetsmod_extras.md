@@ -88,7 +88,7 @@ The frame carries `day`, `grid` and `fills`; the server stamps the identity from
 
 ## The panorama
 
-`/wv extras panorama on` swaps the panorama behind the main menu for Vetlas, six faces hosted on i.wynnvets.org, while retro is off. Anyone can turn it on, from Wynncraft, where `/wv` is. Until the faces are downloaded, and if anything fails, the panorama is the one the packs give: Wynncraft's Detlas with Wynntils' preloaded copy of its pack, else vanilla's.
+`/wv extras panorama on` swaps the panorama behind the main menu for Vetlas, six faces hosted on i.wynnvets.org, while retro is off and vetsmod is turned on. Anyone can turn it on, from Wynncraft, where `/wv` is. Until the faces are downloaded, and if anything fails, the panorama is the one the packs give: Wynncraft's Detlas with Wynntils' preloaded copy of its pack, else vanilla's.
 
 Retro draws its own panorama through its pack ([vetsmod_retro.md](vetsmod_retro.md) §6), so while retro is on the egg gives way. The gate is retro's setting, not its pack: with retro on and its `screens` part off, retro stopped for the session, or no Wynntils preload at the main menu, the packs' panorama shows, neither Old Detlas nor Vetlas.
 

@@ -10,7 +10,7 @@ What each mixin under `src/client/java/org/wynnvets/mixin/client/` targets, wher
 
 `LaurelBarMixin` is in the non-required [vetsmod.laurels.mixins.json](../src/client/resources/vetsmod.laurels.mixins.json); everything else is in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json).
 
-Every injector asks `ServerConnectionListener.onWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
+Every injector asks `ServerConnectionListener.enabledOnWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
 
 ## Chat
 
@@ -41,7 +41,7 @@ Hands each command to `GuildChatDispatcher.intercept` ([vetsmod_commands.md](vet
 ### UnlockCommandMixin
 [UnlockCommandMixin](../src/client/java/org/wynnvets/mixin/client/command/UnlockCommandMixin.java), on `ClientPacketListener`: cancellable `@Inject` at `HEAD` of `sendCommand(String)`.
 
-Takes `/unlock` before it is sent, because the key is a bearer token that must never reach a game server. That is also why it matches any letter case, and why off Wynncraft it still stops an `/unlock` whose argument is shaped like a key. The key's handling is in [vetsmod_guild_system.md](vetsmod_guild_system.md) §4, and the `auth` frame in [vetsmod_networking.md](vetsmod_networking.md) §8.
+Takes `/unlock` before it is sent, because the key is a bearer token that must never reach a game server. That is also why it matches any letter case, and why off Wynncraft it still stops an `/unlock` whose argument is shaped like a key. While vetsmod is turned off it stops nothing. The key's handling is in [vetsmod_guild_system.md](vetsmod_guild_system.md) §4, and the `auth` frame in [vetsmod_networking.md](vetsmod_networking.md) §8.
 
 ## Extras
 
@@ -193,7 +193,7 @@ The rest are at the default, and nothing depends on it.
 
 ## Adding new mixins
 
-Declare it in the config by its path under `mixin/client/` (`chat.ChatLogMixin`), and ask `ServerConnectionListener.onWynncraft()` first in every injector.
+Declare it in the config by its path under `mixin/client/` (`chat.ChatLogMixin`), and ask `ServerConnectionListener.enabledOnWynncraft()` first in every injector.
 
 - **A mixin into another mod's class goes in a non-required config with `require = 0`.** `vetsmod.client.mixins.json` is `required: true` with `defaultRequire: 1`, so a Wynntils refactor of a target there would crash the game at load, and players update Wynntils on their own. In `vetsmod.laurels.mixins.json` (`required: false`, `defaultRequire: 0`) a handler that does not match is a WARN and the class loads untransformed, which also drops any other mod's mixins into that class. The price is that a mistake is only a log line, in a dev run as in the released jar, so check `latest.log` ([vetsmod_laurels.md](vetsmod_laurels.md)).
 - **No non-private statics in a mixin class**, methods or fields (a `@Shadow` aside): Mixin throws `InvalidMixinException` at load. Put a public static helper in an ordinary class.

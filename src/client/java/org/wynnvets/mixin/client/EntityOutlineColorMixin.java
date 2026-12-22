@@ -41,7 +41,7 @@ public class EntityOutlineColorMixin {
             at = @At("TAIL"))
     private void vetsmod$suppressOutsiderOutline(
             Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (!AnniOutlineTicker.isOutlineSuppressionActive()) return;
         if (!VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED)) return;
         if (!(entity instanceof AbstractClientPlayer player)) return;

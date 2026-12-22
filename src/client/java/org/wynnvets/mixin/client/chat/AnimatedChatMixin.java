@@ -31,13 +31,13 @@ public class AnimatedChatMixin {
 
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"))
     private void vetsmod$beforeAddLines(GuiMessage message, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         vetsmod$prevFirstLine = trimmedMessages.isEmpty() ? null : trimmedMessages.get(0);
     }
 
     @Inject(method = "addMessageToDisplayQueue", at = @At("RETURN"))
     private void vetsmod$afterAddLines(GuiMessage message, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         int added = 0;
         if (vetsmod$prevFirstLine == null) {
             added = trimmedMessages.size();

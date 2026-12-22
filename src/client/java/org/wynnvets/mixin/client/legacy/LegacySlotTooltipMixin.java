@@ -52,7 +52,7 @@ public abstract class LegacySlotTooltipMixin {
                                             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
     private void vetsmod$recolorLegacySlotTooltip(
             GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft() || !slot.hasItem()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft() || !slot.hasItem()) return;
         Tooltip tooltip = ((AbstractWidgetAccessor) (Object) this).vetsmod$getTooltip().get();
         if (tooltip == null) return;
         TooltipAccessor read = (TooltipAccessor) tooltip;

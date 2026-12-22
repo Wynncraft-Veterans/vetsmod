@@ -40,6 +40,7 @@ public final class LegacyTooltipEventListener {
 
     @SubscribeEvent(priority = EventPriority.NORMAL)
     public void onItemTooltipRender(ItemTooltipRenderEvent event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         // LegacyHighlightMixin records only the slot under the mouse; this event also fires for
         // the one the keyboard selected.
         ItemStack stack = event.getItemStack();
@@ -63,6 +64,7 @@ public final class LegacyTooltipEventListener {
      */
     @SubscribeEvent
     public void onInventoryKeyPress(InventoryKeyPressEvent event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         for (KeyMapping km : McUtils.options().keyMappings) {
             if (km.getName().contains("screenshotItem")) {
                 if (km.matches(event.getKeyEvent())) {

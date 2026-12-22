@@ -29,6 +29,7 @@ public final class LegacyHighlightEventListener {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onSlotRenderPre(SlotRenderEvent.Pre event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         Slot slot = event.getSlot();
         LegacyHighlightPainter.paintIfLegacy(
                 event.getGuiGraphics(), slot.getItem(), event.itemX(), event.itemY());

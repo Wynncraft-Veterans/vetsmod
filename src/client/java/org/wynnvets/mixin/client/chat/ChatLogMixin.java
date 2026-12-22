@@ -47,7 +47,8 @@ public class ChatLogMixin {
             cancellable = true,
             require = 2)
     private void onChatMessage(Component message, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft() || !ChatHookGate.shouldRun(this, message)) {
+        if (!ServerConnectionListener.enabledOnWynncraft()
+                || !ChatHookGate.shouldRun(this, message)) {
             return;
         }
 

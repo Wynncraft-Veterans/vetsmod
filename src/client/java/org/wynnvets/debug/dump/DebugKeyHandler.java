@@ -46,7 +46,7 @@ public final class DebugKeyHandler {
 
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
-                    if (!ServerConnectionListener.onWynncraft()
+                    if (!ServerConnectionListener.enabledOnWynncraft()
                             || !VetsConfig.get(DebugConfigManager.ITEM_DUMP)) {
                         itemDumpKeyWasDown = false;
                         suppressUntilKeyRelease = false;

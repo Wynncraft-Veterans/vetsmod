@@ -31,7 +31,7 @@ public final class TerritoryLineRenderer {
     }
 
     private static void render() {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (!TerritoryLineManager.hasAnyActive()) return;
 
         if (McUtils.player() == null) return;

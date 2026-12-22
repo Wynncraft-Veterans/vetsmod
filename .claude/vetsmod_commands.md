@@ -303,7 +303,7 @@ hands every other command to
 
 1. `UnlockCommandMixin` catches the word `unlock` in any letter case, and a bare `/unlock` prints its usage.
    Off Wynncraft it passes through, unless its argument looks like a vetsmod key: that is stopped with a red
-   "Not sent: …" line, so the key reaches no other server.
+   "Not sent: …" line, so the key reaches no other server. While vetsmod is turned off it always passes through.
 2. `UnlockManager.tryUnlock` checks the key's shape (32 to 200 URL-safe base64 characters). One that fails
    prints a red line and stores nothing.
 3. It stores the key, forgets the session's old verdict and sends an `auth` frame. With the socket down the
@@ -316,7 +316,7 @@ the warning a Returners player without a key gets.
 
 ### The intercepted prefixes
 
-`GuildChatDispatcher.intercept` matches these in any letter case. Off Wynncraft none of them is, and every
+`GuildChatDispatcher.intercept` matches these in any letter case. Off Wynncraft, or while vetsmod is turned off, none of them is, and every
 command goes to that server. On Wynncraft, a command whose gate fails passes through too, sent as typed, unless
 its row says otherwise. The staff commands match their bare word as well, and print their usage line for it.
 

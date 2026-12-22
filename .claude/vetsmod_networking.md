@@ -171,7 +171,7 @@ All are started from `VetsmodClient.onInitializeClient` and run until the game c
 
 [PollingService](../src/client/java/org/wynnvets/fetcher/polling/PollingService.java) gives each schedule one named daemon thread. Every poll schedule goes through it.
 
-**Nothing polls off Wynncraft.** Every run first asks `pollOnlyWhile`'s test, `ServerConnectionListener::onWynncraft`, and is skipped while it refuses. On a Wynncraft join `pollStaleNow` runs at once every service with no initial delay whose last run is at least a period old.
+**Nothing polls off Wynncraft, or while vetsmod is turned off.** Every run first asks `pollOnlyWhile`'s test, `ServerConnectionListener::enabledOnWynncraft`, and is skipped while it refuses. On a Wynncraft join, and on turning vetsmod back on, `pollStaleNow` runs at once every service with no initial delay whose last run is at least a period old.
 
 ### PolledJson — the shared JSON poller
 
@@ -206,7 +206,7 @@ Its key normaliser is applied both when a body is read and when a key is looked 
 - **Disconnect**: `stop()` resets guild state, closes the WebSockets, unregisters the outbound handler and clears its caches.
 - **The off switch**: turning vetsmod off (`VetsmodSwitch`) leaves the world queue and runs `stop()`; turning it on again on Wynncraft runs `start()` and, in a world, `GuildLifecycle.onEnteredWorld()` and a party recapture. A queue entered before the socket unlocks again is not reported.
 
-Every hook uses the same `onWynncraft()` test ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
+Every hook uses the same `enabledOnWynncraft()` test ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
 
 [WynntilsEventListener](../src/client/java/org/wynnvets/listeners/WynntilsEventListener.java) passes world and guild events to `GuildLifecycle` ([vetsmod_guild_system.md](vetsmod_guild_system.md) §1) and relays the guild chat a Returner sees (`ChatMessageEvent.Match`, GUILD type), skipping lines vetsmod displayed itself:
 

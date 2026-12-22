@@ -104,7 +104,7 @@ public class VetsmodClient implements ClientModInitializer {
         AnniZoneLineRenderer.register();
         GhostsPromptHandler.register();
         // Each poll asks first, so nothing is fetched off Wynncraft. A join catches up.
-        PollingService.pollOnlyWhile(ServerConnectionListener::onWynncraft);
+        PollingService.pollOnlyWhile(ServerConnectionListener::enabledOnWynncraft);
         AnniZone.start();
         SupportersPoller.start();
         StaffRanksPoller.start();

@@ -149,7 +149,9 @@ public final class PartyRosterListener {
     // --- snapshot + send ---------------------------------------------------
 
     private static void captureAndSchedule() {
-        // On the render thread (see Threading in the class Javadoc).
+        // On the render thread (see Threading in the class Javadoc). The heartbeat recaptures
+        // through here too, so the gate stops it.
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         Snapshot snap;
         if (Models.Party.isInParty()) {
             String leader = Models.Party.getPartyLeader().orElse("");

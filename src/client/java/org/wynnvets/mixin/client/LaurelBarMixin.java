@@ -46,7 +46,7 @@ public class LaurelBarMixin {
     private List<LeaderboardBadge> vetsmod$appendLaurels(
             LeaderboardService service, UUID uuid, Operation<List<LeaderboardBadge>> original) {
         List<LeaderboardBadge> badges = original.call(service, uuid);
-        return ServerConnectionListener.onWynncraft()
+        return ServerConnectionListener.enabledOnWynncraft()
                 ? LaurelBadges.withLaurels(badges, uuid)
                 : badges;
     }
@@ -79,7 +79,7 @@ public class LaurelBarMixin {
             float horizontalShift,
             float verticalShift,
             Operation<Void> original) {
-        if (ServerConnectionListener.onWynncraft()) {
+        if (ServerConnectionListener.enabledOnWynncraft()) {
             LaurelBadges.onBadgeDrawn();
             if (LaurelBadges.isLaurel(uOffset)) {
                 texture = LaurelBadges.TEXTURE;

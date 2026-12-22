@@ -11,7 +11,7 @@ Where things live, and which doc to read before changing them. Behaviour is in t
 ## Entry points
 
 - [`Vetsmod`](../src/main/java/org/wynnvets/Vetsmod.java) — the common initializer. It only logs: everything the mod does is client-side.
-- [`VetsmodSwitch`](../src/client/java/org/wynnvets/VetsmodSwitch.java) — the `enabled` setting, which turns everything off and on again at run time ([vetsmod_config.md](vetsmod_config.md)).
+- [`VetsmodSwitch`](../src/client/java/org/wynnvets/VetsmodSwitch.java) — the `enabled` setting, which turns everything off and on again at run time ([CLAUDE.md](CLAUDE.md) §Off Wynncraft).
 - [`VetsmodClient`](../src/client/java/org/wynnvets/VetsmodClient.java) — starts everything else, in two phases: `onInitializeClient()`, then `onClientStarted()` for whatever needs Wynntils' event bus or core components. Its Javadoc says why they are apart and which steps depend on their order; read it before adding one.
 
 ## Package map
@@ -38,7 +38,7 @@ Client packages, under `org.wynnvets`:
 | `guild` | Guild, unlock and staff state behind the `GuildStateManager` facade, and what happens on a world join or disconnect (`GuildLifecycle`) | [guild system](vetsmod_guild_system.md) |
 | `items` | Legacy-item detection (`ItemDefinitions` over `definitions.yml`) and its tooltips, highlights and screenshots; underrolled items | [legacy items](project_legacy_items.md) |
 | `laurels` | The top-3 laurels on Wynntils' nametag badge bar, and `/wv laurels` | [laurels](vetsmod_laurels.md) |
-| `listeners` | Subscribers to Wynntils' events, and `ServerConnectionListener`, the Fabric connection hooks and the `onWynncraft()` test | [networking](vetsmod_networking.md) §6, [retro](vetsmod_retro.md) |
+| `listeners` | Subscribers to Wynntils' events, and `ServerConnectionListener`, the Fabric connection hooks and the `enabledOnWynncraft()` test | [networking](vetsmod_networking.md) §6, [retro](vetsmod_retro.md) |
 | `mixin.client` | Every mixin and accessor | [mixins](vetsmod_mixins.md) |
 | `mwe.anni` | The annihilation subsystem: snapshots, modes, boss bar, highlights, zone lines, RSVP | [MWE](vetsmod_mwe_anni.md) |
 | `queue` | World-queue state | [below](#queue-subsystem) |

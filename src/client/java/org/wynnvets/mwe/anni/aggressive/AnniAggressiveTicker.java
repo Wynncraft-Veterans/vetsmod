@@ -53,7 +53,7 @@ public final class AnniAggressiveTicker {
     }
 
     private static boolean computeGate() {
-        if (!ServerConnectionListener.onWynncraft()) return false;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return false;
         if (AnniModeManager.current() != AnniMode.AGGRESSIVE) return false;
         AnniSnapshot snapshot = AnniSnapshotCache.latest();
         if (snapshot == null) return false;

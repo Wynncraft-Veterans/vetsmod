@@ -37,7 +37,7 @@ public abstract class BossHealthOverlayMixin {
             at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private Collection<LerpingBossEvent> vetsmod$filterRenderToOurs(
             Map<UUID, LerpingBossEvent> events) {
-        if (!ServerConnectionListener.onWynncraft() || !VetsBossBarManager.isActive()) {
+        if (!ServerConnectionListener.enabledOnWynncraft() || !VetsBossBarManager.isActive()) {
             return events.values();
         }
         LerpingBossEvent ours = events.get(VetsBossBarManager.barUuid());

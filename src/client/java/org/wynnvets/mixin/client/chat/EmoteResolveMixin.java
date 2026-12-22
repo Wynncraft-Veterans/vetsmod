@@ -38,7 +38,7 @@ public class EmoteResolveMixin {
                             + "Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
             at = @At("STORE"))
     private GuiMessage vetsmod$resolveEmotes(GuiMessage message) {
-        if (!ServerConnectionListener.onWynncraft() || !EmoteFormatter.emittedAny()) {
+        if (!ServerConnectionListener.enabledOnWynncraft() || !EmoteFormatter.emittedAny()) {
             return message;
         }
         Component resolved = EmoteResolver.resolve(message.content());

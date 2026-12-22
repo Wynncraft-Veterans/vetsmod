@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.neoforged.bus.api.SubscribeEvent;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 
 /**
@@ -86,11 +87,13 @@ public final class QueueDetector {
 
     @SubscribeEvent
     public void onTitleSet(TitleSetTextEvent event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         handleTitleText(event.getComponent().getString());
     }
 
     @SubscribeEvent
     public void onWorldStateChanged(WorldStateEvent event) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (event.getNewState() == WorldState.WORLD) {
             QueueStateManager.exit("world");
         }

@@ -267,7 +267,7 @@ public final class RetroHud {
     private static Mode mode() {
         if (!RetroModeManager.isPartLive(RetroPart.HUD)) return Mode.VANILLA;
         // Asked even once stopped: off Wynncraft, vanilla's elements still draw.
-        if (!GUARD.callEvenIfStopped(ServerConnectionListener::onWynncraft, true)) {
+        if (!GUARD.callEvenIfStopped(ServerConnectionListener::enabledOnWynncraft, true)) {
             return Mode.VANILLA;
         }
         return GUARD.stopped() ? Mode.NONE : Mode.RETRO;

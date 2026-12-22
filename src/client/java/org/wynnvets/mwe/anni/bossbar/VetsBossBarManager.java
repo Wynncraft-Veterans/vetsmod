@@ -130,7 +130,7 @@ public final class VetsBossBarManager {
         // Deactivating also stops the snapshot pings: FlashTracker queues one only while the bar
         // is up.
         AnniMode mode = AnniModeManager.current();
-        if (mode == AnniMode.SILENT || !ServerConnectionListener.onWynncraft()) {
+        if (mode == AnniMode.SILENT || !ServerConnectionListener.enabledOnWynncraft()) {
             if (active) deactivate();
             return;
         }

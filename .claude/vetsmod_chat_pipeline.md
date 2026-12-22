@@ -22,7 +22,7 @@ vetsmod reads each system message as it reaches the chat HUD, hides the answers 
 
 One `HEAD` handler on both entry points, in this order:
 
-0. Return off Wynncraft, and unless this is the HUD's own chat component: `ChatHookGate.shouldRun` skips the copies Wynntils' Chat Tabs add to their own components.
+0. Return off Wynncraft or while vetsmod is turned off, and unless this is the HUD's own chat component: `ChatHookGate.shouldRun` skips the copies Wynntils' Chat Tabs add to their own components.
 1. `StreamerModeChatDetector.observe(serverText)`, before any logging. `serverText` is `ChatChannels.serverText(message)` (§3), or `null` for a line vetsmod itself is displaying (`LocalChatDispatch.isInternalDispatch()`).
 2. `ChatLogger.logMessage`, not for an internal dispatch.
 3. `GuildStateManager.processGuildCheckMessage(serverText)`: takes in `/gu stats` output, and hides it when vetsmod asked for it.
@@ -237,4 +237,4 @@ Rank-letter glyphs aren't `chat/prefix`: vetsmod's own pills render in the defau
   - `StaffGuildAlertRewriter`, for a native line only in VETS' own guild chat (`isVetsGuildChat()`);
   - `ServerGuildChatRewriter` and `GuildEmoteRewriter`, for a line `ChatChannels.isGuild` says is guild chat.
 
-  Every other line never gets emotes: local, shout, party, private and pet chat, another guild's chat, the MOTD, and `SpoilerRewriter`'s lines. `EmoteResolveMixin` asks `onWynncraft()` and `EmoteFormatter.emittedAny()` instead.
+  Every other line never gets emotes: local, shout, party, private and pet chat, another guild's chat, the MOTD, and `SpoilerRewriter`'s lines. `EmoteResolveMixin` asks `enabledOnWynncraft()` and `EmoteFormatter.emittedAny()` instead.

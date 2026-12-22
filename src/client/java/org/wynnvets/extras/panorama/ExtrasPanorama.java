@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.wynnvets.Vetsmod;
+import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
@@ -25,8 +26,8 @@ import org.wynnvets.retro.RetroModeManager;
  * The panorama easter egg: while {@code /wv extras panorama} is on and retro is off, the panorama
  * behind the main menu is Vetlas ({@link HostedPanorama#VETLAS}), in place of the one the loaded
  * packs give. The gate is retro's setting, not its pack: retro draws its own panorama through its
- * pack, so while retro is on the egg gives way, even where retro's panorama does not show. See
- * {@code vetsmod_extras.md}.
+ * pack, so while retro is on the egg gives way, even where retro's panorama does not show. Nor does
+ * it show while vetsmod is turned off ({@link VetsmodSwitch}). See {@code vetsmod_extras.md}.
  *
  * <p>Its faces are downloaded the first time they are wanted, when the egg is turned on or drawn,
  * so a player who never turns it on downloads nothing; until they are here, and if their download
@@ -106,7 +107,7 @@ public final class ExtrasPanorama {
     public static void draw(Minecraft minecraft, CubeMap stock, Consumer<CubeMap> render) {
         CubeMap vetlas = null;
         try {
-            if (!failed && isOn() && !RetroModeManager.isEnabled()) {
+            if (!failed && isOn() && !RetroModeManager.isEnabled() && VetsmodSwitch.isEnabled()) {
                 if (cubeMap == null) cubeMap = load(minecraft.getTextureManager());
                 vetlas = cubeMap;
             } else if ((cubeMap != null || registered || decoding != null)

@@ -75,7 +75,7 @@ public final class GuildChatDispatcher {
      * @return {@code true} to cancel the command, {@code false} to let it go to the server
      */
     public static boolean intercept(String command) {
-        if (BYPASS.get() || !ServerConnectionListener.onWynncraft()) return false;
+        if (BYPASS.get() || !ServerConnectionListener.enabledOnWynncraft()) return false;
         // Before the isUnlocked() check below: handleGuildChat has its own.
         if (command.regionMatches(true, 0, "g ", 0, 2)) {
             return handleGuildChat(command.substring(2));

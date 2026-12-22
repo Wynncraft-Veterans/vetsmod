@@ -15,15 +15,15 @@ import org.wynnvets.logging.VetsLogger;
 /**
  * Registers Fabric client networking callbacks for server join and disconnect events.
  *
- * <p>vetsmod does nothing off Wynncraft: on any other server, and in singleplayer, its hooks,
- * commands, pollers and sockets all stay idle. {@link #onWynncraft()} is the one test they share,
- * and {@code WynncraftGateTripwireTest} fails the build on a hook that does not ask it. On a
- * Wynncraft join, {@link #start()} opens the v1 WebSockets and has the pollers catch up. On
- * disconnect, {@link #stop()} closes the sockets and clears the per-connection guild, auth and
- * world-join state through
- * {@link org.wynnvets.guild.GuildLifecycle#reset() GuildLifecycle.reset()}, so that it is
- * re-evaluated when the player reconnects to a server, and ends any {@code /wv distribute} run
- * and its queue
+ * <p>vetsmod does nothing off Wynncraft, and nothing anywhere while it is turned off
+ * ({@link VetsmodSwitch}): on any other server, and in singleplayer, its hooks, commands, pollers
+ * and sockets all stay idle. {@link #enabledOnWynncraft()} is the one test they share, and
+ * {@code WynncraftGateTripwireTest} fails the build on a hook that does not ask it. On a Wynncraft
+ * join, {@link #start()} opens the v1 WebSockets and has the pollers catch up. On disconnect,
+ * {@link #stop()} closes the sockets and clears the per-connection guild, auth and world-join
+ * state through {@link org.wynnvets.guild.GuildLifecycle#reset() GuildLifecycle.reset()}, so that
+ * it is re-evaluated when the player reconnects to a server, and ends any {@code /wv distribute}
+ * run and its queue
  * ({@link org.wynnvets.distribute.DistributeRuns#reset() DistributeRuns.reset()}). Turning
  * vetsmod on or off on Wynncraft runs the same two.</p>
  */

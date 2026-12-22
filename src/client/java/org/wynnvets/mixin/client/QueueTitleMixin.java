@@ -30,7 +30,7 @@ public class QueueTitleMixin {
                     "setTitleText(Lnet/minecraft/network/protocol/game/ClientboundSetTitleTextPacket;)V",
             at = @At("HEAD"))
     private void vetsmod$onSetTitleText(ClientboundSetTitleTextPacket packet, CallbackInfo ci) {
-        if (!ServerConnectionListener.onWynncraft()) return;
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
         QueueDetector.handleTitleText(packet.text().getString());
     }
 }
