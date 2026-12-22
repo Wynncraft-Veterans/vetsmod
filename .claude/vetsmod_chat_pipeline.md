@@ -186,7 +186,7 @@ Wraps each new chat line so its marker colours draw as a moving gradient. [vetsm
 | `chat/prefix` | Guild badge, alerts, block markers | `\uDAFF\uDFFC` (guild badge) |
 | `banner/pill` | Server-rendered rank pills | background (aqua) + foreground (dark) composite |
 | Spoiler PUA | Encoded spoilers | `\uF600`/`\uF601` delimiters, `\uF602–\uF700` content |
-| `vetsmod:emoji` | Unicode emoji in vets lines, with `/wv extras emotes` on | Noto Emoji Bold bitmaps: a single emoji draws as its own codepoints, any other sequence as one stand-in in `U+F000–F3FF`. Falls back to `minecraft:include/unifont` ([vetsmod_extras.md](vetsmod_extras.md)) |
+| `vetsmod:emoji` | Unicode emoji in vets lines, with `/wv extras emotes` on | Noto Emoji Bold bitmaps: a single emoji draws as its own codepoints, any other sequence as one stand-in in `U+F000–F3FF`. Falls back to `minecraft:include/unifont` ([vetsmod_emotes.md](vetsmod_emotes.md)) |
 | `vetsmod:emote` | vetscord emotes | One codepoint each in `U+F400–F5FF`, no fallback. The font file does not exist until the first custom emote is added |
 | `vetsmod:emote_pending` | A known `:name:` token until `EmoteResolver` runs | The token's text plus `U+2060`, drawn as plain `minecraft:default` text with the joiner at zero width |
 

@@ -8,7 +8,7 @@ import org.wynnvets.guild.GuildStateManager;
  * The emotes easter egg: while {@code /wv extras emotes} is on, emoji and Discord
  * {@code :shortcodes:} in vets chat draw in Noto Emoji Bold. Only vets-scoped lines get them:
  * VETS' native guild chat, the server's guild, queue, waitlist, honourary and bridge lines, the
- * {@code /wg} and queue echoes, staff alerts and {@code /v}. See {@code vetsmod_extras.md}.
+ * {@code /wg} and queue echoes, staff alerts and {@code /v}. See {@code vetsmod_emotes.md}.
  *
  * <p>The drawing is {@link org.wynnvets.chat.emote.EmoteFormatter EmoteFormatter}'s, called by
  * each vets-scoped line's builder when {@link #applies()} passes, and by

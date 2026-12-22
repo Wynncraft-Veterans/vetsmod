@@ -1,6 +1,6 @@
-# emoji.tsv: the Unicode emoji table of vetsmod's /wv extras emotes.
+# emoji.tsv: the Unicode emoji table of vetsmod's emotes in vets chat.
 # GENERATED FILE. Never hand-edit it: rebuild it with vetsmod's emoji generator (see
-# vetsmod's .claude/vetsmod_extras.md, "The emotes").
+# vetsmod's .claude/vetsmod_emotes.md, "Rebuilding the Unicode sheets").
 # Format: sequence<TAB>render<TAB>names; '#' lines are comments, blank lines are ignored.
 #   sequence: the emoji's code points, uppercase hex, the exact string to match in chat.
 #   render:   the code points the client emits. A single emoji (one base, optionally FE0F

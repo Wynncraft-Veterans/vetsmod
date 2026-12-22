@@ -162,7 +162,7 @@ Pushed once when a client connects to `/v1/outbound` (§2.1):
 
 ### Emoji in chat `message` fields
 
-A `bridge` line carries a custom Discord emoji as `:name:`, and Unicode emoji as themselves. A client that does not draw emotes shows the text; vetsmod draws it with `/wv extras emotes` on ([vetsmod_extras.md](vetsmod_extras.md) "The emotes"). In the other direction a client's `message` reaches every other client unchanged, and only the copy posted to Discord has its `:name:` tokens turned into emoji ([server_discord_bot.md](server_discord_bot.md) §8).
+A `bridge` line carries a custom Discord emoji as `:name:`, and Unicode emoji as themselves. A client that does not draw emotes shows the text; vetsmod draws it with `/wv extras emotes` on ([vetsmod_emotes.md](vetsmod_emotes.md)). In the other direction a client's `message` reaches every other client unchanged, and only the copy posted to Discord has its `:name:` tokens turned into emoji ([server_discord_bot.md](server_discord_bot.md) §8).
 
 ## 2. REST endpoints
 

@@ -9,7 +9,8 @@
 - [Chat Pipeline](vetsmod_chat_pipeline.md) — Incoming line rewriters, outgoing dispatch, the WebSocket display path, spoilers, fonts and PUA ranges
 - [Commands Reference](vetsmod_commands.md) — Every command with its gate and handler: the `/wv` tree, `/motd`, `/unlock` and the intercepted chat prefixes
 - [Config Reference](vetsmod_config.md) — Every config key, user-facing and internal: defaults, validation, storage
-- [Extras](vetsmod_extras.md) — `/wv extras`: the daily sudoku, the Vetlas panorama, emotes and how to rebuild their sheets
+- [Emotes](vetsmod_emotes.md) — Noto Emoji in vets chat (`/wv extras emotes`): scope, precedence, fonts, the tables, custom emotes and rebuilding the sheets
+- [Extras](vetsmod_extras.md) — `/wv extras`: the daily sudoku, the Vetlas panorama and emotes (Emotes has their doc)
 - [Guild / Unlock / Staff-Rank System](vetsmod_guild_system.md) — How guild, tier and staff status are worked out, the key flow, and the session warning
 - [Guild Resource Distribution](vetsmod_distribute.md) — `/wv distribute`: the menu automation and the server behaviour its timings answer
 - [Legacy Items System](project_legacy_items.md) — Legacy-item detection, tooltip rewriting, highlights, and `definitions.yml`

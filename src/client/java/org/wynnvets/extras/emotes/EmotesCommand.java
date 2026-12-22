@@ -9,7 +9,7 @@ import org.wynnvets.chat.ChatUtils;
 
 /**
  * Builds {@code /wv extras emotes}: typed bare it says whether emotes are on, and {@code on} and
- * {@code off} turn them on and off ({@link ExtrasEmotes}). See {@code vetsmod_extras.md}.
+ * {@code off} turn them on and off ({@link ExtrasEmotes}). See {@code vetsmod_emotes.md}.
  */
 public final class EmotesCommand {
 

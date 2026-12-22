@@ -22,7 +22,7 @@ Client packages, under `org.wynnvets`:
 | `api` | The two WebSockets: `V1ApiManager` over `WsClient`, `V1Frames` (builds the frames), the ack routers, and `SessionAuthState` (what the auth ack said). `VetsApi`, `WynnCraftApi` and `MojangApi` hold the HTTP endpoints | [networking](vetsmod_networking.md) §1–§3 |
 | `chat` | Lines in and out: `OutboundDisplayHandler` shows what the server relays, `WarningFrameRenderer` its warnings, `PillCodec` and `PillFormatter` the rank pills, and the line parsers and formatters the rest share | [chat pipeline](vetsmod_chat_pipeline.md), [PUA pills](vetsmod_pua_pills.md) |
 | `chat.dispatcher` | `GuildChatDispatcher`, which routes the typed commands vetsmod intercepts, the `/v` fan-out and the `/find` batches | [chat pipeline](vetsmod_chat_pipeline.md) §9, [commands](vetsmod_commands.md) §2 |
-| `chat.emote` | The emote table, scanner and drawing behind `/wv extras emotes` | [extras](vetsmod_extras.md) |
+| `chat.emote` | The emote table, scanner and drawing behind `/wv extras emotes` | [emotes](vetsmod_emotes.md) |
 | `chat.rewriter` | The rewriters `ChatLogMixin` runs over each incoming line | [chat pipeline](vetsmod_chat_pipeline.md) §2–§3 |
 | `chat.spoiler` | The private-use encoding of `\|\|spoilers\|\|` | [chat pipeline](vetsmod_chat_pipeline.md) §4 |
 | `commands` | The `/wv` tree (`CommandRegistry`), its help and config commands, the caution family, the invite gate, and `CommandCompletionSync`, which keeps tab completion in step with the gates | [commands](vetsmod_commands.md) |
