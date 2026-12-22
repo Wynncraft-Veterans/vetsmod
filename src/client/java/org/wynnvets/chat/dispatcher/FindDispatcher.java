@@ -41,7 +41,8 @@ public final class FindDispatcher {
      * <p>{@code resultFuture} completes with username to server: the lower-cased server name,
      * {@link #PRIVATE_SERVER}, or {@code null} when the player is offline or no reply came in
      * time. With no names or no local player it completes with an empty map, and with the
-     * exception if the batch throws.</p>
+     * exception if the batch throws. Once vetsmod {@linkplain DispatchCoordinator#stopped() stops}
+     * it is cancelled.</p>
      */
     public static void enqueueFindBatch(
             List<String> usernames, CompletableFuture<Map<String, String>> resultFuture) {
@@ -56,7 +57,7 @@ public final class FindDispatcher {
 
     // ──────────────────────────── Find-batch dispatch ────────────────────────────
 
-    /** Looks up each name of a batch in turn, then completes its future. */
+    /** Looks up each name of a batch in turn, then completes its future, or cancels it. */
     static void processFindBatch(FindBatch batch) {
         Minecraft minecraft = McUtils.mc();
         LocalPlayer player = minecraft.player;
@@ -69,11 +70,19 @@ public final class FindDispatcher {
         Map<String, String> results = new LinkedHashMap<>();
 
         for (String username : batch.usernames()) {
+            if (DispatchCoordinator.stopped()) {
+                break;
+            }
             String server = tryFindUser(minecraft, player, username);
             results.put(username, server);
             // Wynntils command queue handles rate-limiting between sends
         }
 
+        // Asked again after the last send, which the render thread can have refused.
+        if (DispatchCoordinator.stopped()) {
+            batch.resultFuture().cancel(false);
+            return;
+        }
         batch.resultFuture().complete(results);
     }
 
@@ -89,7 +98,7 @@ public final class FindDispatcher {
         minecraft.execute(
                 () -> {
                     try {
-                        if (player.connection == null) {
+                        if (player.connection == null || DispatchCoordinator.stopped()) {
                             return;
                         }
 

@@ -142,7 +142,7 @@ The badge a line opens with. One used again within 18 chat lines shrinks to a co
 ### DispatchCoordinator
 [DispatchCoordinator](../src/client/java/org/wynnvets/chat/dispatcher/DispatchCoordinator.java)
 
-Owns the staff gate and the one thread that sends the `/v` fan-out and the `/find` batches, one command at a time. Its Javadoc has the order, and why a `/v` waits for a running `/find` batch.
+Owns the staff gate and the one thread that sends the `/v` fan-out and the `/find` batches, one command at a time. Its Javadoc has the order, and why a `/v` waits for a running `/find` batch. Once vetsmod stops (`stopped()`: turned off or off Wynncraft), nothing more is sent: the queues are dropped, a `/find` batch's future is cancelled, and no warning shows.
 
 The player who typed the command always hears why it reached nobody, in yellow:
 

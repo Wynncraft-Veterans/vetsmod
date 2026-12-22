@@ -23,6 +23,7 @@ import org.wynnvets.api.V1ApiManager;
 import org.wynnvets.api.VetsApi;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.guild.GuildStateManager;
+import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.util.HttpClients;
 import org.wynnvets.util.Json;
@@ -58,6 +59,9 @@ import org.wynnvets.util.PlayerNames;
  *       queues one batch for every name, so yielding between batches would not help.</li>
  *   <li>The gate asks the staff feed only when neither the auth ack nor an earlier check has
  *       confirmed the player. A failed check is not remembered: the next command asks again.</li>
+ *   <li>Nothing more goes out once vetsmod {@linkplain #stopped() stops}. Each send asks on the
+ *       render thread, a pass drops what is queued and cancels each {@code /find} batch's future,
+ *       and a feed check that ends afterwards does nothing.</li>
  * </ul>
  */
 public final class DispatchCoordinator {
@@ -193,6 +197,9 @@ public final class DispatchCoordinator {
                                 boolean listed =
                                         selfSeenInStaffFeedThisWorld
                                                 || isSelfListedInOnlineStaffFeed();
+                                if (stopped()) {
+                                    return;
+                                }
                                 if (!listed) {
                                     showStaffOnlineStatusWaitMessage(StaffWaitCause.IN_PROGRESS);
                                     return;
@@ -242,13 +249,20 @@ public final class DispatchCoordinator {
                                 boolean listed =
                                         selfSeenInStaffFeedThisWorld
                                                 || isSelfListedInOnlineStaffFeed();
+                                if (stopped()) {
+                                    return;
+                                }
                                 if (!listed) {
                                     showStaffOnlineStatusWaitMessage(StaffWaitCause.IN_PROGRESS);
                                     return;
                                 }
 
                                 selfSeenInStaffFeedThisWorld = true;
-                                McUtils.mc().execute(action);
+                                McUtils.mc()
+                                        .execute(
+                                                () -> {
+                                                    if (!stopped()) action.run();
+                                                });
                             } catch (Exception e) {
                                 VetsLogger.warn(
                                         "Failed to verify online staff status: {}", e.getMessage());
@@ -303,6 +317,11 @@ public final class DispatchCoordinator {
     /** One pass: every queued message, then every queued {@code /find} batch. */
     private static void processBatch() {
         try {
+            if (stopped()) {
+                dropQueued();
+                return;
+            }
+
             if (!MESSAGE_QUEUE.isEmpty()) {
                 MessageFanoutDispatcher.processMessageBatch();
             }
@@ -324,10 +343,29 @@ public final class DispatchCoordinator {
         }
     }
 
+    /** Drops every queued message and cancels every queued {@code /find} batch. */
+    private static void dropQueued() {
+        MESSAGE_QUEUE.clear();
+        FindDispatcher.FindBatch findBatch;
+        while ((findBatch = FindDispatcher.FIND_BATCH_QUEUE.poll()) != null) {
+            findBatch.resultFuture().cancel(false);
+        }
+    }
+
     // ──────────────────────────── Helpers (some package-private, for
     // MessageFanoutDispatcher) ────────────────────────────
 
+    /**
+     * Whether vetsmod has stopped acting, turned off or off Wynncraft
+     * ({@link ServerConnectionListener#enabledOnWynncraft()}). Asked on the render thread just
+     * before a send, it is exact, as turning vetsmod off happens there too.
+     */
+    static boolean stopped() {
+        return !ServerConnectionListener.enabledOnWynncraft();
+    }
+
     static void showNoRecipientsWarning(NoRecipientsCause cause) {
+        if (stopped()) return;
         ChatUtils.sendLocalMessage(
                 Component.literal(cause.message()).withStyle(ChatFormatting.YELLOW));
     }

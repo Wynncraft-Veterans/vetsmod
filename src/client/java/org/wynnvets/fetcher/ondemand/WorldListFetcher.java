@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -109,6 +110,10 @@ public final class WorldListFetcher {
                                             })
                                     .exceptionally(
                                             e -> {
+                                                // Cancelled once vetsmod stops: say nothing.
+                                                if (e.getCause() instanceof CancellationException) {
+                                                    return null;
+                                                }
                                                 VetsLogger.warn(
                                                         "World list find batch failed: {}",
                                                         e.getMessage());

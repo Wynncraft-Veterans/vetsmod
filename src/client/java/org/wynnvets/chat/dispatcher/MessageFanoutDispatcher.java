@@ -47,7 +47,8 @@ public final class MessageFanoutDispatcher {
     /**
      * Sends each queued message to every other online staff member, in order. The staff list is
      * fetched once per batch, and a member found offline is skipped for the rest of it. With no
-     * local player the queue is dropped, so the executor does not loop on it.
+     * local player the queue is dropped, so the executor does not loop on it, and so it is once
+     * vetsmod {@linkplain DispatchCoordinator#stopped() stops}, with no warning.
      */
     static void processMessageBatch() {
         try {
@@ -94,6 +95,9 @@ public final class MessageFanoutDispatcher {
                     FeedbackResult result = dispatchWithRetries(minecraft, recipient, payload);
 
                     switch (result) {
+                        case STOPPED:
+                            DispatchCoordinator.MESSAGE_QUEUE.clear();
+                            return;
                         case DELIVERED:
                             deliveredThisMessage = true;
                             break;
@@ -142,7 +146,9 @@ public final class MessageFanoutDispatcher {
     private enum FeedbackResult {
         DELIVERED,
         OFFLINE,
-        FAILED
+        FAILED,
+        /** Not sent: vetsmod has {@linkplain DispatchCoordinator#stopped() stopped}. */
+        STOPPED
     }
 
     /** Sends one {@code /msg} to one recipient, again when it gets no feedback. */
@@ -151,7 +157,7 @@ public final class MessageFanoutDispatcher {
         for (int attempt = 1; attempt <= MAX_DISPATCH_ATTEMPTS; attempt++) {
             FeedbackResult result = tryDispatchOnce(minecraft, recipient, payload);
 
-            if (result == FeedbackResult.DELIVERED || result == FeedbackResult.OFFLINE) {
+            if (result != FeedbackResult.FAILED) {
                 return result;
             }
 
@@ -171,6 +177,7 @@ public final class MessageFanoutDispatcher {
             Minecraft minecraft, String recipient, String payload) {
         AtomicBoolean commandSent = new AtomicBoolean(false);
         AtomicBoolean skippedSelf = new AtomicBoolean(false);
+        AtomicBoolean refused = new AtomicBoolean(false);
         CountDownLatch submitted = new CountDownLatch(1);
         String recipientLower = recipient.toLowerCase(Locale.ROOT);
 
@@ -179,6 +186,11 @@ public final class MessageFanoutDispatcher {
                     try {
                         LocalPlayer player = minecraft.player;
                         if (player == null || player.connection == null) {
+                            return;
+                        }
+
+                        if (DispatchCoordinator.stopped()) {
+                            refused.set(true);
                             return;
                         }
 
@@ -206,6 +218,10 @@ public final class MessageFanoutDispatcher {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return FeedbackResult.FAILED;
+        }
+
+        if (refused.get()) {
+            return FeedbackResult.STOPPED;
         }
 
         if (skippedSelf.get()) {
