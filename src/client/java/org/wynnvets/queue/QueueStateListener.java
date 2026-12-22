@@ -19,8 +19,9 @@ public interface QueueStateListener {
      * The client left the world queue.
      *
      * @param reason {@code "world"} (a world was reached), {@code "disconnect"},
-     *               {@code "timeout"}, or {@code "guild_message"} (Wynncraft's own guild chat
-     *               arrived, so the client is in a world)
+     *               {@code "timeout"}, {@code "guild_message"} (Wynncraft's own guild chat
+     *               arrived, so the client is in a world), or {@code "turned_off"} (vetsmod was
+     *               turned off)
      */
     default void onQueueExited(String reason) {}
 }

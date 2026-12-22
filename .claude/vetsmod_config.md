@@ -50,6 +50,7 @@ Longs default to 0, strings to empty, and booleans to `false` except `vetsAutome
 
 | Key | Default | Effect |
 |-----|---------|---------|
+| `enabled` | true | Whether vetsmod does anything. Off, it does nothing anywhere, whatever the player's tier, until `/wv config enabled true` (below) |
 | `legacyItemHighlighting` | true | Highlights legacy, enchanted and junk items and rewrites their tooltips. The other `legacyItem*` keys do nothing while it is off |
 | `legacyItemShowEnchantments` | true | Names the enchantment on an enchanted legacy item, on the powder page or in the tooltip text |
 | `legacyItemUnderrolling` | true | Counts an item rerolled fewer times than `definitions.yml`'s `min_rerolls` as legacy, "Underrolled" |
@@ -107,6 +108,10 @@ Longs default to 0, strings to empty, and booleans to `false` except `vetsAutome
 - **`vetsAnniMode`** (`silent`, `passive` or `aggressive`) is written only by `AnniModeManager.transitionTo`: for `/wv anni <mode>` and for the automatic changes. [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md) §Mode state lists them.
 - **`retroTextures`** and **`retroPartsOff`** are written only by `RetroModeManager`, for `/wv retro on|off`, `parts` and `only`, because a change shows only after the resource reload it starts. [vetsmod_retro.md](vetsmod_retro.md) owns the rest.
 
+### `enabled`, the off switch
+
+`/wv config` sets it, but hands the value to `VetsmodSwitch.setEnabled`, its only writer, since a stored value alone would not take effect either. Turning it off on Wynncraft does what leaving does, and on again what joining does; retro's pack and Wynntils settings follow, while `retroTextures` keeps the player's choice. While it is off, `/wv config` refuses every other key.
+
 ## 3. API
 
 `VetsConfig` has a getter and a setter per type (`get`, `getLong`, `getString`, `getTriState`). A setter saves the file at once, and does nothing for a key that has no default. It doesn't check the value: `/wv config` does that first, with `VetsConfigSchema.isFixedValue` and `LegacyItemStyle.isValidColor` and `isValidSprite`.
@@ -119,7 +124,7 @@ To add a key:
 
 ## 4. USER_CONFIG_KEYS order (for /wv config listing)
 
-`/wv config` prints the keys in the order of [VetsConfigSchema.USER_CONFIG_KEYS](../src/client/java/org/wynnvets/config/VetsConfigSchema.java), which groups related keys: legacy items, world-join messages, anni, then the rest. Tab completion sorts them alphabetically.
+`/wv config` prints the keys in the order of [VetsConfigSchema.USER_CONFIG_KEYS](../src/client/java/org/wynnvets/config/VetsConfigSchema.java), which groups related keys: the off switch, legacy items, world-join messages, anni, then the rest. Tab completion sorts them alphabetically.
 
 ## 5. Static defaults
 

@@ -32,7 +32,7 @@ Returners members, waitlisted players and honourary members. Get a key first ([U
 - Guild chat keeps working while you wait in a world queue.
 - Stewards also get a staff chat (`/v`), announcements (`/a`), recruit lookups (`/wv check`) and moderation commands.
 
-`/wv help` lists the commands you can use, and `/wv config` the settings.
+`/wv help` lists the commands you can use, and `/wv config` the settings. `/wv config enabled false` turns the whole mod off, and `/wv config enabled true` turns it back on.
 
 ## Installing
 

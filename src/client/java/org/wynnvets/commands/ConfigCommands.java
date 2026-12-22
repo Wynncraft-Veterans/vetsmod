@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.LegacyItemStyle;
 import org.wynnvets.config.ShippedConfig;
@@ -25,9 +26,11 @@ import org.wynnvets.util.ConfigValueText.Verb;
  * a key it shows one, with a value it sets it.
  *
  * <p>Only {@link VetsConfigSchema#USER_CONFIG_KEYS} can be read or set here, and any other key is
- * refused. {@code default} puts back the value vetsmod ships, or clears a tri-state key, whose
- * null means "default"; string and integer keys also take {@code reset}, the older word for it. A
- * refused command prints a red line and returns 0.</p>
+ * refused. While vetsmod is turned off only {@link VetsConfigKeys#ENABLED} can, which turns it
+ * back on through {@link VetsmodSwitch}, its one writer. {@code default} puts back the value
+ * vetsmod ships, or clears a tri-state key, whose null means "default"; string and integer keys
+ * also take {@code reset}, the older word for it. A refused command prints a red line and returns
+ * 0.</p>
  */
 final class ConfigCommands {
 
@@ -39,6 +42,7 @@ final class ConfigCommands {
             (ctx, builder) -> {
                 String partial = builder.getRemaining().toLowerCase(Locale.ROOT);
                 for (String key : VetsConfigSchema.USER_CONFIG_KEYS) {
+                    if (blockedWhileOff(key)) continue;
                     if (key.toLowerCase(Locale.ROOT).startsWith(partial)) {
                         builder.suggest(key);
                     }
@@ -131,6 +135,7 @@ final class ConfigCommands {
     }
 
     static int configList(CommandContext<FabricClientCommandSource> ctx) {
+        if (blockedWhileOff(null)) return refuseWhileOff();
         MutableComponent header =
                 Component.literal("Configuration:").withStyle(ChatFormatting.GOLD);
         ChatUtils.sendLocalMessageNewBlock(header);
@@ -144,6 +149,7 @@ final class ConfigCommands {
 
     static int configGet(CommandContext<FabricClientCommandSource> ctx) {
         String key = StringArgumentType.getString(ctx, "key");
+        if (blockedWhileOff(key)) return refuseWhileOff();
 
         if (!VetsConfigSchema.isUserConfigKey(key)) {
             ChatUtils.sendLocalMessage(
@@ -158,6 +164,7 @@ final class ConfigCommands {
     static int configSet(CommandContext<FabricClientCommandSource> ctx) {
         String key = StringArgumentType.getString(ctx, "key");
         String rawValue = StringArgumentType.getString(ctx, "value");
+        if (blockedWhileOff(key)) return refuseWhileOff();
 
         if (!VetsConfigSchema.isUserConfigKey(key)) {
             ChatUtils.sendLocalMessage(
@@ -173,13 +180,35 @@ final class ConfigCommands {
         };
     }
 
+    // ── Turned off ──────────────────────────────────────────────────────
+
+    /**
+     * Whether a turned-off vetsmod blocks a key: any but {@link VetsConfigKeys#ENABLED}, or
+     * {@code null} for the whole list.
+     */
+    private static boolean blockedWhileOff(String key) {
+        return !VetsConfigKeys.ENABLED.equals(key) && !VetsmodSwitch.isEnabled();
+    }
+
+    /** Refuses a command because vetsmod is turned off. */
+    private static int refuseWhileOff() {
+        ChatUtils.sendLocalMessage(turnBackOnLine(ChatFormatting.RED));
+        return 0;
+    }
+
+    /** Says that vetsmod is off and how to turn it back on. */
+    private static Component turnBackOnLine(ChatFormatting colour) {
+        return Component.literal("Vetsmod is off. /wv config enabled true turns it back on.")
+                .withStyle(colour);
+    }
+
     // ── Boolean-config helpers ──────────────────────────────────────────
 
     private static int handleBooleanConfigSet(String key, String rawValue) {
         if ("default".equalsIgnoreCase(rawValue)) {
             Boolean defaultVal = ShippedConfig.bool(key);
             if (defaultVal == null) return noShippedDefault(key);
-            VetsConfig.set(key, defaultVal);
+            setBoolean(key, defaultVal);
             ChatUtils.sendLocalMessage(
                     ConfigValueText.booleanLine(Form.SINGLE, key, Verb.RESET_TO, defaultVal));
             return 1;
@@ -192,11 +221,23 @@ final class ConfigCommands {
         }
 
         boolean value = Boolean.parseBoolean(rawValue);
-        VetsConfig.set(key, value);
+        setBoolean(key, value);
 
         ChatUtils.sendLocalMessage(
                 ConfigValueText.booleanLine(Form.SINGLE, key, Verb.SET_TO, value));
+        if (VetsConfigKeys.ENABLED.equals(key) && !value) {
+            ChatUtils.sendLocalMessage(turnBackOnLine(ChatFormatting.GRAY));
+        }
         return 1;
+    }
+
+    /** Stores a boolean key, {@link VetsConfigKeys#ENABLED} through {@link VetsmodSwitch}. */
+    private static void setBoolean(String key, boolean value) {
+        if (VetsConfigKeys.ENABLED.equals(key)) {
+            VetsmodSwitch.setEnabled(value);
+        } else {
+            VetsConfig.set(key, value);
+        }
     }
 
     /**

@@ -138,11 +138,13 @@ the modes, and §"`/wv anni rsvp`" the client, the auth chain and the decisions.
 
 | Command | Parse gate | Runtime gate | Handler | What it does | Side effects |
 |---|---|---|---|---|---|
-| `/wv config` | none | none | `ConfigCommands.configList` | Prints every key in `VetsConfigSchema.USER_CONFIG_KEYS` with its value | chat only |
-| `/wv config <key>` | none | none | `ConfigCommands.configGet` | Prints one key's value | chat only |
-| `/wv config <key> <value>` | none | none | `ConfigCommands.configSet` | Sets the key, refusing a value of the wrong type or outside the key's list. `default` writes the value from the shipped `config.yml`, or clears a tri-state. String and int keys also take `reset`, its older alias | persists the config |
+| `/wv config` | none | vetsmod turned on | `ConfigCommands.configList` | Prints every key in `VetsConfigSchema.USER_CONFIG_KEYS` with its value | chat only |
+| `/wv config <key>` | none | vetsmod turned on, unless the key is `enabled` | `ConfigCommands.configGet` | Prints one key's value | chat only |
+| `/wv config <key> <value>` | none | as `/wv config <key>` | `ConfigCommands.configSet` | Sets the key, refusing a value of the wrong type or outside the key's list. `default` writes the value from the shipped `config.yml`, or clears a tri-state. String and int keys also take `reset`, its older alias | persists the config; `enabled` turns vetsmod off or on (`VetsmodSwitch.setEnabled`) |
 
-[vetsmod_config.md](vetsmod_config.md) owns the keys.
+[vetsmod_config.md](vetsmod_config.md) owns the keys. While vetsmod is turned off the refusal is a red "Vetsmod is off. /wv config
+enabled true turns it back on.", which also follows, in gray, the line that turns it off; key completion then
+offers only `enabled`.
 
 ### `/wv line`
 

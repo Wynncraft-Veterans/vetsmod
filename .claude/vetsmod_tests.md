@@ -253,7 +253,7 @@ Subject: [`ShippedConfig`](../src/client/java/org/wynnvets/config/ShippedConfig.
 
 Subject: [`VetsConfigDefaults`](../src/client/java/org/wynnvets/config/VetsConfigDefaults.java)
 
-`VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. Pins that every stored key has a default (except the tri-state `handleSpoilers`, left unset), without which a setting could never change, that each user key's default is of the kind `/wv config` reads it as, and that the looks a player opts in to start off. The other default values are not repeated in the test. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
+`VetsConfigDefaults` holds the values `config.json` starts from; they also feed the shipped `config.yml` and `/wv config <key> default`. Pins that every stored key has a default (except the tri-state `handleSpoilers`, left unset), without which a setting could never change, that each user key's default is of the kind `/wv config` reads it as, that vetsmod starts turned on, and that the looks a player opts in to start off. The other default values are not repeated in the test. It needs no running client because `VetsConfigDefaults` has no static state and does not load `VetsConfig`.
 
 ### `VetsConfigKeysTest`
 

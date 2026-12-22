@@ -105,6 +105,13 @@ public final class VetsConfigKeys {
     // The internal anni keys sit among these, beside the settings they belong to.
 
     /**
+     * Whether vetsmod does anything at all. Write it only through
+     * {@link org.wynnvets.VetsmodSwitch#setEnabled(boolean) VetsmodSwitch#setEnabled}, which stops
+     * or starts what a change needs.
+     */
+    public static final String ENABLED = "enabled";
+
+    /**
      * Whether legacy, enchanted and junk items are highlighted and their tooltips rewritten. The
      * other {@code legacyItem*} keys do nothing while this is off.
      */

@@ -3,6 +3,7 @@ package org.wynnvets.listeners;
 import com.wynntils.core.components.Managers;
 import com.wynntils.core.mod.ConnectionManager;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.api.V1ApiManager;
 import org.wynnvets.chat.OutboundDisplayHandler;
 import org.wynnvets.distribute.DistributeRuns;
@@ -17,12 +18,14 @@ import org.wynnvets.logging.VetsLogger;
  * <p>vetsmod does nothing off Wynncraft: on any other server, and in singleplayer, its hooks,
  * commands, pollers and sockets all stay idle. {@link #onWynncraft()} is the one test they share,
  * and {@code WynncraftGateTripwireTest} fails the build on a hook that does not ask it. On a
- * Wynncraft join, the v1 WebSockets open and the pollers catch up. On disconnect, it closes
- * the sockets and clears the per-connection guild, auth and world-join state through
+ * Wynncraft join, {@link #start()} opens the v1 WebSockets and has the pollers catch up. On
+ * disconnect, {@link #stop()} closes the sockets and clears the per-connection guild, auth and
+ * world-join state through
  * {@link org.wynnvets.guild.GuildLifecycle#reset() GuildLifecycle.reset()}, so that it is
  * re-evaluated when the player reconnects to a server, and ends any {@code /wv distribute} run
  * and its queue
- * ({@link org.wynnvets.distribute.DistributeRuns#reset() DistributeRuns.reset()}).</p>
+ * ({@link org.wynnvets.distribute.DistributeRuns#reset() DistributeRuns.reset()}). Turning
+ * vetsmod on or off on Wynncraft runs the same two.</p>
  */
 public final class ServerConnectionListener {
 
@@ -37,11 +40,20 @@ public final class ServerConnectionListener {
     }
 
     /**
-     * Whether Wynntils reports a connection to Wynncraft. Wynntils sets its connection state when
-     * it starts connecting to a Wynncraft host, before login, and keeps it across a world
-     * transfer, so this is already true when Fabric's join callback runs. Safe on any thread and
-     * at any time: before {@code CLIENT_STARTED} it answers {@code false} without touching
-     * Wynntils, whose core components must not be loaded that early
+     * Whether vetsmod acts now: it is turned on ({@link VetsmodSwitch#isEnabled()}) and
+     * {@link #onWynncraft()}. Every hook asks this, not {@link #onWynncraft()}. Safe on any thread
+     * and at any time, as that is.
+     */
+    public static boolean enabledOnWynncraft() {
+        return clientStarted && VetsmodSwitch.isEnabled() && onWynncraft();
+    }
+
+    /**
+     * Whether Wynntils reports a connection to Wynncraft, whether or not vetsmod is turned on.
+     * Wynntils sets its connection state when it starts connecting to a Wynncraft host, before
+     * login, and keeps it across a world transfer, so this is already true when Fabric's join
+     * callback runs. Safe on any thread and at any time: before {@code CLIENT_STARTED} it answers
+     * {@code false} without touching Wynntils, whose core components must not be loaded that early
      * ({@link org.wynnvets.VetsmodClient VetsmodClient} says why).
      */
     public static boolean onWynncraft() {
@@ -53,29 +65,39 @@ public final class ServerConnectionListener {
     public static void register() {
         ClientPlayConnectionEvents.JOIN.register(
                 (handler, sender, client) -> {
-                    if (!onWynncraft()) {
+                    if (!enabledOnWynncraft()) {
                         VetsLogger.debug(
-                                "Joined a server Wynntils does not report as Wynncraft; vetsmod"
-                                        + " stays idle");
+                                "Joined a server Wynntils does not report as Wynncraft, or vetsmod"
+                                        + " is turned off; vetsmod stays idle");
                         return;
                     }
-                    V1ApiManager.connect();
-                    PollingService.pollStaleNow();
-                    OutboundDisplayHandler.register();
+                    start();
                     VetsLogger.debug("Connected to server");
                 });
 
         ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> {
-                    GuildLifecycle.reset();
                     // BEGIN PATCH(old-server-compat): Remove this line.
                     LegacyItemHandler.newTooltipStylesAvailable = false;
                     // END PATCH(old-server-compat)
-                    V1ApiManager.disconnect();
-                    OutboundDisplayHandler.unregister();
-                    OutboundDisplayHandler.clearCaches();
-                    DistributeRuns.reset();
+                    stop();
                     VetsLogger.debug("Disconnected from server, guild state reset");
                 });
+    }
+
+    /** What a Wynncraft join starts: the v1 WebSockets, and the pollers catching up. */
+    public static void start() {
+        V1ApiManager.connect();
+        PollingService.pollStaleNow();
+        OutboundDisplayHandler.register();
+    }
+
+    /** What leaving a server ends: guild, auth and world-join state, the sockets and any run. */
+    public static void stop() {
+        GuildLifecycle.reset();
+        V1ApiManager.disconnect();
+        OutboundDisplayHandler.unregister();
+        OutboundDisplayHandler.clearCaches();
+        DistributeRuns.reset();
     }
 }

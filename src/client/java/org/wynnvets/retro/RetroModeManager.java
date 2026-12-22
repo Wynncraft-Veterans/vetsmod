@@ -6,6 +6,7 @@ import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
@@ -89,9 +90,12 @@ public final class RetroModeManager {
         return VetsConfig.get(VetsConfigKeys.RETRO_TEXTURES);
     }
 
-    /** Whether the next reload gets a retro pack: on, and not stopped for the session. */
+    /**
+     * Whether the next reload gets a retro pack: on, not stopped for the session, and vetsmod
+     * turned on ({@link VetsmodSwitch}).
+     */
     public static boolean isActive() {
-        return isEnabled() && latchReason == null;
+        return isEnabled() && latchReason == null && VetsmodSwitch.isEnabled();
     }
 
     /**
@@ -192,12 +196,7 @@ public final class RetroModeManager {
     }
 
     /**
-     * Turns retro textures on or off, stores the choice, and starts a resource reload when the
-     * loaded packs no longer match it: on and not stopped, with a Wynncraft pack loaded and no
-     * retro pack, or otherwise with a retro pack still loaded. The reload is queued on the render
-     * thread. With no Wynncraft pack yet, the next reload that brings one (joining Wynncraft)
-     * adds the retro pack. It also changes the {@code wynntils_config} settings while retro is on
-     * and not stopped, or puts them back ({@link WynntilsConfigOverrides}). Render thread only.
+     * Turns retro textures on or off, stores the choice, and {@link #sync()}s. Render thread only.
      *
      * @param enabled whether retro textures should be on
      * @return what happened to the resources; {@link Outcome#LATCHED} whenever {@code enabled}
@@ -205,6 +204,21 @@ public final class RetroModeManager {
      */
     public static Outcome setEnabled(boolean enabled) {
         VetsConfig.set(VetsConfigKeys.RETRO_TEXTURES, enabled);
+        return sync();
+    }
+
+    /**
+     * Brings the loaded packs in line with {@link #isActive()}, after a change to the setting or to
+     * {@link VetsmodSwitch}'s. It starts a resource reload when the packs no longer match: active,
+     * with a Wynncraft pack loaded and no retro pack, or otherwise with a retro pack still loaded.
+     * The reload is queued on the render thread. With no Wynncraft pack yet, the next reload that
+     * brings one (joining Wynncraft) adds the retro pack. It also changes the
+     * {@code wynntils_config} settings while retro is active, or puts them back
+     * ({@link WynntilsConfigOverrides}). Render thread only.
+     *
+     * @return what happened to the resources, as {@link #setEnabled} returns it
+     */
+    public static Outcome sync() {
         if (isActive()) {
             WynntilsConfigOverrides.apply();
         } else {
@@ -219,7 +233,7 @@ public final class RetroModeManager {
             Minecraft mc = McUtils.mc();
             mc.execute(mc::reloadResourcePacks);
         }
-        return enableOutcome(enabled, latchReason != null, fetching, reload, wynncraft);
+        return enableOutcome(isEnabled(), latchReason != null, fetching, reload, wynncraft);
     }
 
     /**

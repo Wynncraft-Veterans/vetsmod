@@ -52,6 +52,7 @@ public final class VetsConfigDefaults {
         config.put(VetsConfigKeys.EXTRAS_PANORAMA, false);
 
         // User-facing booleans
+        config.put(VetsConfigKeys.ENABLED, true);
         config.put(VetsConfigKeys.LEGACY_ITEM_HIGHLIGHTING, true);
         config.put(VetsConfigKeys.LEGACY_ITEM_SHOW_ENCHANTMENTS, true);
         config.put(VetsConfigKeys.LEGACY_ITEM_UNDERROLLING, true);

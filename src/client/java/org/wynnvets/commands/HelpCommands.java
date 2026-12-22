@@ -239,6 +239,12 @@ final class HelpCommands {
                         + "These are the common toggles; /wv config lists every key.\n\n");
         row(
                 msg,
+                "enabled\n",
+                gray(
+                        "  Turn the whole mod off with false; /wv config enabled true"
+                                + " turns it back on\n"));
+        row(
+                msg,
                 "legacyItemHighlighting\n",
                 gray("  Highlights old items when in your inventory\n"));
         row(msg, "printMOTD\n", gray("  Auto-print the message of the day on world join\n"));

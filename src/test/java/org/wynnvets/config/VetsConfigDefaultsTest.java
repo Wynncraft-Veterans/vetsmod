@@ -45,6 +45,12 @@ class VetsConfigDefaultsTest {
         }
     }
 
+    /** A first run has vetsmod turned on: off, it does nothing at all. */
+    @Test
+    void vetsmodStartsTurnedOn() {
+        assertEquals(true, VetsConfigDefaults.firstRunValues().get("enabled"));
+    }
+
     /** Installing vetsmod must not change how Wynncraft or the main menu looks. */
     @Test
     void theOptInLooksStartOff() {

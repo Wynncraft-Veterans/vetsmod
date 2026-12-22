@@ -11,6 +11,7 @@ Where things live, and which doc to read before changing them. Behaviour is in t
 ## Entry points
 
 - [`Vetsmod`](../src/main/java/org/wynnvets/Vetsmod.java) — the common initializer. It only logs: everything the mod does is client-side.
+- [`VetsmodSwitch`](../src/client/java/org/wynnvets/VetsmodSwitch.java) — the `enabled` setting, which turns everything off and on again at run time ([vetsmod_config.md](vetsmod_config.md)).
 - [`VetsmodClient`](../src/client/java/org/wynnvets/VetsmodClient.java) — starts everything else, in two phases: `onInitializeClient()`, then `onClientStarted()` for whatever needs Wynntils' event bus or core components. Its Javadoc says why they are apart and which steps depend on their order; read it before adding one.
 
 ## Package map

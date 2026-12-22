@@ -202,8 +202,9 @@ Its key normaliser is applied both when a body is read and when a key is looked 
 
 [ServerConnectionListener](../src/client/java/org/wynnvets/listeners/ServerConnectionListener.java)
 
-- **Join**: when `onWynncraft()` holds, connects the WebSockets, runs the pollers whose data is stale and registers the outbound handler. On any other server, and in singleplayer, it does nothing. No socket opens at launch, so the first join waits one connect and auth round trip for the anni snapshot and the staff state.
-- **Disconnect**: resets guild state, closes the WebSockets, unregisters the outbound handler and clears its caches.
+- **Join**: when `enabledOnWynncraft()` holds, `start()` connects the WebSockets, runs the pollers whose data is stale and registers the outbound handler. On any other server, and in singleplayer, it does nothing. No socket opens at launch, so the first join waits one connect and auth round trip for the anni snapshot and the staff state.
+- **Disconnect**: `stop()` resets guild state, closes the WebSockets, unregisters the outbound handler and clears its caches.
+- **The off switch**: turning vetsmod off (`VetsmodSwitch`) leaves the world queue and runs `stop()`; turning it on again on Wynncraft runs `start()` and, in a world, `GuildLifecycle.onEnteredWorld()` and a party recapture. A queue entered before the socket unlocks again is not reported.
 
 Every hook uses the same `onWynncraft()` test ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
 

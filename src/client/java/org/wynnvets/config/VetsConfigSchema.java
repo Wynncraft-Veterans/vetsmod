@@ -17,6 +17,7 @@ public final class VetsConfigSchema {
 
     /** The keys {@code /wv config} can set, in the order it lists them. */
     public static final String[] USER_CONFIG_KEYS = {
+        VetsConfigKeys.ENABLED,
         VetsConfigKeys.LEGACY_ITEM_HIGHLIGHTING,
         VetsConfigKeys.LEGACY_ITEM_SHOW_ENCHANTMENTS,
         VetsConfigKeys.LEGACY_ITEM_UNDERROLLING,
