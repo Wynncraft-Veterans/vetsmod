@@ -44,7 +44,7 @@ These systems are available for everyone, in any guild, without any need to link
 
 # A Mod for Returners
 
-​	These systems are available for those who have joined the VETS guild preferably after they have linked their accounts with ``~vetsmod` in [Vetscord #bot-commands](https://wynnvets.org/discord).
+​	These systems are available for those who have joined the VETS guild preferably after they have linked their accounts with `~vetsmod` in [Vetscord #bot-commands](https://wynnvets.org/discord).
 
 <details><summary><b>Expand this to see systems specific to the Returners guild community.</b><br>
 Every feature in this block is disabled by default for users outside of the VETS guild.</summary>
