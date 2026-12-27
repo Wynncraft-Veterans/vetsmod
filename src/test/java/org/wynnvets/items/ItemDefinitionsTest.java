@@ -366,6 +366,14 @@ class ItemDefinitionsTest {
         assertTrue(ItemDefinitions.isLegacy("Wynnter Fair Probe"), "only the cookie is exempt");
     }
 
+    @Test
+    void oldHealingPotionsAreLegacyButCurrentOnesAreNot() {
+        assertTrue(ItemDefinitions.isLegacy("Potion of Healing III"), "tiers were numerals");
+        assertFalse(
+                ItemDefinitions.isLegacy("Potion of Healing [3/3]"),
+                "a current potion, whose name ends in its charges");
+    }
+
     // ----- Boat passes versus the Seaskipper menu's ticket UI element -----
 
     @Test
