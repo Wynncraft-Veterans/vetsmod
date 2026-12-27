@@ -7,7 +7,7 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 ## Key facts
 
 - **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4.x on this branch (`26.4`), compiled against 26.4.1; `1.21.11` is the release branch | **Java:** 25
-- **Wynntils dependency:** compiled against `v5.0.0-beta.4-fabric` from Modrinth, but not tied to it: any Wynntils for 26.4 should work. See [Versions on 26.4](#versions-on-264).
+- **Wynntils dependency:** compiled against `v5.0.0-beta.6-fabric` from Modrinth, which is also the oldest it runs with; newer ones should work. See [Versions on 26.4](#versions-on-264).
 - **Source sets:** nearly all code is under `src/client/`. `src/main/` holds a small server stub, `org.wynnvets.logging.VetsLogger` (shared by both sides) and the assets Minecraft loads (`assets/vetsmod/`). The data files the code reads itself (`definitions.yml`, `retro.yml`, the emote tables) are under `src/client/resources/`, as is the art only retro's rules draw (`retro/`), which stays outside `assets/` so Fabric never loads it as a pack.
 - JUnit 5 harness under `src/test/java/`. Run via `./gradlew test` (also runs with `./gradlew build`). This bullet owns how the harness works; [vetsmod_tests.md](vetsmod_tests.md) describes the suites. The rules:
   - **Not gated on imports.** `build.gradle` puts the client classpath, Minecraft and Wynntils included, on the test source set, so tests build real `Component`/`Style`/`HoverEvent` objects, and a subject may import either.
@@ -18,11 +18,11 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 ## Versions on 26.4
 
-Anything made for 26.4 will probably work, so `fabric.mod.json` leaves the gating to Minecraft. `~26.4` takes every 26.4.x, and Wynntils and Fabric API are `*`, since a build of either that runs on 26.4 is already from the right series. Fabric Loader and Java are the lowest that work: Loader 0.20.0 is what Fabric API's 26.4 builds ask for, and Java 25 is what Minecraft asks for.
+Anything made for 26.4 will probably work, so `fabric.mod.json` leaves most of the gating to Minecraft. `~26.4` takes every 26.4.x, and Fabric API is `*`, since a build of it that runs on 26.4 is already from the right series. Wynntils is `>=5.0.0-beta.6`: that beta replaced the marker API with the map data one the scroll waypoint is built on, and without the minimum the wrong side of that change crashes the game at startup instead of getting Fabric Loader's message. Fabric Loader and Java are the lowest that work: Loader 0.20.0 is what Fabric API's 26.4 builds ask for, and Java 25 is what Minecraft asks for.
 
-**vetsmod targets what Wynntils targets.** The Minecraft and Fabric API versions in `gradle.properties` are the ones in the compiled Wynntils tag's `gradle.properties` (`minecraft_version`, `fabric_version`), and vetsmod should run on every Minecraft that tag accepts (`fabric_minecraft_version_range`), unless that is non-trivial. At `v5.0.0-beta.4` that is Minecraft 26.4.1 and Fabric API 0.169.5+26.4.1, accepting 26.4 and 26.4.1. When the accepted range has more than one version, build against each before calling it supported: `./gradlew build -x deployToPrism -Pminecraft_version=26.4 -Pfabric_api_version=0.169.4+26.4` checks the older one (Fabric API's own build for that Minecraft).
+**vetsmod targets what Wynntils targets.** The Minecraft and Fabric API versions in `gradle.properties` are the ones in the compiled Wynntils tag's `gradle.properties` (`minecraft_version`, `fabric_version`), and vetsmod should run on every Minecraft that tag accepts (`fabric_minecraft_version_range`), unless that is non-trivial. At `v5.0.0-beta.6` that is Minecraft 26.4.1 and Fabric API 0.169.5+26.4.1, accepting 26.4 and 26.4.1. When the accepted range has more than one version, build against each before calling it supported: `./gradlew build -x deployToPrism -Pminecraft_version=26.4 -Pfabric_api_version=0.169.4+26.4` checks the older one (Fabric API's own build for that Minecraft).
 
-The Wynntils version in `build.gradle` is only what vetsmod compiles against. Raise it only for something vetsmod needs, since players may still run an older build. When raising it, or when a new build misbehaves, diff its tag against the compiled one for the APIs listed in [project_wynntils.md](project_wynntils.md), and run the laurels' [bump-time check](vetsmod_laurels.md#6-bump-time-check). Look for events Wynntils no longer posts as well as changed signatures: those still compile. When Minecraft moves, re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)).
+The Wynntils version in `build.gradle` is only what vetsmod compiles against. Raise it only for something vetsmod needs, since players may still run an older build, and raise the minimum in `fabric.mod.json` with it when vetsmod starts using something older builds lack. When raising it, or when a new build misbehaves, diff its tag against the compiled one for the APIs listed in [project_wynntils.md](project_wynntils.md), and run the laurels' [bump-time check](vetsmod_laurels.md#6-bump-time-check). Look for events Wynntils no longer posts as well as changed signatures: those still compile. When Minecraft moves, re-check the mixin targets ([vetsmod_mixins.md](vetsmod_mixins.md)).
 
 Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` made for the `1.21.11` branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` does, and point it at a 26.4 instance, never at a 1.21.11 one.
 
@@ -39,7 +39,7 @@ vetsmod is one of six repos in an auth/chat ecosystem, all siblings of this one.
 - `../auth-stack` — the account-linking server at `verify.wynnvets.org:25565`.
 - `../vets-anni` — annihilation web board and fishbot; its data reaches vetsmod through temporary-server.
 - `../vets-deploy` — the Docker stacks the others run in.
-- `../Wynntils` — read-only clone of Wynntils, not one of the six. Do not edit. This branch compiles against its tag `v5.0.0-beta.4`, so read that tag, whatever is checked out.
+- `../Wynntils` — read-only clone of Wynntils, not one of the six. Do not edit. This branch compiles against its tag `v5.0.0-beta.6`, so read that tag, whatever is checked out.
 
 ### API boundary — vetsmod talks to temporary-server, NOT to dazebot
 

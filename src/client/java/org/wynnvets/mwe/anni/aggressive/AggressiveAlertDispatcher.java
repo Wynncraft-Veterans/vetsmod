@@ -15,6 +15,7 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.mwe.anni.ScrollSpotMarkerProvider;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniSnapshots;
@@ -300,9 +301,8 @@ public final class AggressiveAlertDispatcher {
 
     /**
      * T-5m alert: "get to the anni zone", with the party's scroll spot as coordinates. Without a
-     * pinned spot, or without a party at all, it prints a fixed default.
-     * {@link org.wynnvets.mwe.anni.ScrollSpotMarkerProvider ScrollSpotMarkerProvider} has the same
-     * default as its own constants (change both), but shows no marker outside a party.
+     * pinned spot, or without a party at all, it prints
+     * {@link ScrollSpotMarkerProvider#DEFAULT_SPOT}.
      */
     private static void fireZoneReadinessAlert(AnniSnapshot snapshot) {
         AnniSnapshot.ScrollSpot spot = null;
@@ -310,7 +310,10 @@ public final class AggressiveAlertDispatcher {
         if (board != null && board.party() != null) {
             spot = board.party().scrollSpot();
         }
-        String coord = spot != null ? spot.x() + " " + spot.y() + " " + spot.z() : "345 45 -1315";
+        String coord =
+                spot != null
+                        ? spot.x() + " " + spot.y() + " " + spot.z()
+                        : ScrollSpotMarkerProvider.DEFAULT_SPOT.asChatCoordinates();
         MutableComponent msg =
                 Component.literal("T-5m: get to the anni zone (")
                         .withStyle(ChatFormatting.GOLD)

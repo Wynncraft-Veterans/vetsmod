@@ -4,10 +4,8 @@ description: The Wynntils events, models, helpers and settings vetsmod depends o
 type: reference
 originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 ---
-**Repo:** sibling clone at `../Wynntils/`, read-only. Read the tag vetsmod compiles against, `v5.0.0-beta.4` (`git show v5.0.0-beta.4:<path>`), whatever is checked out; file paths below are in it. Upstream: <https://github.com/Wynntils/Wynntils>, LGPL v3.0.
-**Versions:** this branch runs with any Wynntils for Minecraft 26.4 ([CLAUDE.md](CLAUDE.md), "Versions on 26.4"). The `1.21.11` branch compiles against 4.1.17 and supports 4.1.4 and up, which is what those two versions mean below.
-
-**5.0.0-beta.1 only:** with Fabric API installed, which vetsmod requires, Wynntils' own commands (`/wynntils`, `/compass` and the rest) are missing, and the log shows `Invalid argument type: string()` at each login, with vetsmod's `CommandCompletionSync` in the trace because it asks for the rebuild. It is Wynntils' bug, fixed in beta.2 ([#4450](https://github.com/Wynntils/Wynntils/pull/4450)).
+**Repo:** sibling clone at `../Wynntils/`, read-only. Read the tag vetsmod compiles against, `v5.0.0-beta.6` (`git show v5.0.0-beta.6:<path>`), whatever is checked out; file paths below are in it. Upstream: <https://github.com/Wynntils/Wynntils>, LGPL v3.0.
+**Versions:** this branch runs with Wynntils 5.0.0-beta.6 and up ([CLAUDE.md](CLAUDE.md), "Versions on 26.4"). The `1.21.11` branch compiles against 4.1.17 and supports 4.1.4 and up, which is what those two versions mean below.
 
 ## Component types (4)
 
@@ -165,9 +163,22 @@ vetsmod's `RetroHud` draws vanilla's hearts from `getHealth()`, its food from `g
 
 It doubles as a one-way presence detector for the local user's `/toggle ghosts` setting: if any visible player is ghost-flagged, ghosts cannot be off, because the server filters them out otherwise. The converse does not hold — no visible ghost means "ambiguous", not "off". `GhostsPromptHandler` uses it exactly that way.
 
+## Services
+
+### Services.MapData
+File: `common/src/main/java/com/wynntils/services/mapdata/MapDataService.java`
+
+Everything on Wynntils' maps, and every marker in the world, is a feature from a provider registered here.
+
+- `registerBuiltInProvider(BuiltInProvider provider, Object owner, boolean toggleable): void` — `owner` can be a plain name. A toggleable provider can be switched off in Wynntils' own list of map providers, whatever vetsmod's config says.
+- `BuiltInProvider` (`providers/builtin/`) is the base class. `getFeatures()` is asked every frame. `getName()` and `getDescription()` look up Wynntils' translations, so override both.
+- A feature's attributes come from any override provider (as when the player marks it on the map), then the feature, then its category and the category's parents, then `DefaultMapAttributes`. Build them with `MapAttributesBuilder` and `MapMarkerOptionsBuilder`.
+
+`ScrollSpotMarkerProvider` is vetsmod's only provider. [vetsmod_rendering.md](vetsmod_rendering.md) §6 has the pitfalls.
+
 ## Init order between vetsmod and Wynntils
 
-In production vetsmod's client entrypoint runs before Wynntils', while Wynntils' event bus is still null. Registering a listener then throws at once, and a first touch of `Models` can leave Wynntils itself unable to start. `VetsmodClient.onClientStarted()`'s Javadoc has the mechanism.
+In production vetsmod's client entrypoint runs before Wynntils', while Wynntils' event bus is still null. Registering a listener then throws at once, and a first touch of `Models` or `Services` can leave Wynntils itself unable to start. `VetsmodClient.onClientStarted()`'s Javadoc has the mechanism.
 
 **Defer any init-time Wynntils bus registration or `Models.X.something(...)` call into `VetsmodClient.onClientStarted()`**, which runs at `ClientLifecycleEvents.CLIENT_STARTED`, after every mod's `onInitializeClient`.
 
@@ -211,7 +222,7 @@ exists at Wynntils 4.1.4, and `McUtils.mc()` for everything else (`execute`, `fo
 site that guards the instance against null, passes it on, or also reads a member with no helper keeps a
 `McUtils.mc()` local and reads every field from it. Never call `McUtils` from a static initializer or a static field.
 
-The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.4: `mc()`, `player()`,
+The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.6: `mc()`, `player()`,
 `playerName()` (throws when there is no player), `screen()`, `options()`, `inventory()` and `window()`.
 
 **Absent at 4.1.4, so never call them:** `displayToast`, `getChatWidth`, `sendWynntilsPrefixMessage`,

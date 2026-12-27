@@ -55,7 +55,7 @@ dependencies {
 
 	// Players install Wynntils themselves, so it never goes in the jar. localRuntime puts it on the
 	// classpath of Loom's dev runs and of the tests.
-	def wynntils = "maven.modrinth:wynntils:v5.0.0-beta.4-fabric"
+	def wynntils = "maven.modrinth:wynntils:v5.0.0-beta.6-fabric"
 	compileOnly wynntils
 	localRuntime wynntils
 

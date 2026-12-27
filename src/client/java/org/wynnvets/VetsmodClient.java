@@ -171,7 +171,7 @@ public class VetsmodClient implements ClientModInitializer {
         RankChangeListener.register();
         PartyRosterListener.register();
         QueueDetector.register();
-        // Touches Models.Marker.
+        // Touches Services.MapData.
         ScrollSpotMarkerProvider.register();
         org.wynnvets.mwe.anni.AnniPartyReporter.register();
         QueueStatusReporter.register();

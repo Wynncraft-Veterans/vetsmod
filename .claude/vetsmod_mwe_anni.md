@@ -229,7 +229,7 @@ Four surfaces share one flag, `AnniAggressiveTicker.isAggressiveActive()` (aggre
 2. **Two readiness alerts**: at T-10m when the player isn't on their party's world, and at T-5m when they aren't in the zone. Each fires at most once per anni and session.
 3. **The ghosts prompt goes by visible ghosts** (`Models.Player.isPlayerGhost`), because the client can't read the setting.
 4. **Chat alerts cover role, world, party and RSVP changes**, and not the attendance band or who else is in the party.
-5. **The scroll waypoint has a dark-red beam.** An icon alone isn't possible: Wynntils draws a beam for every marker ([vetsmod_rendering.md](vetsmod_rendering.md) §6).
+5. **The scroll waypoint has a dark-red beam,** which clashes with none of the other anni colours. Wynntils can also draw a marker without a beam ([vetsmod_rendering.md](vetsmod_rendering.md) §6).
 6. **The scroll-spot commands live under `/wv debug tree anni scrollspot`**, away from everyone's `/wv anni` completions, because only a few hosts use them, and rarely.
 
 ### Wire shape

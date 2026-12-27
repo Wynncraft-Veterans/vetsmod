@@ -1,18 +1,24 @@
 package org.wynnvets.mwe.anni;
 
-import com.wynntils.core.components.Models;
-import com.wynntils.models.marker.type.MarkerInfo;
-import com.wynntils.models.marker.type.MarkerProvider;
-import com.wynntils.models.marker.type.StaticLocationSupplier;
-import com.wynntils.services.map.pois.MarkerPoi;
-import com.wynntils.utils.colors.CommonColors;
+import com.wynntils.core.components.Services;
+import com.wynntils.services.mapdata.attributes.DefaultMapAttributes;
+import com.wynntils.services.mapdata.attributes.MapAttributesBuilder;
+import com.wynntils.services.mapdata.attributes.MapMarkerOptionsBuilder;
+import com.wynntils.services.mapdata.features.impl.MapLocationImpl;
+import com.wynntils.services.mapdata.features.type.MapFeature;
+import com.wynntils.services.mapdata.features.type.MapLocation;
+import com.wynntils.services.mapdata.impl.MapCategoryImpl;
+import com.wynntils.services.mapdata.providers.builtin.BuiltInProvider;
+import com.wynntils.services.mapdata.type.MapCategory;
+import com.wynntils.services.mapdata.type.MapIcon;
 import com.wynntils.utils.colors.CustomColor;
 import com.wynntils.utils.mc.type.Location;
-import com.wynntils.utils.mc.type.PoiLocation;
 import com.wynntils.utils.render.Texture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
@@ -21,37 +27,35 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 
 /**
- * Wynntils {@link MarkerProvider} for the party's scroll spot: a world marker and a map icon.
+ * Wynntils map data provider for the party's scroll spot: a world marker and a map icon.
  *
- * <p>A provider of our own rather than Wynntils' user-waypoint one, so the player's
- * {@code /compass} waypoint stays theirs and both show at once.</p>
+ * <p>A provider of our own rather than Wynntils' user markers, so the player's {@code /compass}
+ * waypoint stays theirs and both show at once.</p>
  *
  * <p>The spot is the snapshot's {@code board.party.scroll_spot}, or {@code 345 45 -1315} while the
  * party's host hasn't pinned one. Outside a party there is no marker.</p>
  *
  * <p>Shown while {@link AnniAggressiveTicker#isAggressiveActive()} holds and
- * {@link VetsConfigKeys#VETS_ANNI_SCROLL_WAYPOINT} is on ({@link #isEnabled()}).
- * {@link #register()} touches {@link Models}, so it must wait for {@code CLIENT_STARTED}; see
+ * {@link VetsConfigKeys#VETS_ANNI_SCROLL_WAYPOINT} is on ({@link #isShown()}).
+ * {@link #register()} touches {@link Services}, so it must wait for {@code CLIENT_STARTED}; see
  * {@code .claude/project_wynntils.md}, "Init order between vetsmod and Wynntils".</p>
  */
-public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi> {
+public final class ScrollSpotMarkerProvider extends BuiltInProvider {
 
     private static final String MARKER_NAME = "Scroll Spot";
 
-    /** The default spot, for a party whose host hasn't pinned one.
-     *  {@link org.wynnvets.mwe.anni.aggressive.AggressiveAlertDispatcher
-     *  AggressiveAlertDispatcher}'s T-5m alert prints the same coordinates. */
-    private static final int DEFAULT_X = 345;
+    /** Names the provider, the category, the marker and its icon, each in a list of its own. */
+    private static final String ID = "vetsmod-scroll-spot";
 
-    private static final int DEFAULT_Y = 45;
-    private static final int DEFAULT_Z = -1315;
+    /** The default spot, for a party whose host hasn't pinned one. */
+    public static final Location DEFAULT_SPOT = new Location(345, 45, -1315);
 
     private static final ScrollSpotMarkerProvider INSTANCE = new ScrollSpotMarkerProvider();
     private static volatile boolean wynntilsRegistered = false;
 
-    /** The current marker, or {@code null} for none. Set on the thread that delivers a snapshot
-     *  and read while rendering. */
-    private final AtomicReference<Entry> current = new AtomicReference<>(null);
+    /** The current spot, or {@code null} for none. Set on the thread that delivers a snapshot and
+     *  read while rendering. */
+    private final AtomicReference<Location> current = new AtomicReference<>(null);
 
     private ScrollSpotMarkerProvider() {}
 
@@ -59,11 +63,12 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
         return INSTANCE;
     }
 
-    /** Registers with {@link Models#Marker} and the snapshot cache. Idempotent. */
+    /** Registers with {@link Services#MapData} and the snapshot cache. Idempotent. */
     public static void register() {
         if (wynntilsRegistered) return;
         wynntilsRegistered = true;
-        Models.Marker.registerMarkerProvider(INSTANCE);
+        // Toggleable: no other provider depends on it.
+        Services.MapData.registerBuiltInProvider(INSTANCE, "vetsmod", true);
         AnniSnapshotCache.addListener(INSTANCE::onSnapshot);
         // Show a marker now if a snapshot is already cached.
         INSTANCE.onSnapshot(AnniSnapshotCache.latest());
@@ -73,7 +78,7 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
     /** Debug: shows a local-only marker until the next snapshot, for
      *  {@code /wv debug tree anni scrollspot localinject <x> <y> <z>}. */
     public void debugSet(int x, int y, int z) {
-        current.set(Entry.at(x, y, z));
+        current.set(new Location(x, y, z));
         VetsLogger.debug("ScrollSpotMarkerProvider.debugSet {} {} {}", x, y, z);
     }
 
@@ -84,63 +89,111 @@ public final class ScrollSpotMarkerProvider implements MarkerProvider<MarkerPoi>
     }
 
     private void onSnapshot(AnniSnapshot snapshot) {
-        Entry next = computeEntry(snapshot);
-        current.set(next);
+        current.set(computeSpot(snapshot));
     }
 
-    private static Entry computeEntry(AnniSnapshot snapshot) {
+    private static Location computeSpot(AnniSnapshot snapshot) {
         if (snapshot == null) return null;
         AnniSnapshot.Board board = snapshot.board();
         if (board == null || board.party() == null) return null;
         AnniSnapshot.ScrollSpot spot = board.party().scrollSpot();
-        if (spot != null) {
-            return Entry.at(spot.x(), spot.y(), spot.z());
-        }
-        // In a party, but the host hasn't pinned a spot.
-        return Entry.at(DEFAULT_X, DEFAULT_Y, DEFAULT_Z);
+        // In a party, but the host may not have pinned a spot.
+        return spot == null ? DEFAULT_SPOT : new Location(spot.x(), spot.y(), spot.z());
     }
 
-    @Override
-    public Stream<MarkerInfo> getMarkerInfos() {
-        Entry entry = current.get();
-        return entry == null ? Stream.empty() : Stream.of(entry.markerInfo);
-    }
-
-    @Override
-    public Stream<MarkerPoi> getPois() {
-        Entry entry = current.get();
-        return entry == null ? Stream.empty() : Stream.of(entry.poi);
-    }
-
-    @Override
-    public boolean isEnabled() {
-        return current.get() != null
-                && AnniAggressiveTicker.isAggressiveActive()
+    private static boolean isShown() {
+        return AnniAggressiveTicker.isAggressiveActive()
                 && VetsConfig.get(VetsConfigKeys.VETS_ANNI_SCROLL_WAYPOINT);
     }
 
-    /** The {@link MarkerInfo} and {@link MarkerPoi} pair, built once per spot change rather than
-     *  once per frame. */
-    private record Entry(MarkerInfo markerInfo, MarkerPoi poi) {
-        static Entry at(int x, int y, int z) {
-            Location loc = new Location(x, y, z);
-            // Wynntils draws a beam for every marker, and a null beam colour crashes the render
-            // thread (.claude/vetsmod_rendering.md, "Render-pipeline lessons"). Dark red clashes
-            // with none of the other anni colours. White leaves the icon untinted.
-            //
-            // Texture.MAP is the 14x14 map icon. MAP_ICON is the 21x38 content-book tab.
-            CustomColor beacon = CustomColor.fromChatFormatting(ChatFormatting.DARK_RED);
-            MarkerInfo info =
-                    new MarkerInfo(
-                            MARKER_NAME,
-                            new StaticLocationSupplier(loc),
-                            Texture.MAP,
-                            beacon,
-                            CommonColors.WHITE,
-                            CommonColors.WHITE,
-                            null);
-            MarkerPoi poi = new MarkerPoi(PoiLocation.fromLocation(loc), MARKER_NAME, Texture.MAP);
-            return new Entry(info, poi);
+    @Override
+    public String getProviderId() {
+        return ID;
+    }
+
+    // Wynntils looks the name and description up in its own translations unless they are
+    // overridden.
+    @Override
+    public Component getName() {
+        return Component.literal("Vetsmod " + MARKER_NAME);
+    }
+
+    @Override
+    public Component getDescription() {
+        return Component.literal("Your annihilation party's scroll spot");
+    }
+
+    /** The marker, while there is a spot and it is shown. Wynntils asks every frame. */
+    @Override
+    public Stream<MapFeature> getFeatures() {
+        Location spot = current.get();
+        return reuseFeatures(
+                spot != null && isShown() ? Stream.of(spot) : Stream.empty(),
+                ScrollSpotMarkerProvider::markerAt);
+    }
+
+    @Override
+    public Stream<MapCategory> getCategories() {
+        return Stream.of(new MapCategoryImpl(ID, MARKER_NAME, null));
+    }
+
+    @Override
+    public Stream<MapIcon> getIcons() {
+        return Stream.of(ScrollSpotIcon.INSTANCE);
+    }
+
+    /** Nothing to reload: the spot comes from the snapshots. */
+    @Override
+    public void reloadData() {}
+
+    private static MapLocation markerAt(Location spot) {
+        // The icon and the distance in the world, with the name only on the map, under the pointer.
+        // Dark red clashes with none of the other anni colours. The priority is that of Wynntils'
+        // own user markers, which draws it above the map's other icons.
+        return new MapLocationImpl(
+                ID,
+                ID,
+                new MapAttributesBuilder()
+                        .setPriority(1000)
+                        .setLabel(MARKER_NAME)
+                        .setLabelVisibility(DefaultMapAttributes.LABEL_NEVER)
+                        .setIcon(ScrollSpotIcon.INSTANCE.getIconId())
+                        .setHasMarker(true)
+                        .setMarkerOptions(
+                                new MapMarkerOptionsBuilder()
+                                        .withHasLabel(false)
+                                        .withBeaconColor(
+                                                CustomColor.fromChatFormatting(
+                                                        ChatFormatting.DARK_RED))
+                                        .build())
+                        .asLocationAttributes()
+                        .build(),
+                spot);
+    }
+
+    /** {@link Texture#MAP}, the 14x14 map icon, which Wynntils' own map icons don't include.
+     *  ({@code MAP_ICON} is the 21x38 content-book tab.) */
+    private enum ScrollSpotIcon implements MapIcon {
+        INSTANCE;
+
+        @Override
+        public String getIconId() {
+            return ID;
+        }
+
+        @Override
+        public Identifier getIdentifier() {
+            return Texture.MAP.identifier();
+        }
+
+        @Override
+        public int getWidth() {
+            return Texture.MAP.width();
+        }
+
+        @Override
+        public int getHeight() {
+            return Texture.MAP.height();
         }
     }
 }
