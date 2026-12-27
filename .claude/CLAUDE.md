@@ -6,7 +6,7 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 ## Key facts
 
-- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4.x on this branch (`26.4`), compiled against 26.4.1; `1.21.11` is the release branch | **Java:** 25
+- **Mod ID:** `vetsmod` | **Version:** see `gradle.properties` (`mod_version`) | **MC:** 26.4.x on this branch (`26.4.1`), compiled against 26.4.1; `1.21.11` is the release branch | **Java:** 25
 - **Wynntils dependency:** compiled against `v5.0.0-beta.6-fabric` from Modrinth, which is also the oldest it runs with; newer ones should work. See [Versions on 26.4](#versions-on-264).
 - **Source sets:** nearly all code is under `src/client/`. `src/main/` holds a small server stub, `org.wynnvets.logging.VetsLogger` (shared by both sides) and the assets Minecraft loads (`assets/vetsmod/`). The data files the code reads itself (`definitions.yml`, `retro.yml`, the emote tables) are under `src/client/resources/`, as is the art only retro's rules draw (`retro/`), which stays outside `assets/` so Fabric never loads it as a pack.
 - JUnit 5 harness under `src/test/java/`. Run via `./gradlew test` (also runs with `./gradlew build`). This bullet owns how the harness works; [vetsmod_tests.md](vetsmod_tests.md) describes the suites. The rules:
