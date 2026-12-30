@@ -62,7 +62,7 @@ Despite its name it draws nothing. `extractContents` runs before any slot widget
 ### LegacyHotbarMixin
 [LegacyHotbarMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacyHotbarMixin.java), on `Hud`: `@Inject` at `HEAD` of `extractSlot(GuiGraphicsExtractor, int, int, Player, ItemStack, int)`.
 
-Draws the highlight under a hotbar item. Containers get theirs through Wynntils' `SlotRenderEvent.Pre`, which is not posted for the HUD's hotbar.
+Draws the highlight under a hotbar item. Containers get theirs through Wynntils' `SlotRenderEvent.Pre` (`SlotWidgetExtractEvent.Pre` after beta.7), which is not posted for the HUD's hotbar. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, keep the new name alone. -->
 
 ### LegacyItemTooltipMixin
 [LegacyItemTooltipMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacyItemTooltipMixin.java), on `GuiGraphicsExtractor`:
@@ -165,7 +165,7 @@ Reports a glow for an entity with a Wynntils glow colour, so that a player Wynnc
 Clears the outline of players outside the anni registry while the highlight gate holds. Only the render state changes, so the scoreboard teams behind the colours stay as Wynncraft sent them and nothing is left over when the gate closes.
 
 ### LaurelBarMixin
-[LaurelBarMixin](../src/client/java/org/wynnvets/mixin/client/LaurelBarMixin.java), on Wynntils' `CustomNametagRendererFeature`: two `@WrapOperation`s in `drawBadges`, on the `LeaderboardService.getPlayerBadges` and `RenderUtils.renderLeaderboardBadge` calls, both `require = 0`.
+[LaurelBarMixin](../src/client/java/org/wynnvets/mixin/client/LaurelBarMixin.java), on Wynntils' `CustomNametagRendererFeature`: two `@WrapOperation`s in `drawBadges`, on the `LeaderboardService.getPlayerBadges` and `RenderUtils.renderLeaderboardBadge` calls, both `require = 0`. Both also list the names Wynntils uses after beta.7, `submitBadges` and `submitLeaderboardBadge`. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, name only those two above and delete this sentence. -->
 
 Adds the vets laurels to Wynntils' badge bar, where they inherit its layout, rotation, sneak dimming and settings. [vetsmod_laurels.md](vetsmod_laurels.md) has the encoding, the failure modes and the bump-time check.
 

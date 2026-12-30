@@ -7,6 +7,32 @@ originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 **Repo:** sibling clone at `../Wynntils/`, read-only. Read the tag vetsmod compiles against, `v5.0.0-beta.6` (`git show v5.0.0-beta.6:<path>`), whatever is checked out; file paths below are in it. Upstream: <https://github.com/Wynntils/Wynntils>, LGPL v3.0.
 **Versions:** this branch runs with Wynntils 5.0.0-beta.6 and up ([CLAUDE.md](CLAUDE.md), "Versions on 26.4"). The `1.21.11` branch compiles against 4.1.17 and supports 4.1.4 and up, which is what those two versions mean below.
 
+<!-- BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, delete this section and change the old names in the rest of this file to the new ones. -->
+## Names that changed after beta.7
+
+Wynntils' [#4495](https://github.com/Wynntils/Wynntils/pull/4495) and [#4498](https://github.com/Wynntils/Wynntils/pull/4498) renamed these. Only the names changed: the parameters, what they do and when they run are the same. The rest of this file uses the compiled tag's names, the old ones.
+
+| Up to beta.7 | After it | Used by |
+|---|---|---|
+| `ItemTooltipRenderEvent` | `ItemTooltipExtractEvent` | `LegacyTooltipEventListener` |
+| `SlotRenderEvent` | `SlotWidgetExtractEvent` | `LegacyHighlightEventListener`, `RetroSlotListener`, `RetroSlotIconListener` |
+| `HotbarSlotRenderEvent` | `HotbarSlotExtractEvent` | `RetroSlotIconListener` |
+| `ContainerLabelRenderEvent` | `ContainerLabelExtractEvent` | `RetroContainerTitleListener` |
+| `EntityExtension.getGlowColor`, `setGlowColor` | `wynntils$getGlowColor`, `wynntils$setGlowColor` | `EntityGlowingMixin`, `AnniOutlineTicker` |
+| `EntityRenderStateExtension.getEntity` | `wynntils$getEntity` | `NametagMixin` |
+| `WynntilsMenuScreenBase.renderBackgroundTexture`, `renderTitle` | `extractBackgroundTexture`, `extractTitle` | `SudokuScreen` |
+| `CustomNametagRendererFeature.drawBadges`, `RenderUtils.renderLeaderboardBadge` | `submitBadges`, `submitLeaderboardBadge` | `LaurelBarMixin` |
+
+One jar runs on both sides of the change, in blocks marked `PATCH(wynntils-beta7-compat)` ([CLAUDE.md](CLAUDE.md), "Versions on 26.4", has how to remove them):
+
+- **Events.** Each listener is written for the new name and holds a nested `OldNames` for the old one. `register()` registers whichever [`BetaCompat`](../src/client/java/org/wynnvets/util/BetaCompat.java) finds in Wynntils. They are separate classes because registering a listener loads every type its methods name, private ones and lambdas included, and fails the whole listener on a missing one. The compiled tag lacks the new classes, so `src/wynntilsStubs` holds stand-ins to compile against.
+- **Extension methods.** `BetaCompat` looks each up on first use, new name first.
+- **The sudoku screen** draws the book's background and title itself, with the same calls Wynntils' two methods make.
+- **The laurels' mixin** lists both names.
+
+Where Wynntils has neither name, the caller gets the `LinkageError` a direct call would have given.
+<!-- END PATCH(wynntils-beta7-compat) -->
+
 ## Component types (4)
 
 - `Managers` — framework services (Feature, Config, Overlay, Download, Net, Command, etc.)

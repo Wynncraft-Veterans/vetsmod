@@ -92,7 +92,7 @@ The nine `legacyItem*` keys, their defaults, and the colour and sprite names are
 ## 7. Data flow summary
 
 - **Hotbar:** `Hud.extractSlot()` → `LegacyHotbarMixin` → `LegacyHighlightPainter`.
-- **Container slot:** Wynntils' `SlotRenderEvent.Pre` → `LegacyHighlightEventListener` → `LegacyHighlightPainter`.
+- **Container slot:** Wynntils' `SlotRenderEvent.Pre` (`SlotWidgetExtractEvent.Pre` after beta.7) → `LegacyHighlightEventListener` → `LegacyHighlightPainter`. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, keep the new name alone. -->
 - **Hovered item:** recorded in `LegacyItemHandler` before its tooltip is built, by `LegacyHighlightMixin` (the slot under the mouse), `LegacyTooltipEventListener` (also the slot the keyboard selected) or `LegacyItemTooltipMixin` (item tooltips outside containers).
 - **Container tooltip:** Wynntils sets the slot widget's tooltip → `LegacySlotTooltipMixin` reads it back → `LegacyItemHandler.rewriteTooltip` → a new tooltip in its place, with the gold border.
 - **Other tooltips:** `GuiGraphicsExtractor.setTooltipForNextFrame()` → `LegacyItemTooltipMixin` → `LegacyItemHandler.rewriteTooltip` → drawn with the new lines and border.

@@ -1,12 +1,14 @@
 package org.wynnvets.listeners;
 
 import com.wynntils.core.WynntilsMod;
+import com.wynntils.mc.event.ItemTooltipExtractEvent;
 import com.wynntils.mc.event.ItemTooltipRenderEvent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.util.BetaCompat;
 
 /**
  * Sets item-context fields ({@link LegacyItemHandler#currentItemStack},
@@ -33,16 +35,37 @@ public final class LegacyTooltipEventListener {
     private LegacyTooltipEventListener() {}
 
     public static void register() {
-        WynntilsMod.registerEventListener(INSTANCE);
+        // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+        // register INSTANCE alone, delete OldNames, and move recordHovered into its one handler.
+        WynntilsMod.registerEventListener(
+                BetaCompat.hasNewEvent("ItemTooltipExtractEvent", "ItemTooltipRenderEvent")
+                        ? INSTANCE
+                        : new OldNames());
+        // END PATCH(wynntils-beta7-compat)
         VetsLogger.debug("Registered LegacyTooltipEventHandler on Wynntils event bus");
     }
 
     @SubscribeEvent(priority = EventPriority.NORMAL)
-    public void onItemTooltipRender(ItemTooltipRenderEvent event) {
+    public void onItemTooltipExtract(ItemTooltipExtractEvent event) {
+        recordHovered(event.getItemStack());
+    }
+
+    private static void recordHovered(ItemStack stack) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
         // LegacyHighlightMixin records only the slot under the mouse; this event also fires for
         // the one the keyboard selected.
-        ItemStack stack = event.getItemStack();
         if (stack != null && !stack.isEmpty()) LegacyItemHandler.setHoveredItem(stack);
     }
+
+    // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+    // delete this class.
+    /** This listener under the event names Wynntils used up to beta.7. */
+    public static final class OldNames {
+
+        @SubscribeEvent(priority = EventPriority.NORMAL)
+        public void onItemTooltipRender(ItemTooltipRenderEvent event) {
+            recordHovered(event.getItemStack());
+        }
+    }
+    // END PATCH(wynntils-beta7-compat)
 }

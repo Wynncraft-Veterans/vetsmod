@@ -7,6 +7,7 @@ import com.wynntils.utils.colors.CommonColors;
 import com.wynntils.utils.colors.CustomColor;
 import com.wynntils.utils.render.FontRenderer;
 import com.wynntils.utils.render.RenderUtils;
+import com.wynntils.utils.render.Texture;
 import com.wynntils.utils.render.type.HorizontalAlignment;
 import com.wynntils.utils.render.type.TextShadow;
 import com.wynntils.utils.render.type.VerticalAlignment;
@@ -313,8 +314,22 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
 
     @Override
     public void doExtractRenderState(GuiGraphicsExtractor graphics) {
-        renderBackgroundTexture(graphics);
-        renderTitle(graphics, "Sudoku");
+        // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+        // replace it with extractBackgroundTexture(graphics) and extractTitle(graphics, "Sudoku").
+        RenderUtils.drawTexturedRect(graphics, Texture.CONTENT_BOOK_BACKGROUND, offsetX, offsetY);
+        RenderUtils.drawTexturedRect(graphics, Texture.CONTENT_BOOK_TITLE, offsetX, 30 + offsetY);
+        FontRenderer.getInstance()
+                .renderText(
+                        graphics,
+                        StyledText.fromString("Sudoku"),
+                        10 + offsetX,
+                        36 + offsetY,
+                        CommonColors.YELLOW,
+                        HorizontalAlignment.LEFT,
+                        VerticalAlignment.TOP,
+                        TextShadow.NORMAL,
+                        2f);
+        // END PATCH(wynntils-beta7-compat)
         renderLeftPage(graphics);
         renderGrid(graphics);
         renderCells(graphics);

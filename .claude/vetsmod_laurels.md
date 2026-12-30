@@ -44,7 +44,7 @@ A Wynntils `LeaderboardBadge` is `(uOffset, vOffset)` into its own sheet and not
 
 ## 4. The hook
 
-`LaurelBarMixin` targets Wynntils' `CustomNametagRendererFeature.drawBadges` with two `@WrapOperation`s, which act only on Wynncraft:
+`LaurelBarMixin` targets Wynntils' `CustomNametagRendererFeature.drawBadges` with two `@WrapOperation`s, which act only on Wynncraft. After beta.7 Wynntils calls that method `submitBadges`, and the `renderLeaderboardBadge` below `submitLeaderboardBadge`; the mixin lists both names of each. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, keep the new names alone. -->
 
 1. Around `LeaderboardService.getPlayerBadges(UUID)`: `LaurelBadges.withLaurels(original, uuid)` returns Wynntils' list with ours after it. Ours therefore rotate with theirs once a player holds more than `badgeCount`.
 2. Around `RenderUtils.renderLeaderboardBadge`: calls `LaurelBadges.onBadgeDrawn()`, then rewrites the texture, `uOffset` and size for one of ours before the original call.
@@ -70,13 +70,13 @@ A changed `LeaderboardBadge` switches them off the same way.
 
 ## 6. Bump-time check
 
-Run this in the Wynntils clone whenever the Wynntils compile version moves (see `../Wynntils` in [CLAUDE.md](CLAUDE.md); `git pull --ff-only` first, the clone is usually stale). The two hashes are the bodies of `drawBadges` and `renderLeaderboardBadge`. At v5.0.0-beta.6, the compiled tag, they are `5dcb28b7` and `dd611b41`.
+Run this in the Wynntils clone whenever the Wynntils compile version moves (see `../Wynntils` in [CLAUDE.md](CLAUDE.md); `git pull --ff-only` first, the clone is usually stale). The two hashes are the bodies of `drawBadges` and `renderLeaderboardBadge`, under either name (the script leaves out the line that names the method). At v5.0.0-beta.6, the compiled tag, they are `0783ddab` and `f1c25274`. On `development` after beta.7 the first is `995097a6`, from renames inside it alone. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, keep the new names alone, here and in the script. -->
 
 ```bash
 F=common/src/main/java/com/wynntils/features/players/CustomNametagRendererFeature.java
 R=common/src/main/java/com/wynntils/utils/render/RenderUtils.java
-h(){ git show "$1:$2" | awk "/$3/{f=1} f{print} f&&/^    }\$/{exit}" | md5sum | cut -c1-8; }
-for t in v5.0.0-beta.6 <new-tag>; do echo "$t $(h $t $F 'private void drawBadges') $(h $t $R 'public static void renderLeaderboardBadge')"; done
+h(){ git show "$1:$2" | awk "/$3/{f=1} f{print} f&&/^    }\$/{exit}" | sed '1s/.*//' | md5sum | cut -c1-8; }
+for t in v5.0.0-beta.6 <new-tag>; do echo "$t $(h $t $F 'private void (draw|submit)Badges') $(h $t $R 'public static void (render|submit)LeaderboardBadge')"; done
 ```
 
 Also compare the two lines the hash does not cover, at both tags:

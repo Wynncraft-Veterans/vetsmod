@@ -1,7 +1,6 @@
 package org.wynnvets.retro.render;
 
 import com.wynntils.core.components.Models;
-import com.wynntils.mc.event.ContainerLabelRenderEvent;
 import com.wynntils.models.containers.Container;
 import com.wynntils.models.containers.type.BoundedContainerProperty;
 import com.wynntils.models.containers.type.FullscreenContainerProperty;
@@ -104,18 +103,20 @@ public final class RetroContainerTitles {
             boolean fullscreen) {}
 
     /**
-     * Draws retro's title in place of Wynncraft's container label, when the pack is live and
-     * the screen gets one.
+     * Retro's title in place of Wynncraft's container label, when the pack is live and the screen
+     * gets one.
      *
-     * @param event the label about to be drawn
+     * @param screen the container about to draw its label
+     * @param original the label it would draw
+     * @return the label to draw
      */
-    public static void relabel(ContainerLabelRenderEvent.ContainerLabel event) {
+    public static Component relabel(AbstractContainerScreen<?> screen, Component original) {
         if (!RetroModeManager.isPartLive(RetroPart.SCREENS)) {
             DECIDED.clear();
-            return;
+            return original;
         }
-        Relabelled drawn = decisionFor(event.getScreen());
-        if (drawn != null) event.setContainerLabel(drawn.label());
+        Relabelled drawn = decisionFor(screen);
+        return drawn != null ? drawn.label() : original;
     }
 
     /**
@@ -165,14 +166,16 @@ public final class RetroContainerTitles {
      * Wynntils full-screen view, when the pack is live. The pack's {@code lang} restores vanilla's
      * "Inventory", which Wynncraft blanks because it would lie over its art; on a full-screen view
      * the part below the label holds Wynncraft's buttons, not the player's inventory. Wynntils
-     * posts this event right after the container's label, so the screen's decision is already made.
+     * asks for this label right after the container's, so the screen's decision is already made.
      *
-     * @param event the label about to be drawn
+     * @param screen the container about to draw the label
+     * @param original the label it would draw
+     * @return the label to draw
      */
-    public static void relabelInventory(ContainerLabelRenderEvent.InventoryLabel event) {
-        if (!RetroModeManager.isPartLive(RetroPart.SCREENS)) return;
-        event.setInventoryLabel(
-                inventoryLabel(relabelled(event.getScreen()), event.getInventoryLabel()));
+    public static Component relabelInventory(
+            AbstractContainerScreen<?> screen, Component original) {
+        if (!RetroModeManager.isPartLive(RetroPart.SCREENS)) return original;
+        return inventoryLabel(relabelled(screen), original);
     }
 
     /**

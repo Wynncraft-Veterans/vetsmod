@@ -99,6 +99,23 @@ java {
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
+// BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, delete
+// this block, src/wynntilsStubs and its line in spotless, and raise the Wynntils version above and
+// in fabric.mod.json.
+//
+// Stand-ins for the event classes Wynntils renamed after beta.7, which the Wynntils compiled
+// against does not have yet. They are for compiling only: players' Wynntils has the real ones, and
+// nothing here reaches the jar, a dev run or a test run.
+sourceSets {
+	wynntilsStubs {
+		compileClasspath = configurations.clientCompileClasspath
+	}
+	client {
+		compileClasspath += sourceSets.wynntilsStubs.output
+	}
+}
+// END PATCH(wynntils-beta7-compat)
+
 // One src/test/java tree tests both main and client classes.
 sourceSets {
 	test {
@@ -133,6 +150,10 @@ spotless {
 		// Listed, so generated sources under build/ are never picked up.
 		target 'src/main/java/**/*.java',
 				'src/client/java/**/*.java',
+				// BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+				// delete this line.
+				'src/wynntilsStubs/java/**/*.java',
+				// END PATCH(wynntils-beta7-compat)
 				'src/test/java/**/*.java'
 
 		// AOSP: 4-space block indent, 8-space continuation, 100 columns.

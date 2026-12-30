@@ -1107,6 +1107,14 @@ Subject: [`AtomicFolders`](../src/client/java/org/wynnvets/util/AtomicFolders.ja
 
 Pins that `AtomicFolders.install(target, files)` writes a folder whole or not at all: under a temporary name beside `target`, then renamed, then it deletes the other folders beside it, older ones and temporary ones a day old.
 
+<!-- BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, delete what this block says of the renamed classes and methods. -->
+### `BetaCompatTest`
+
+Subject: [`BetaCompat`](../src/client/java/org/wynnvets/util/BetaCompat.java)
+
+`BetaCompat` lets one jar run beside every supported Wynntils beta by looking renamed classes and methods up under their new names, then their old ones. Pins, on stand-in interfaces, that either name is found, and a `LinkageError` naming both when neither is there. Two tests ask the Wynntils on the test classpath for every name vetsmod looks up, so they fail when the compiled Wynntils moves to one that has neither.
+<!-- END PATCH(wynntils-beta7-compat) -->
+
 ### `ConfigValueTextTest`
 
 Subject: [`ConfigValueText`](../src/client/java/org/wynnvets/util/ConfigValueText.java)

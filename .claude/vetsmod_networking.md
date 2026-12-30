@@ -217,7 +217,7 @@ Every hook uses the same `enabledOnWynncraft()` test ([CLAUDE.md](CLAUDE.md), Of
 5. Rejoin a URL that Wynncraft broke across lines. [UrlWrapJoiner](../src/client/java/org/wynnvets/listeners/UrlWrapJoiner.java) reads the line as it arrived, before Wynntils unwraps it, because afterwards a hard break and a typed space look the same.
 6. `V1ApiManager.sendInbound("guild", rank, username, message)`.
 
-[LegacyHighlightEventListener](../src/client/java/org/wynnvets/listeners/LegacyHighlightEventListener.java) handles `SlotRenderEvent.Pre` at `LOWEST`, after Wynntils' `ItemHighlightFeature` at `HIGH`, so that its highlight wins. [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java) notes which item's tooltip is being drawn, for `LegacyItemHandler`.
+[LegacyHighlightEventListener](../src/client/java/org/wynnvets/listeners/LegacyHighlightEventListener.java) handles `SlotRenderEvent.Pre` (`SlotWidgetExtractEvent.Pre` after beta.7) at `LOWEST`, after Wynntils' `ItemHighlightFeature` at `HIGH`, so that its highlight wins. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, keep the new name alone. --> [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java) notes which item's tooltip is being drawn, for `LegacyItemHandler`.
 
 ## 7. Message flow summaries
 

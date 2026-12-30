@@ -149,8 +149,8 @@ public final class RetroSlots {
      * @param graphics the graphics, translated to the screen's container as a slot is drawn
      * @param screen the screen drawing the slot
      * @param slot the slot
-     * @param x the slot's left edge on screen, from {@code SlotRenderEvent.itemX}
-     * @param y the slot's top edge on screen, from {@code SlotRenderEvent.itemY}
+     * @param x the slot's left edge on screen, from {@code SlotWidgetExtractEvent.itemX}
+     * @param y the slot's top edge on screen, from {@code SlotWidgetExtractEvent.itemY}
      */
     public static void paintIfPanel(
             GuiGraphicsExtractor graphics, Screen screen, Slot slot, int x, int y) {

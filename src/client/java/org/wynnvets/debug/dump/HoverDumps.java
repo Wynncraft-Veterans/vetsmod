@@ -92,7 +92,7 @@ final class HoverDumps {
      * Builds a fresh tooltip via {@link Screen#getTooltipFromItem} and
      * serializes each line. Returns a JsonObject with status info and an
      * array of line dumps. The fresh tooltip bypasses every render-time
-     * wrap, Wynntils' {@code ItemTooltipRenderEvent} rewrites as well as
+     * wrap, Wynntils' {@code ItemTooltipExtractEvent} rewrites as well as
      * wynnmod's decoration, though Wynntils' {@code ItemTooltipFlagsEvent}
      * still fires (it hooks {@code ItemStack#getTooltipLines}).
      */

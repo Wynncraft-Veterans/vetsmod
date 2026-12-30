@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>Used by {@link HoverDumps} to compare the captured list against
  * a freshly-built tooltip ({@code Screen.getTooltipFromItem}).  That path
  * fires Wynntils' {@code ItemTooltipFlagsEvent} but none of the render-time
- * call-site wraps: neither Wynntils' own {@code ItemTooltipRenderEvent},
+ * call-site wraps: neither Wynntils' own {@code ItemTooltipExtractEvent},
  * where its tooltip features rewrite the list, nor wynnmod's wrap.  The
  * difference between the two is therefore a fingerprint of render-time
  * tooltip rewrites, Wynntils' included.</p>

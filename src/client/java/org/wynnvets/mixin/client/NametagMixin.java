@@ -24,6 +24,7 @@ import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.outline.AnniOutlineRegistry;
 import org.wynnvets.mwe.anni.outline.AnniOutlineTicker;
 import org.wynnvets.rendering.nametag.NametagAnimator;
+import org.wynnvets.util.BetaCompat;
 import org.wynnvets.util.ModCompat;
 
 /**
@@ -96,8 +97,13 @@ public class NametagMixin {
             SubmitNodeCollector submitNodeCollector,
             CameraRenderState cameraRenderState,
             Operation<Void> original) {
-        Entity entity = ((EntityRenderStateExtension) state).getEntity();
-        if (ServerConnectionListener.enabledOnWynncraft()) applyOverride(state, entity, true);
+        if (ServerConnectionListener.enabledOnWynncraft()) {
+            // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+            // call wynntils$getEntity() on it.
+            Entity entity = BetaCompat.getEntity((EntityRenderStateExtension) state);
+            // END PATCH(wynntils-beta7-compat)
+            applyOverride(state, entity, true);
+        }
         original.call(instance, state, poseStack, submitNodeCollector, cameraRenderState);
     }
 

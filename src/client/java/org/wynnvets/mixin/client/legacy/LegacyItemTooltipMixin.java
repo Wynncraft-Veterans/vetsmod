@@ -124,7 +124,7 @@ public class LegacyItemTooltipMixin {
             @Local(argsOnly = true) ItemStack stack,
             @Share("vetsmod$border") LocalRef<Identifier> border) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return original.call(components, image);
-        // Nothing else records this stack: Wynntils posts ItemTooltipRenderEvent for container
+        // Nothing else records this stack: Wynntils posts ItemTooltipExtractEvent for container
         // slots only, so the rewrite would judge this tooltip by the last slot hovered.
         LegacyItemHandler.setHoveredItem(stack);
         LegacyItemHandler.RewrittenTooltip rewritten =

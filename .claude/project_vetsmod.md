@@ -44,7 +44,7 @@ Client packages, under `org.wynnvets`:
 | `queue` | World-queue state | [below](#queue-subsystem) |
 | `rendering` | Territory lines, the nametag animator, gradients and colours, plain-ARGB images, and the downloaded main-menu panoramas | [rendering](vetsmod_rendering.md) |
 | `retro` | `/wv retro`: a resource pack generated at each reload, and what is drawn over the screens while it is live | [retro](vetsmod_retro.md) |
-| `util` | Helpers with no package of their own: the one shared `HttpClient` and `Gson` (`HttpClients`, `Json`), which container screen is open (`ContainerScreens`), delayed client-thread work (`TickDelays`), whether a mod vetsmod works around is loaded (`ModCompat`), all-or-nothing folder writes (`AtomicFolders`), UUID spellings (`Uuids`) and small text helpers | — |
+| `util` | Helpers with no package of their own: the one shared `HttpClient` and `Gson` (`HttpClients`, `Json`), which container screen is open (`ContainerScreens`), delayed client-thread work (`TickDelays`), whether a mod vetsmod works around is loaded (`ModCompat`), what differs between the Wynntils betas (`BetaCompat`<!-- PATCH(wynntils-beta7-compat): TODO: remove this mention when BetaCompat is deleted. -->), all-or-nothing folder writes (`AtomicFolders`), UUID spellings (`Uuids`) and small text helpers | — |
 
 `src/main/` adds `org.wynnvets.logging.VetsLogger`, the logger both sides use.
 

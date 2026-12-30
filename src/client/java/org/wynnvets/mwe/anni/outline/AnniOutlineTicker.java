@@ -23,6 +23,7 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
 import org.wynnvets.mwe.anni.zone.AnniZone;
+import org.wynnvets.util.BetaCompat;
 
 /**
  * Per-tick driver for the player highlight overlay.
@@ -134,13 +135,12 @@ public final class AnniOutlineTicker {
             if (name == null) continue;
             String key = name.toLowerCase(Locale.ROOT);
             AnniOutlineRegistry.Entry entry = AnniOutlineRegistry.getEntry(name);
-            EntityExtension ext = (EntityExtension) other;
             if (entry != null && outlinesOn) {
-                ext.setGlowColor(entry.outlineColor());
+                setGlow(other, entry.outlineColor());
                 stillApplied.add(key);
             } else if (appliedUsernames.contains(key)) {
                 // Coloured by us last tick, but off the registry now, or outlines were turned off.
-                ext.setGlowColor(CustomColor.NONE);
+                setGlow(other, CustomColor.NONE);
             }
         }
         // Forget names that got no glow this tick, such as a player who left render range. If
@@ -192,9 +192,16 @@ public final class AnniOutlineTicker {
             if (name == null) continue;
             String key = name.toLowerCase(Locale.ROOT);
             if (appliedUsernames.contains(key)) {
-                ((EntityExtension) other).setGlowColor(CustomColor.NONE);
+                setGlow(other, CustomColor.NONE);
             }
         }
         appliedUsernames.clear();
+    }
+
+    private static void setGlow(AbstractClientPlayer player, CustomColor colour) {
+        // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+        // call wynntils$setGlowColor(colour) on it.
+        BetaCompat.setGlowColor((EntityExtension) player, colour);
+        // END PATCH(wynntils-beta7-compat)
     }
 }

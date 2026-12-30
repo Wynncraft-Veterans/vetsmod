@@ -8,10 +8,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.util.BetaCompat;
 
 /**
  * Makes {@link Entity#isCurrentlyGlowing()} true for an entity that has a Wynntils glow colour
- * ({@link EntityExtension#getGlowColor()}), so that a player Wynncraft gives no glow can be
+ * ({@link EntityExtension}), so that a player Wynncraft gives no glow can be
  * outlined too. {@link org.wynnvets.mwe.anni.outline.AnniOutlineTicker AnniOutlineTicker} sets
  * the colours; an entity it has not touched has {@link CustomColor#NONE}, so no other gate is
  * needed here.
@@ -27,7 +28,11 @@ public class EntityGlowingMixin {
     @Inject(method = "isCurrentlyGlowing()Z", at = @At("HEAD"), cancellable = true)
     private void vetsmod$forceGlowForOverrideColor(CallbackInfoReturnable<Boolean> cir) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        if (((EntityExtension) this).getGlowColor() != CustomColor.NONE) {
+        // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+        // call wynntils$getGlowColor() on it.
+        CustomColor glow = BetaCompat.getGlowColor((EntityExtension) this);
+        // END PATCH(wynntils-beta7-compat)
+        if (glow != CustomColor.NONE) {
             cir.setReturnValue(true);
         }
     }

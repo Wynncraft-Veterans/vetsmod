@@ -20,13 +20,13 @@ import org.wynnvets.listeners.ServerConnectionListener;
 /**
  * Draws the vets laurels on Wynntils' leaderboard badge bar, so they get its layout, rotation,
  * sneak dimming and config gates unchanged. Two {@code @WrapOperation}s on
- * {@code CustomNametagRendererFeature.drawBadges}: the first appends our badges to the list
+ * {@code CustomNametagRendererFeature.submitBadges}: the first appends our badges to the list
  * Wynntils reads, the second swaps in our sheet when one of them is drawn. The model, the
  * encoding and the failure modes are in {@code vetsmod_laurels.md}; the logic is
  * {@link LaurelBadges}'s.
  *
  * <p><b>This mixin is in the non-required config</b>, {@code vetsmod.wynntils.mixins.json},
- * with {@code require = 0} on both wraps, so a Wynntils refactor of {@code drawBadges} costs the
+ * with {@code require = 0} on both wraps, so a Wynntils refactor of {@code submitBadges} costs the
  * laurels and not the game. {@code remap = false} marks the target as Wynntils' own class; with
  * Minecraft unobfuscated nothing is remapped either way.</p>
  */
@@ -34,7 +34,10 @@ import org.wynnvets.listeners.ServerConnectionListener;
 public class LaurelBarMixin {
 
     @WrapOperation(
-            method = "drawBadges",
+            // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+            // keep submitBadges alone.
+            method = {"submitBadges", "drawBadges"},
+            // END PATCH(wynntils-beta7-compat)
             require = 0,
             at =
                     @At(
@@ -51,16 +54,25 @@ public class LaurelBarMixin {
                 : badges;
     }
 
-    // Matched by name alone; RenderUtils has one renderLeaderboardBadge.
+    // Matched by name alone; RenderUtils has one submitLeaderboardBadge.
     @WrapOperation(
-            method = "drawBadges",
+            // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+            // keep submitBadges and the @At on submitLeaderboardBadge alone.
+            method = {"submitBadges", "drawBadges"},
             require = 0,
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lcom/wynntils/utils/render/RenderUtils;"
-                                            + "renderLeaderboardBadge"))
+            at = {
+                @At(
+                        value = "INVOKE",
+                        target =
+                                "Lcom/wynntils/utils/render/RenderUtils;"
+                                        + "submitLeaderboardBadge"),
+                @At(
+                        value = "INVOKE",
+                        target =
+                                "Lcom/wynntils/utils/render/RenderUtils;"
+                                        + "renderLeaderboardBadge")
+            })
+    // END PATCH(wynntils-beta7-compat)
     private void vetsmod$drawLaurel(
             PoseStack poseStack,
             OrderedSubmitNodeCollector collector,
