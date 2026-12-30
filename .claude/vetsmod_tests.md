@@ -17,11 +17,17 @@ Subject: the mod's own source tree (`src/main/java` and `src/client/java`), scan
 
 A build tripwire, not a unit test of one class. Under a Turkish or Azeri default locale a no-argument `toLowerCase()` or `toUpperCase()` turns `I` into dotless `ı` and `i` into dotted `İ`, so every case fold in the mod must pass `Locale.ROOT`. The suite fails naming each `file:line` that does not. Comments are scanned too, and test sources are not.
 
+### `SubsystemTripwireTest`
+
+Subject: the mod's own client source tree, scanned as text, and its compiled classes
+
+A build tripwire. Every mixin injector, Fabric callback and Wynntils subscriber must run its body through its part of `Subsystem`, or its class be on the exempt list with the reason. An exemption covers the whole class, and one that is no longer needed fails. `whatAGuardIsHandedLoadsNothingOfWynntils` reads the bytecode: it fails on a guard handed a method reference, and on a lambda that returns, or newly captures, a Wynntils type. Not checked: startup steps, queued game-thread tasks, and what a hook does in front of its guard.
+
 ### `WynncraftGateTripwireTest`
 
 Subject: the mod's own client source tree (`src/client/java/org/wynnvets`), scanned as text
 
-A build tripwire, not a unit test of one class. vetsmod does nothing off Wynncraft, nor while it is turned off, so every mixin injector, Fabric callback and Wynntils subscriber must ask `ServerConnectionListener.enabledOnWynncraft()`. The suite fails for a class with too few mentions of it (one per hook for some kinds of hook, otherwise one in all) unless the test's exempt list names the class with its reason, and it fails for an exemption that is no longer used. A new hook class that does not gate needs an entry there. This suite and `LocaleFoldTripwireTest` list their sources through `SourceTree.javaFiles`.
+A build tripwire, not a unit test of one class. vetsmod does nothing off Wynncraft, nor while it is turned off, so every mixin injector, Fabric callback and Wynntils subscriber must ask `ServerConnectionListener.enabledOnWynncraft()`. The suite fails for a class with too few mentions of it (one in each injector's body, otherwise one in the file) unless the test's exempt list names the class with its reason, and it fails for an exemption that is no longer used. A new hook class that does not gate needs an entry there. The source-reading tripwires share `SourceTree`.
 
 ## `org.wynnvets.api`
 
@@ -161,6 +167,12 @@ Subject: [`GuildChatDispatcher`](../src/client/java/org/wynnvets/chat/dispatcher
 
 Pins two pure helpers: `relayRefusalLine`, the red line a waitlist, queue or honourary relay gets when the server refuses it after its echo, and `argsAfter`, the word match the staff intercepts use, so that a bare command, which typed chat delivers trimmed, still reaches its handler's usage line while a longer word or a different command does not match. Not covered: `intercept` itself, which reaches Wynntils' connection state.
 
+### `InterceptGuardTest`
+
+Subject: [`InterceptGuard`](../src/client/java/org/wynnvets/chat/dispatcher/InterceptGuard.java)
+
+Pins the word a command is known by, and, by reading `GuildChatDispatcher`'s source, that every command the dispatcher takes is either in `InterceptGuard`'s list or one the test knows Wynncraft has too. One that is missing would send what was meant for staff to the server once the bridge has broken. Not covered: `intercept` itself, which reaches Wynntils' connection state.
+
 ### `MessageFanoutDispatcherTest`
 
 Subject: [`MessageFanoutDispatcher`](../src/client/java/org/wynnvets/chat/dispatcher/MessageFanoutDispatcher.java)
@@ -221,7 +233,7 @@ Tab completion reads a copy of the client tree that Fabric took at the last comm
 
 Subject: [`CommandRegistry`](../src/client/java/org/wynnvets/commands/CommandRegistry.java)
 
-The "does not crash for every user on join" bar: `CommandRegistry.register` builds the whole client command tree, `/motd` and `/wv` with every subtree, and Fabric runs it on every login whatever the user's tier or debug setting. The suite builds the tree into a fresh `CommandDispatcher` and checks that `/wv` holds the subtrees other classes build and that `/wv debug tree` holds its two harnesses. It runs no command; building the tree reads only the suggestion providers it attaches, since a method reference or lambda does not initialise the class it names until it runs. It is the only test of the debug subtrees, which get no other JUnit.
+The "does not crash for every user on join" bar: `CommandRegistry.register` builds the whole client command tree, `/motd` and `/wv` with every subtree, and Fabric runs it on every login whatever the user's tier or debug setting. The suite builds the tree into a fresh `CommandDispatcher` and checks that `/wv` holds every subtree. It runs none of them; building the tree reads only the suggestion providers it attaches, since a method reference or lambda does not initialise the class it names until it runs. That build is the only test of the debug subtrees, which get no other JUnit. A made-up command below a root pins `CommandRegistry.guarded`: a command, a gate and suggestions that throw a `LinkageError` answer with an error, refuse and come back empty, and their part stays on, while a tree that works keeps its arguments, suggestions and results.
 
 ### `HelpCommandsTest`
 
@@ -1104,6 +1116,20 @@ Subject: [`RetroAssetIds`](../src/client/java/org/wynnvets/retro/rules/RetroAsse
 Subject: [`TextureRules`](../src/client/java/org/wynnvets/retro/rules/TextureRules.java), [`PackFacts`](../src/client/java/org/wynnvets/retro/rules/PackFacts.java)
 
 `TextureRules` decides whether a texture is replaced, how and from which source. Pins, on small parsed fixtures, the texture precedence (`keep_wynncraft`, then tints, then aliases, then `same_name`, then the automatic keep of a transparent texture), a tint's source, `$n` substitution and gap, an alias's `$n` substitution and its missing-target gap, the source order, the transparency question staying lazy, and layer groups replaced whole or not at all. What the shipped files decide is `ShippedTexturesTest`'s.
+
+## `org.wynnvets.subsystem`
+
+### `SubsystemNoticeTest`
+
+Subject: [`SubsystemNotice`](../src/client/java/org/wynnvets/subsystem/SubsystemNotice.java)
+
+Pins what the red line says: it blames Wynntils only for what is missing from Wynntils, keeps the parts that are off apart from those that only partly failed, and with `CORE` off says that all of vetsmod has stopped. Also pins the address test that stands in for Wynntils' once `CORE` is off. Not covered: when the line shows, and the stopping, which need the game.
+
+### `SubsystemTest`
+
+Subject: [`Subsystem`](../src/client/java/org/wynnvets/subsystem/Subsystem.java)
+
+Pins which failures switch a part off, by the method that ran the code, what still runs once it is off, that the player is told of each part once (twice if it only partly failed first) and never of the debug tools, and that an error other than a `LinkageError` is not caught. It throws the errors itself, as no Wynntils without the methods is on the classpath.
 
 ## `org.wynnvets.util`
 

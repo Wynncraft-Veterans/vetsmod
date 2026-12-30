@@ -3,9 +3,11 @@ package org.wynnvets.guild;
 import com.wynntils.core.components.Models;
 import com.wynntils.models.guild.type.GuildRank;
 import com.wynntils.utils.mc.McUtils;
+import java.util.Locale;
 import net.minecraft.client.player.LocalPlayer;
 import org.apache.commons.lang3.StringUtils;
 import org.wynnvets.api.V1ApiManager;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * The player's guild, staff and unlock status: whether they are a Returner, guildless, unlocked
@@ -51,11 +53,7 @@ public final class GuildStateManager {
      * confirm, such as another guild's.</p>
      */
     public static boolean isChiefOfAnyGuild() {
-        String confirmed = confirmedStaffRank();
-        if ("chief".equals(confirmed) || "owner".equals(confirmed)) return true;
-        if (!wynntilsReady) return false;
-        GuildRank rank = Models.Guild.getGuildRank();
-        return rank == GuildRank.CHIEF || rank == GuildRank.OWNER;
+        return isChiefOrOwner(confirmedStaffRank()) || isChiefOrOwner(selfStaffRank());
     }
 
     /**
@@ -64,11 +62,26 @@ public final class GuildStateManager {
      * decides who may run it.
      */
     public static boolean isStaffOfAnyGuild() {
-        if (isConfirmedStaff()) return true;
-        if (!wynntilsReady) return false;
-        GuildRank rank = Models.Guild.getGuildRank();
-        if (rank == null) return false;
-        return rank.ordinal() >= GuildRank.CAPTAIN.ordinal();
+        return isConfirmedStaff() || !selfStaffRank().isEmpty();
+    }
+
+    private static boolean isChiefOrOwner(String rank) {
+        return "chief".equals(rank) || "owner".equals(rank);
+    }
+
+    /**
+     * The name of the player's rank as Wynntils knows it, such as {@code Captain}, or an empty
+     * string while it does not: before its character-menu scan lands, and outside a guild.
+     */
+    public static String liveRank() {
+        if (!wynntilsReady) return StringUtils.EMPTY;
+        // The name and not the rank, as a guarded lambda must not return a Wynntils type.
+        return Subsystem.GUILD_RANK.call(
+                () -> {
+                    GuildRank rank = Models.Guild.getGuildRank();
+                    return rank == null ? StringUtils.EMPTY : rank.getName();
+                },
+                StringUtils.EMPTY);
     }
 
     /** Whether the player is in the Returners guild; {@code false} while that is not known yet, as
@@ -78,7 +91,8 @@ public final class GuildStateManager {
             return GuildChecker.getResult() == GuildChecker.GuildCheckResult.RETURNERS;
         }
         if (!wynntilsReady) return false;
-        return RETURNERS_GUILD_NAME.equals(Models.Guild.getGuildName());
+        return RETURNERS_GUILD_NAME.equals(
+                Subsystem.CORE.call(() -> Models.Guild.getGuildName(), null));
     }
 
     /**
@@ -102,7 +116,7 @@ public final class GuildStateManager {
             return GuildChecker.getResult() == GuildChecker.GuildCheckResult.GUILDLESS;
         }
         if (!wynntilsReady) return true;
-        return !Models.Guild.isInGuild();
+        return !Subsystem.CORE.call(() -> Models.Guild.isInGuild(), false);
     }
 
     /** Whether the player is in Returners or has a waitlist or honourary unlock. */
@@ -186,16 +200,9 @@ public final class GuildStateManager {
     /** Wynntils' live guild rank in lower case for a pill, {@code captain} and above; otherwise, or
      *  while it is not known, an empty string. */
     public static String selfStaffRank() {
-        if (!wynntilsReady) return StringUtils.EMPTY;
-        GuildRank rank = Models.Guild.getGuildRank();
-        if (rank == null) {
-            return StringUtils.EMPTY;
-        }
+        String rank = liveRank().toLowerCase(Locale.ROOT);
         return switch (rank) {
-            case CAPTAIN -> "captain";
-            case STRATEGIST -> "strategist";
-            case CHIEF -> "chief";
-            case OWNER -> "owner";
+            case "captain", "strategist", "chief", "owner" -> rank;
             default -> StringUtils.EMPTY;
         };
     }
@@ -255,8 +262,9 @@ public final class GuildStateManager {
     }
 
     /**
-     * Feeds a chat line the server wrote to the {@code /gu stats} check.
+     * Feeds a chat line to the {@code /gu stats} check.
      *
+     * @param message the text of a line the server wrote, or {@code null} for any other line
      * @return {@code true} if the line belongs to the check's own output and must not be shown
      */
     public static boolean processGuildCheckMessage(String message) {

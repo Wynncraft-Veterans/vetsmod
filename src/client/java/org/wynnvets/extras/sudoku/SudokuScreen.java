@@ -5,6 +5,7 @@ import com.wynntils.core.text.StyledText;
 import com.wynntils.screens.base.WynntilsMenuScreenBase;
 import com.wynntils.utils.colors.CommonColors;
 import com.wynntils.utils.colors.CustomColor;
+import com.wynntils.utils.mc.McUtils;
 import com.wynntils.utils.render.FontRenderer;
 import com.wynntils.utils.render.RenderUtils;
 import com.wynntils.utils.render.Texture;
@@ -20,6 +21,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.Durations;
 
 /**
@@ -314,6 +316,16 @@ final class SudokuScreen extends WynntilsMenuScreenBase {
 
     @Override
     public void doExtractRenderState(GuiGraphicsExtractor graphics) {
+        // Wynntils closes a screen that throws, but would open it again for the next try.
+        try {
+            draw(graphics);
+        } catch (LinkageError e) {
+            Subsystem.SUDOKU.fail(e);
+            McUtils.setScreen(null);
+        }
+    }
+
+    private void draw(GuiGraphicsExtractor graphics) {
         // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
         // replace it with extractBackgroundTexture(graphics) and extractTitle(graphics, "Sudoku").
         RenderUtils.drawTexturedRect(graphics, Texture.CONTENT_BOOK_BACKGROUND, offsetX, offsetY);

@@ -24,11 +24,13 @@ import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.fetcher.polling.SupportersPoller;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.items.ItemDefinitions;
+import org.wynnvets.laurels.LaurelBadges;
 import org.wynnvets.listeners.PartyRosterListener;
 import org.wynnvets.listeners.RankChangeListener;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.listeners.WynntilsEventListener;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.mwe.anni.AnniPartyReporter;
 import org.wynnvets.mwe.anni.ScrollSpotMarkerProvider;
 import org.wynnvets.mwe.anni.aggressive.AggressiveAlertDispatcher;
 import org.wynnvets.mwe.anni.aggressive.AnniAggressiveTicker;
@@ -46,6 +48,8 @@ import org.wynnvets.rendering.territory.TerritoryLineRenderer;
 import org.wynnvets.retro.RetroModeManager;
 import org.wynnvets.retro.WynntilsConfigOverrides;
 import org.wynnvets.retro.render.RetroHud;
+import org.wynnvets.subsystem.Subsystem;
+import org.wynnvets.subsystem.SubsystemNotice;
 
 /**
  * Client-side entry point for the VetsMod Fabric mod. Fabric creates it and calls
@@ -64,6 +68,10 @@ import org.wynnvets.retro.render.RetroHud;
  *       {@code QueueStatusReporter} beside them. Its Javadoc says why the two phases are kept
  *       apart.</li>
  * </ol>
+ *
+ * <p>Each step runs through its part's {@link Subsystem#start}, so that a Wynntils update which
+ * breaks one part leaves the game and the other parts running. Only what uses nothing from Wynntils
+ * and must not be skipped runs bare: the config, and the flag that {@code CLIENT_STARTED} sets.</p>
  *
  * <p>Some of the order in {@link #onInitializeClient()} matters: {@code VetsConfig.load()} reads
  * only the keys already registered, so {@code DebugConfigManager.init()} comes first, and the
@@ -87,49 +95,54 @@ public class VetsmodClient implements ClientModInitializer {
 
         restorePersistedDebugLogging();
 
-        GuildStateManager.loadPersistedState();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> onClientStarted());
-        ItemDefinitions.load();
+        // First of the guarded steps, so that it can tell the player about the rest.
+        SubsystemNotice.register();
 
-        OutboundDisplayHandler.register();
-        AnniWsHandler.register();
-        AnniWindowWatcher.register();
-        VetsBossBarManager.register();
-        AnniOutlineRegistry.register();
-        AnniOutlineTicker.register();
+        Subsystem.CORE.start(() -> GuildStateManager.loadPersistedState());
+        Subsystem.LEGACY_TOOLTIPS.start(() -> ItemDefinitions.load());
+
+        Subsystem.CHAT.start(() -> OutboundDisplayHandler.register());
+        Subsystem.ANNI_ALERTS.start(() -> AnniWsHandler.register());
+        Subsystem.ANNI_ALERTS.start(() -> AnniWindowWatcher.register());
+        Subsystem.ANNI_BOSS_BAR.start(() -> VetsBossBarManager.register());
+        Subsystem.OUTLINES.start(() -> AnniOutlineRegistry.register());
+        Subsystem.OUTLINES.start(() -> AnniOutlineTicker.register());
         // Before AggressiveAlertDispatcher and GhostsPromptHandler, so that they read this tick's
         // flag: Fabric runs an event's listeners in registration order.
-        AnniAggressiveTicker.register();
-        AggressiveAlertDispatcher.register();
-        AnniZoneLineRenderer.register();
-        GhostsPromptHandler.register();
+        Subsystem.ANNI_AGGRESSIVE.start(() -> AnniAggressiveTicker.register());
+        Subsystem.ANNI_ALERTS.start(() -> AggressiveAlertDispatcher.register());
+        Subsystem.ANNI_AGGRESSIVE.start(() -> AnniZoneLineRenderer.register());
+        Subsystem.ANNI_AGGRESSIVE.start(() -> GhostsPromptHandler.register());
         // Each poll asks first, so nothing is fetched off Wynncraft. A join catches up.
-        PollingService.pollOnlyWhile(ServerConnectionListener::enabledOnWynncraft);
-        AnniZone.start();
-        SupportersPoller.start();
-        StaffRanksPoller.start();
-        AnniStampPoller.start();
-        AnniSnapshotPoller.start();
-        PolledJsonMap.GUILD_ROSTER.start();
-        PolledJsonMap.WYNN_ALIASES.start();
-        LaurelPoller.start();
-        ServerConnectionListener.register();
-        TerritoryLineRenderer.register();
+        Subsystem.CORE.start(
+                () -> PollingService.pollOnlyWhile(ServerConnectionListener::enabledOnWynncraft));
+        Subsystem.ANNI_AGGRESSIVE.start(() -> AnniZone.start());
+        Subsystem.SUPPORTER_GLINTS.start(() -> SupportersPoller.start());
+        Subsystem.CHAT.start(() -> StaffRanksPoller.start());
+        Subsystem.ANNI_ALERTS.start(() -> AnniStampPoller.start());
+        Subsystem.ANNI_ALERTS.start(() -> AnniSnapshotPoller.start());
+        Subsystem.CHAT.start(() -> PolledJsonMap.GUILD_ROSTER.start());
+        Subsystem.CHAT.start(() -> PolledJsonMap.WYNN_ALIASES.start());
+        Subsystem.LAURELS.start(() -> LaurelPoller.start());
+        Subsystem.CORE.start(() -> ServerConnectionListener.register());
+        Subsystem.TERRITORY_LINES.start(() -> TerritoryLineRenderer.register());
         // Retro's HUD replaces vanilla's HUD elements, which Fabric takes before the client has
         // started. The replacements reach Wynntils only while drawing.
-        RetroHud.register();
-        DebugKeyHandler.register();
+        Subsystem.RETRO.start(() -> RetroHud.register());
+        Subsystem.DEBUG.start(() -> DebugKeyHandler.register());
 
         // Register the /wv command tree (and standalone /motd alias). Fabric asks at each login,
         // so another server's login gets a tree without them. A Wynncraft login gets it while
         // vetsmod is off too, since /wv config turns it back on; CommandRegistry gates the rest.
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> {
-                    if (ServerConnectionListener.onWynncraft()) {
-                        CommandRegistry.register(dispatcher);
+                    // With CORE off this cannot be asked, and /wv config must stay.
+                    if (ServerConnectionListener.onWynncraft() || !Subsystem.CORE.isOn()) {
+                        Subsystem.COMMANDS.start(() -> CommandRegistry.register(dispatcher));
                     }
                 });
-        CommandCompletionSync.register();
+        Subsystem.COMMANDS.start(() -> CommandCompletionSync.register());
 
         VetsLogger.info("Client initialized");
     }
@@ -149,12 +162,13 @@ public class VetsmodClient implements ClientModInitializer {
      * vetsmod's runs before Wynntils', while the bus is still null:</p>
      * <ul>
      *   <li>{@code WynntilsMod.registerEventListener} throws a {@code NullPointerException} at
-     *       once, and Fabric fails the game's start-up with it.</li>
+     *       once, and that listener's part of vetsmod is off until the game restarts.</li>
      *   <li>A first touch of {@code Models} constructs {@code ServerListModel}, which at once
      *       schedules a server-list update on a pool thread. If that thread reaches
      *       {@code Managers} before Wynntils' entrypoint has created the bus, {@code Managers}'
      *       static initialiser fails, and Wynntils' own entrypoint then dies with
-     *       {@code NoClassDefFoundError}. This has crashed the client.</li>
+     *       {@code NoClassDefFoundError}. This has crashed the client, and {@link Subsystem} cannot
+     *       prevent it, since the failure is Wynntils' own.</li>
      * </ul>
      *
      * <p>Wynntils' bus calls listeners of equal priority in the order they registered, so the order
@@ -162,24 +176,26 @@ public class VetsmodClient implements ClientModInitializer {
      */
     private static void onClientStarted() {
         ServerConnectionListener.clientStarted();
-        WynntilsEventListener.register();
-        GuildManageOpener.register();
-        MembersListSearcher.register();
-        MembersListWalker.register();
-        GuildLogWalker.register();
-        MemberSlotPresser.register();
-        RankChangeListener.register();
-        PartyRosterListener.register();
-        QueueDetector.register();
+        // Gives each listener it registers a part of its own.
+        Subsystem.CORE.start(() -> WynntilsEventListener.register());
+        Subsystem.DISTRIBUTE.start(() -> GuildManageOpener.register());
+        Subsystem.DISTRIBUTE.start(() -> MembersListSearcher.register());
+        Subsystem.DISTRIBUTE.start(() -> MembersListWalker.register());
+        Subsystem.DISTRIBUTE.start(() -> GuildLogWalker.register());
+        Subsystem.DISTRIBUTE.start(() -> MemberSlotPresser.register());
+        Subsystem.RANK_ALERTS.start(() -> RankChangeListener.register());
+        Subsystem.ANNI_PARTY.start(() -> PartyRosterListener.register());
+        Subsystem.QUEUE.start(() -> QueueDetector.register());
         // Touches Services.MapData.
-        ScrollSpotMarkerProvider.register();
-        org.wynnvets.mwe.anni.AnniPartyReporter.register();
-        QueueStatusReporter.register();
+        Subsystem.ANNI_AGGRESSIVE.start(() -> ScrollSpotMarkerProvider.register());
+        Subsystem.ANNI_PARTY.start(() -> AnniPartyReporter.register());
+        Subsystem.QUEUE.start(() -> QueueStatusReporter.register());
+        Subsystem.LAURELS.start(() -> LaurelBadges.checkHooked());
         // Retro's Wynntils settings: its tick reaches Managers, so it registers here. It waits
         // for Wynntils to load its features, at the end of the first resource reload.
-        WynntilsConfigOverrides.register();
+        Subsystem.RETRO.start(() -> WynntilsConfigOverrides.register());
         // Retro's downloads (the old clients' textures, Old Detlas): off-thread, while retro is on.
-        RetroModeManager.startUp();
+        Subsystem.RETRO.start(() -> RetroModeManager.startUp());
     }
 
     /**

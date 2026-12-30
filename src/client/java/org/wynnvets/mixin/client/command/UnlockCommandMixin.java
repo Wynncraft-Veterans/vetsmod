@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -11,13 +12,16 @@ import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
+import org.wynnvets.subsystem.SubsystemNotice;
 
 /**
  * Intercepts the {@code /unlock <key>} command, in any letter case, on the
  * client side so the key is consumed by vetsmod instead of being sent to the
- * Wynncraft server. Off Wynncraft the command is left to the server it was typed on, except
- * that one carrying a vetsmod key is stopped, so the key reaches no other server either. While
- * vetsmod is turned off ({@link VetsmodSwitch}) every server gets it.
+ * Wynncraft server. Off Wynncraft, or anywhere once {@link Subsystem#CORE} is off, the command is
+ * left to the server it was typed on, except that one carrying a vetsmod key is stopped, so the key
+ * reaches no server either. While vetsmod is turned off ({@link VetsmodSwitch}) every server gets
+ * it.
  *
  * <p>The key is a bearer token issued by dazebot's {@code /vetsmod} Discord command.
  * {@link org.wynnvets.guild.UnlockManager UnlockManager} stores it and sends it in an
@@ -44,22 +48,33 @@ public class UnlockCommandMixin {
 
         String[] parts = command.split(" ", 2);
         if (!ServerConnectionListener.enabledOnWynncraft()) {
-            // Turned on, failing the test means off Wynncraft.
+            // Turned on, failing the test means off Wynncraft, or that vetsmod has stopped. If the
+            // shape cannot be read, anything counts as a key.
             if (VetsmodSwitch.isEnabled()
                     && parts.length == 2
-                    && GuildStateManager.isUnlockKeyShaped(parts[1].trim())) {
+                    && Subsystem.UNLOCK.call(
+                            () -> GuildStateManager.isUnlockKeyShaped(parts[1].trim()), true)) {
                 ci.cancel();
-                ChatUtils.sendLocalMessage(
-                        Component.literal(
-                                        "Not sent: that looks like a vetsmod key. Join Wynncraft,"
-                                                + " then run /unlock again.")
-                                .withStyle(ChatFormatting.RED));
+                SubsystemNotice.refuse(
+                        Subsystem.CORE.isOn()
+                                ? "Not sent: that looks like a vetsmod key. Join Wynncraft, then"
+                                        + " run /unlock again."
+                                : "Not sent: that looks like a vetsmod key, and vetsmod has"
+                                        + " stopped. Run /unlock again once vetsmod is updated.");
             }
             return;
         }
 
+        // In front of the guard, so that a failure below cannot let the key out.
         ci.cancel();
+        if (!Subsystem.UNLOCK.attempt(() -> vetsmod$unlock(parts))) {
+            SubsystemNotice.refuse(
+                    "Not unlocked: something in vetsmod failed on that key. Update vetsmod.");
+        }
+    }
 
+    @Unique
+    private void vetsmod$unlock(String[] parts) {
         if (parts.length < 2 || parts[1].isEmpty()) {
             ChatUtils.sendLocalMessage(
                     Component.literal(
@@ -69,7 +84,7 @@ public class UnlockCommandMixin {
             return;
         }
 
-        handleUnlock(parts[1].trim());
+        vetsmod$handleUnlock(parts[1].trim());
     }
 
     /**
@@ -79,7 +94,8 @@ public class UnlockCommandMixin {
      * {@link GuildStateManager#onAuthFailure(String)} once the auth-frame ack
      * lands.
      */
-    private void handleUnlock(String key) {
+    @Unique
+    private void vetsmod$handleUnlock(String key) {
         GuildStateManager.UnlockAttemptResult result = GuildStateManager.tryUnlock(key);
 
         switch (result) {

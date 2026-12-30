@@ -4,10 +4,12 @@ import com.wynntils.mc.extension.EntityExtension;
 import com.wynntils.utils.colors.CustomColor;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 
 /**
@@ -28,12 +30,16 @@ public class EntityGlowingMixin {
     @Inject(method = "isCurrentlyGlowing()Z", at = @At("HEAD"), cancellable = true)
     private void vetsmod$forceGlowForOverrideColor(CallbackInfoReturnable<Boolean> cir) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
-        // call wynntils$getGlowColor() on it.
-        CustomColor glow = BetaCompat.getGlowColor((EntityExtension) this);
-        // END PATCH(wynntils-beta7-compat)
-        if (glow != CustomColor.NONE) {
+        if (Subsystem.OUTLINES.call(() -> vetsmod$hasGlowColour(), false)) {
             cir.setReturnValue(true);
         }
+    }
+
+    @Unique
+    private boolean vetsmod$hasGlowColour() {
+        // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+        // call wynntils$getGlowColor() on it.
+        return BetaCompat.getGlowColor((EntityExtension) this) != CustomColor.NONE;
+        // END PATCH(wynntils-beta7-compat)
     }
 }

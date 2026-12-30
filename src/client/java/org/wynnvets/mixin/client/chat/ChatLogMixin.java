@@ -3,6 +3,7 @@ package org.wynnvets.mixin.client.chat;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,6 +22,7 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.mode.StreamerModeChatDetector;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * The chat pipeline's hook on incoming lines, on the two entry points for system messages:
@@ -47,10 +49,15 @@ public class ChatLogMixin {
             cancellable = true,
             require = 2)
     private void onChatMessage(Component message, CallbackInfo ci) {
-        if (!ServerConnectionListener.enabledOnWynncraft()
-                || !ChatHookGate.shouldRun(this, message)) {
-            return;
-        }
+        if (!ServerConnectionListener.enabledOnWynncraft()) return;
+        // Even with CHAT off: vetsmod still sends /gu stats, /gu rank, /find and the rest of a /v,
+        // and waits for the replies. A failure leaves the line as the server sent it.
+        Subsystem.CHAT.cleanUp(() -> vetsmod$handleLine(message, ci));
+    }
+
+    @Unique
+    private void vetsmod$handleLine(Component message, CallbackInfo ci) {
+        if (!ChatHookGate.shouldRun(this, message)) return;
 
         String messageString = message.getString();
 
@@ -61,7 +68,11 @@ public class ChatLogMixin {
 
         // What the server said, or null for a line a player could have written. The streamer,
         // /gu stats, /gu rank and /msg offline checks read only this, so no player can answer them.
-        String serverText = isInternalDispatch ? null : ChatChannels.serverText(message);
+        // Null too if that cannot be told: a check that waits for a reply then runs out of time.
+        String serverText =
+                isInternalDispatch
+                        ? null
+                        : Subsystem.CHAT.attempt(() -> ChatChannels.serverText(message), null);
 
         StreamerModeChatDetector.observe(serverText);
 
@@ -71,7 +82,7 @@ public class ChatLogMixin {
         }
 
         // Process guild check messages first — may suppress /gu stats output
-        if (serverText != null && GuildStateManager.processGuildCheckMessage(serverText)) {
+        if (GuildStateManager.processGuildCheckMessage(serverText)) {
             VetsLogger.debug("Suppressing mod-initiated guild check message");
             ci.cancel();
             return;
@@ -80,7 +91,7 @@ public class ChatLogMixin {
         // Check if this is a staff rank-check response BEFORE processing
         boolean isStaffRankCheck =
                 GuildStateManager.isProcessingModStaffRankCheck()
-                        && isStaffRankCheckMessage(serverText);
+                        && vetsmod$isStaffRankCheckMessage(serverText);
 
         // Process the message for staff rank detection
         GuildStateManager.processMessage(serverText);
@@ -111,6 +122,12 @@ public class ChatLogMixin {
             return;
         }
 
+        Subsystem.CHAT.run(() -> vetsmod$rewrite(message, messageString, ci));
+    }
+
+    /** Replaces a line with vetsmod's own form of it, if it has one. */
+    @Unique
+    private static void vetsmod$rewrite(Component message, String messageString, CallbackInfo ci) {
         // Rewrite encourage-update messages (⚠⚠⚠ ... ⚠⚠⚠) into version status output.
         if (EncourageUpdateRewriter.tryRewrite(message, messageString)) {
             ci.cancel();
@@ -160,7 +177,8 @@ public class ChatLogMixin {
     /**
      * Checks if a message is part of the /gu rank staff-check output.
      */
-    private boolean isStaffRankCheckMessage(String message) {
+    @Unique
+    private boolean vetsmod$isStaffRankCheckMessage(String message) {
         return GuildStateManager.isStaffRankReply(message);
     }
 }

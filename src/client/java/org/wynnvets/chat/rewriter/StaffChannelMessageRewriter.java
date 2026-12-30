@@ -1,6 +1,5 @@
 package org.wynnvets.chat.rewriter;
 
-import com.wynntils.core.components.Models;
 import com.wynntils.utils.mc.McUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +14,7 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.chat.NickResolver;
 import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.guild.GuildStateManager;
+import org.wynnvets.mwe.anni.mode.StreamerModeChatDetector;
 
 /**
  * Shows an incoming {@code /v} line, a private message that starts with the 🔐 marker
@@ -67,7 +67,7 @@ public final class StaffChannelMessageRewriter {
             return false;
         }
 
-        if (Models.StreamerMode.isInStream()) {
+        if (StreamerModeChatDetector.isInStream()) {
             return true;
         }
 

@@ -70,7 +70,7 @@ Every staff-action frame carries `req`, a random id the server echoes in its rep
 
 ## 2. WsClient — low-level WebSocket wrapper
 
-[WsClient](../src/client/java/org/wynnvets/api/WsClient.java) wraps one JDK `WebSocket` with a reconnect 3 s after a loss, a ping every 30 s and reassembly of fragmented text. A text frame over `MAX_TEXT_CHARS` (4 Mi characters), one that is not JSON, or one its handler throws a `RuntimeException` on is logged and dropped; the connection goes on.
+[WsClient](../src/client/java/org/wynnvets/api/WsClient.java) wraps one JDK `WebSocket` with a reconnect 3 s after a loss, a ping every 30 s and reassembly of fragmented text. A text frame over `MAX_TEXT_CHARS` (4 Mi characters), one that is not JSON, or one its handler throws a `RuntimeException` or a `LinkageError` on is logged and dropped; the connection goes on.
 
 - **Socket numbers.** Each socket has a generation. When the current one is lost or replaced, the loss hook runs with its generation, so `V1ApiManager` can answer the callbacks sent on it. A stale socket's late close or error changes nothing, and `close()` never runs the hook.
 - **A close can arrive before the handshake's future completes.** Such a socket is never installed: `installSocket` aborts it and schedules the reconnect.
@@ -208,7 +208,7 @@ Its key normaliser is applied both when a body is read and when a key is looked 
 
 Every hook uses the same `enabledOnWynncraft()` test ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
 
-[WynntilsEventListener](../src/client/java/org/wynnvets/listeners/WynntilsEventListener.java) passes world and guild events to `GuildLifecycle` ([vetsmod_guild_system.md](vetsmod_guild_system.md) §1) and relays the guild chat a Returner sees (`ChatMessageEvent.Match`, GUILD type), skipping lines vetsmod displayed itself:
+[WynntilsEventListener](../src/client/java/org/wynnvets/listeners/WynntilsEventListener.java) is three listeners, so that an event class Wynntils removes costs only one of them: `Worlds` and `GuildChanges` pass world and guild events to `GuildLifecycle` ([vetsmod_guild_system.md](vetsmod_guild_system.md) §1), and the class itself relays the guild chat a Returner sees (`ChatMessageEvent.Match`, GUILD type), skipping lines vetsmod displayed itself:
 
 1. Split the line into sender and message, and strip the badge glyphs from the sender.
 2. Take the real username from the hover text ("X's real name is Y"), since a nickname may be shown.

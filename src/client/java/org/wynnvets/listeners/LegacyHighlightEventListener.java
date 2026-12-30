@@ -9,6 +9,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.items.LegacyHighlightPainter;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 
 /**
@@ -38,7 +39,8 @@ public final class LegacyHighlightEventListener {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onSlotExtractPre(SlotWidgetExtractEvent.Pre event) {
-        paint(event.getGuiGraphics(), event.getSlot(), event.itemX(), event.itemY());
+        Subsystem.LEGACY_HIGHLIGHT.run(
+                () -> paint(event.getGuiGraphics(), event.getSlot(), event.itemX(), event.itemY()));
     }
 
     private static void paint(GuiGraphicsExtractor guiGraphics, Slot slot, int x, int y) {
@@ -53,7 +55,13 @@ public final class LegacyHighlightEventListener {
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public void onSlotRenderPre(SlotRenderEvent.Pre event) {
-            paint(event.getGuiGraphics(), event.getSlot(), event.itemX(), event.itemY());
+            Subsystem.LEGACY_HIGHLIGHT.run(
+                    () ->
+                            paint(
+                                    event.getGuiGraphics(),
+                                    event.getSlot(),
+                                    event.itemX(),
+                                    event.itemY()));
         }
     }
     // END PATCH(wynntils-beta7-compat)

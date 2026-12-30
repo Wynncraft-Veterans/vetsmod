@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Detects world-queue state from a handful of client-side signals and feeds
@@ -59,7 +60,8 @@ public final class QueueDetector {
         registered = true;
         WynntilsMod.registerEventListener(INSTANCE);
         ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> QueueStateManager.exit("disconnect"));
+                (handler, client) ->
+                        Subsystem.QUEUE.cleanUp(() -> QueueStateManager.exit("disconnect")));
         VetsLogger.debug("QueueDetector registered");
     }
 
@@ -88,14 +90,16 @@ public final class QueueDetector {
     @SubscribeEvent
     public void onTitleSet(TitleSetTextEvent event) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        handleTitleText(event.getComponent().getString());
+        Subsystem.QUEUE.run(() -> handleTitleText(event.getComponent().getString()));
     }
 
     @SubscribeEvent
     public void onWorldStateChanged(WorldStateEvent event) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        if (event.getNewState() == WorldState.WORLD) {
-            QueueStateManager.exit("world");
-        }
+        // Even with QUEUE off, or the server would go on listing the player as queued.
+        Subsystem.QUEUE.cleanUp(
+                () -> {
+                    if (event.getNewState() == WorldState.WORLD) QueueStateManager.exit("world");
+                });
     }
 }

@@ -30,13 +30,13 @@ One jar runs on both sides of the change, in blocks marked `PATCH(wynntils-beta7
 - **The sudoku screen** draws the book's background and title itself, with the same calls Wynntils' two methods make.
 - **The laurels' mixin** lists both names.
 
-Where Wynntils has neither name, the caller gets the `LinkageError` a direct call would have given.
+Where Wynntils has neither name, the caller gets the `LinkageError` a direct call would have given, and its part of vetsmod switches off ([project_vetsmod.md](project_vetsmod.md#when-a-part-breaks)).
 <!-- END PATCH(wynntils-beta7-compat) -->
 
 <!-- BEGIN PATCH(wynntils-beta-watch): TODO: delete this section once nothing is left in it. -->
 ## Open pull requests to watch
 
-Checked on 2026-12-29. None of these would crash vetsmod. Where nobody would notice the effect, a check in [`BetaCompat`](../src/client/java/org/wynnvets/util/BetaCompat.java) looks for it and logs one warning per game start. Everything about one of them is marked `PATCH(wynntils-beta-watch-<number>)`, here too, so `grep -rn` finds all there is to remove once it has landed and been handled, or was closed.
+Checked on 2026-12-29. None of these would switch a part of vetsmod off. Where nobody would notice the effect, a check in [`BetaCompat`](../src/client/java/org/wynnvets/util/BetaCompat.java) looks for it and logs one warning per game start. Everything about one of them is marked `PATCH(wynntils-beta-watch-<number>)`, here too, so `grep -rn` finds all there is to remove once it has landed and been handled, or was closed.
 
 | Pull request | What it changes | What it does to vetsmod |
 |---|---|---|
@@ -45,7 +45,7 @@ Checked on 2026-12-29. None of these would crash vetsmod. Where nobody would not
 | [#4064](https://github.com/Wynntils/Wynntils/pull/4064) | `ChatMessageEvent.Match` carries the line with its breaks already removed | `UrlWrapJoiner` has no breaks to read, so a link broken across lines reaches the bridge with a space in it <!-- PATCH(wynntils-beta-watch-4064): TODO: once #4064 has landed and been handled, or was closed, delete this row. --> |
 
 <!-- BEGIN PATCH(wynntils-beta-watch-renderutils): TODO: delete once those names have changed and vetsmod uses the new ones, or the idea was dropped. -->
-[#4495](https://github.com/Wynntils/Wynntils/pull/4495) renamed only some methods of `RenderUtils`, the badge's in the table above among them, and none of `FontRenderer`. It asks whether to rename the rest. No names are settled. vetsmod calls both directly, so that would need a release.
+[#4495](https://github.com/Wynntils/Wynntils/pull/4495) renamed only some methods of `RenderUtils`, the badge's in the table above among them, and none of `FontRenderer`. It asks whether to rename the rest. No names are settled. vetsmod calls both directly, so that would switch off the legacy highlight's sprite and the sudoku until a release.
 <!-- END PATCH(wynntils-beta-watch-renderutils) -->
 <!-- END PATCH(wynntils-beta-watch) -->
 
@@ -258,11 +258,13 @@ File: `common/src/main/java/com/wynntils/utils/mc/McUtils.java`. A `final` class
 initializer. Each helper vetsmod calls is a one-line pass-through, with no caching and no null check;
 `getUserProfileUUID` and `getGameDirectory` alone null-check `mc()`, for Wynntils' tests.
 
-**vetsmod never calls `Minecraft.getInstance()`; it reaches the client through `McUtils`,** except where a Fabric
-callback hands it the instance (`DebugKeyHandler`'s `END_CLIENT_TICK` `client`). Use the exact helper where one
-exists at Wynntils 4.1.4, and `McUtils.mc()` for everything else (`execute`, `font`, `gui`, `level`, and so on). A
-site that guards the instance against null, passes it on, or also reads a member with no helper keeps a
-`McUtils.mc()` local and reads every field from it. Never call `McUtils` from a static initializer or a static field.
+**vetsmod reaches the client through `McUtils`, not `Minecraft.getInstance()`,** except where a Fabric callback
+hands it the instance (`DebugKeyHandler`'s `END_CLIENT_TICK` `client`), and in code that must work when `McUtils`
+is missing: `SubsystemNotice`, and what a mixin does in front of its guard (`PanoramaRendererMixin`,
+`RetroSlotWidgetMixin`). Use the exact helper where one exists at Wynntils 4.1.4, and `McUtils.mc()` for everything
+else (`execute`, `font`, `gui`, `level`, and so on). A site that guards the instance against null, passes it on, or
+also reads a member with no helper keeps a `McUtils.mc()` local and reads every field from it. Never call `McUtils`
+from a static initializer or a static field.
 
 The helpers vetsmod calls, with the same signatures from 4.1.4 through 5.0.0-beta.6: `mc()`, `player()`,
 `playerName()` (throws when there is no player), `screen()`, `options()`, `inventory()` and `window()`.

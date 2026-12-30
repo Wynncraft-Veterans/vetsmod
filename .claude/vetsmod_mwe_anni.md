@@ -223,6 +223,8 @@ Four surfaces share one flag, `AnniAggressiveTicker.isAggressiveActive()` (aggre
 | Chat alerts | `AggressiveAlertDispatcher` | `vetsAnniChatAlerts` |
 | The ghosts prompt on entering the zone | `GhostsPromptHandler` | `vetsAnniGhostsPrompt` |
 
+When a Wynntils update breaks one of them, all four go off together (`Subsystem.ANNI_AGGRESSIVE`, which the flag asks), and the mode does what passive does until the game restarts. Only the chat alerts can break by themselves (`ANNI_ALERTS`).
+
 ### Locked decisions
 
 1. **The flag asks for mode and window, not for the zone.** Aggressive help is for getting to the anni as much as for being there. The zone lines still appear only on approach, since each disc is culled by distance.

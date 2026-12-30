@@ -66,7 +66,7 @@ public final class EmoteDebugCommands {
                 EmoteGate.isOn()
                         ? line(ChatFormatting.GREEN, "on")
                         : line(ChatFormatting.GRAY, "off"));
-        msg.append(line(ChatFormatting.GRAY, "\nDrawn in vets chat now: "));
+        msg.append(line(ChatFormatting.GRAY, "\nDrawn in the bridge now: "));
         msg.append(
                 EmoteGate.applies()
                         ? line(ChatFormatting.GREEN, "yes")

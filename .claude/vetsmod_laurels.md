@@ -40,14 +40,14 @@ Row 0 is gold (place 1), row 1 silver (place 2), row 2 bronze (place 3). Wynntil
 A Wynntils `LeaderboardBadge` is `(uOffset, vOffset)` into its own sheet and nothing else: it names no texture. Wynntils' offsets are never negative, so ours are marked by a negative `uOffset`:
 
 - `uOffset = -(1 + column)`, `vOffset = row * LeaderboardBadge.HEIGHT`, built in `LaurelBadges`.
-- The draw hook sees `isLaurel(uOffset)` (`< 0`), turns it back with `sheetU(uOffset) = (-uOffset - 1) * LeaderboardBadge.WIDTH`, and substitutes `LaurelBadges.TEXTURE`, `TEXTURE_WIDTH` and `TEXTURE_HEIGHT` for Wynntils' texture and size.
+- The draw hook asks `onBadgeDrawn(uOffset)` whether a badge is ours (`< 0`), turns its offset back with `sheetU(uOffset) = (-uOffset - 1) * LeaderboardBadge.WIDTH`, and substitutes `LaurelBadges.TEXTURE`, `TEXTURE_WIDTH` and `TEXTURE_HEIGHT` for Wynntils' texture and size.
 
 ## 4. The hook
 
 `LaurelBarMixin` targets Wynntils' `CustomNametagRendererFeature.drawBadges` with two `@WrapOperation`s, which act only on Wynncraft. After beta.7 Wynntils calls that method `submitBadges`, and the `renderLeaderboardBadge` below `submitLeaderboardBadge`; the mixin lists both names of each. <!-- PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, keep the new names alone. -->
 
 1. Around `LeaderboardService.getPlayerBadges(UUID)`: `LaurelBadges.withLaurels(original, uuid)` returns Wynntils' list with ours after it. Ours therefore rotate with theirs once a player holds more than `badgeCount`.
-2. Around `RenderUtils.renderLeaderboardBadge`: calls `LaurelBadges.onBadgeDrawn()`, then rewrites the texture, `uOffset` and size for one of ours before the original call.
+2. Around `RenderUtils.renderLeaderboardBadge`: calls `LaurelBadges.onBadgeDrawn(uOffset)`, then rewrites the texture, `uOffset` and size for one of ours before the original call.
 
 **Inherited gates.** Our laurels draw only where Wynntils' badges would: its "Nametag Rendering" feature on, `showLeaderboardBadges` on, `badgeCount` above 0, the player not an NPC, and the nametag not hidden. They dim while the player sneaks and sit above any gear lines. A user who turns Wynntils' badges off loses ours. There is deliberately no vetsmod config key.
 
@@ -57,14 +57,15 @@ A Wynntils `LeaderboardBadge` is `(uOffset, vOffset)` into its own sheet and not
 
 ## 5. Failure modes
 
-The mixin config is `required: false` with `defaultRequire: 0` and both wraps carry `require = 0`, because users update Wynntils on their own and a refactor of `drawBadges` must cost the laurels and not the game. Two distinct failures follow:
+The mixin config is `required: false` with `defaultRequire: 0` and both wraps carry `require = 0`, because users update Wynntils on their own and a refactor of `drawBadges` must cost the laurels and not the game. Three distinct failures follow:
 
 | | What happens | Outcome |
 |---|---|---|
 | **Handler-signature mismatch**, e.g. Wynntils changes `renderLeaderboardBadge`'s parameters | A WARN in the log; the class loads **untransformed** | No laurels. Any other mod's mixins into that class are dropped too. No crash |
-| **Wrap 2 alone does not match**, e.g. the call is renamed or moved | Wrap 1 stays applied: our badges reach Wynntils' draw call with negative offsets | Garbage drawn, until the guard in `LaurelBadges` (its class Javadoc) notices on the next call and switches the laurels off for the session, with one warning |
+| **Wrap 2 alone does not match**, e.g. the call is renamed or moved | Wrap 1 stays applied: our badges reach Wynntils' draw call with negative offsets | Garbage drawn, until the guard in `LaurelBadges` (its class Javadoc) notices on the next call and switches the laurels off |
+| **The hooked method is not there**, e.g. Wynntils renames it | Nothing throws, since the hook is simply not there. `LaurelBadges.checkHooked()` looks for the method at startup | No laurels: it switches them off |
 
-A changed `LeaderboardBadge` switches them off the same way.
+A changed `LeaderboardBadge` switches them off too. That is `Subsystem.LAURELS` going off, so it lasts until the game restarts and the player is told to update vetsmod ([project_vetsmod.md](project_vetsmod.md#when-a-part-breaks)).
 
 **Check the log after a change here or a Wynntils bump.** The non-required config turns a mistake into a log line. `latest.log` should have no "orphaned mixins", no "FAILED during" and no `LaurelBarMixin` warning.
 

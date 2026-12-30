@@ -19,7 +19,7 @@ A legacy item is one Wynncraft no longer makes: an old-format item, or a copy th
 | Lines moved to fit the new width | [TooltipRealigner](../src/client/java/org/wynnvets/items/TooltipRealigner.java) (§4) |
 | Too few rerolls | [UnderrollDetector](../src/client/java/org/wynnvets/items/UnderrollDetector.java) (§4) |
 | Lore text rules, unit-testable | [LegacyLoreText](../src/client/java/org/wynnvets/items/LegacyLoreText.java) |
-| Slot highlight | [LegacyHighlightPainter](../src/client/java/org/wynnvets/items/LegacyHighlightPainter.java), styled by [LegacyItemStyle](../src/client/java/org/wynnvets/config/LegacyItemStyle.java) (§5) |
+| Slot highlight | [LegacyHighlightPainter](../src/client/java/org/wynnvets/items/LegacyHighlightPainter.java), styled by [LegacyItemStyle](../src/client/java/org/wynnvets/config/LegacyItemStyle.java) (§5). [LegacyHighlightSprite](../src/client/java/org/wynnvets/items/LegacyHighlightSprite.java) holds all it takes from Wynntils' drawing, so that a break there costs the sprite and not the gradient |
 | Mixins | `LegacyHighlightMixin`, `LegacyHotbarMixin`, `LegacyItemTooltipMixin`, `LegacySlotTooltipMixin`, `LegacyScreenshotMixin`: [vetsmod_mixins.md](vetsmod_mixins.md), "Legacy item" |
 | Wynntils events | [LegacyHighlightEventListener](../src/client/java/org/wynnvets/listeners/LegacyHighlightEventListener.java), [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java) |
 

@@ -16,11 +16,11 @@ import org.wynnvets.Vetsmod;
 import org.wynnvets.VetsmodSwitch;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
-import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.rendering.panorama.HostedCubeMapTexture;
 import org.wynnvets.rendering.panorama.HostedPanorama;
 import org.wynnvets.rendering.panorama.PanoramaDownloads;
 import org.wynnvets.retro.RetroModeManager;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * The panorama easter egg: while {@code /wv extras panorama} is on and retro is off, the panorama
@@ -38,8 +38,9 @@ import org.wynnvets.retro.RetroModeManager;
  * so turning the egg on or off needs no reload. The faces are read, checked and decoded on
  * Minecraft's I/O threads; the render thread only uploads them ({@link HostedCubeMapTexture}).
  * All of it is let go the first time the panorama is drawn without Vetlas, so the egg costs
- * nothing while it is off. Nothing here throws into the draw: a failure logs one warning and
- * leaves the stock panorama until the game restarts.</p>
+ * nothing while it is off. Nothing here throws into the draw: a failure switches
+ * {@link Subsystem#PANORAMA} off, which leaves the stock panorama until the game restarts and has
+ * the next draw let go what Vetlas holds.</p>
  */
 public final class ExtrasPanorama {
 
@@ -67,9 +68,6 @@ public final class ExtrasPanorama {
      */
     private static CompletableFuture<Decoded> decoding;
 
-    /** Whether Vetlas failed to load or draw, which leaves the stock panorama until restart. */
-    private static boolean failed;
-
     private ExtrasPanorama() {}
 
     /** Whether the egg is on, whatever retro is. */
@@ -93,7 +91,7 @@ public final class ExtrasPanorama {
 
     /** Whether loading or drawing Vetlas failed, which leaves the stock panorama until restart. */
     public static boolean hasFailed() {
-        return failed;
+        return !Subsystem.PANORAMA.isOn();
     }
 
     /**
@@ -107,7 +105,10 @@ public final class ExtrasPanorama {
     public static void draw(Minecraft minecraft, CubeMap stock, Consumer<CubeMap> render) {
         CubeMap vetlas = null;
         try {
-            if (!failed && isOn() && !RetroModeManager.isEnabled() && VetsmodSwitch.isEnabled()) {
+            if (!hasFailed()
+                    && isOn()
+                    && !RetroModeManager.isEnabled()
+                    && VetsmodSwitch.isEnabled()) {
                 if (cubeMap == null) cubeMap = load(minecraft.getTextureManager());
                 vetlas = cubeMap;
             } else if ((cubeMap != null || registered || decoding != null)
@@ -115,7 +116,7 @@ public final class ExtrasPanorama {
                 release(minecraft.getTextureManager());
             }
         } catch (Throwable t) {
-            fail(t);
+            Subsystem.PANORAMA.fail(t);
         }
         if (vetlas == null) {
             render.accept(stock);
@@ -124,7 +125,7 @@ public final class ExtrasPanorama {
         try {
             render.accept(vetlas);
         } catch (Throwable t) {
-            fail(t);
+            Subsystem.PANORAMA.fail(t);
             render.accept(stock);
         }
     }
@@ -206,21 +207,5 @@ public final class ExtrasPanorama {
         } finally {
             if (release) textures.release(LOCATION);
         }
-    }
-
-    /**
-     * Stops Vetlas until restart, with one warning; the next draw outside a reload lets go what
-     * it holds. Once stopped, a draw only lets go, so a failure after that is logged quietly.
-     */
-    private static void fail(Throwable t) {
-        if (failed) {
-            VetsLogger.debug("Panorama: could not let Vetlas go", t);
-            return;
-        }
-        failed = true;
-        VetsLogger.warn(
-                "Panorama: could not draw Vetlas; the main menu keeps its own panorama until the"
-                        + " game restarts",
-                t);
     }
 }

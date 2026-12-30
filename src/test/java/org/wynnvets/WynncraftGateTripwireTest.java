@@ -1,15 +1,8 @@
 package org.wynnvets;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -27,24 +20,13 @@ import org.junit.jupiter.api.Test;
  */
 class WynncraftGateTripwireTest {
 
-    private static final Path CLIENT = Path.of("src/client/java/org/wynnvets");
-
     /** A call or a method reference; {@code onWynncraft} and {@code isLiveOnWynncraft} are not. */
     private static final Pattern GATE = Pattern.compile("\\benabledOnWynncraft\\b");
 
-    private static final Pattern INJECTOR =
-            Pattern.compile("@(Inject|Redirect|Modify[A-Za-z]+|Wrap[A-Za-z]+)\\(|@Overwrite\\b");
-
-    private static final Pattern FABRIC_CALLBACK =
-            Pattern.compile(
-                    "\\b\\w+(Events|Callback)\\.[A-Z_]+\\s*\\.register\\("
-                            + "|HudElementRegistry\\.");
-
-    private static final Pattern SUBSCRIBER = Pattern.compile("@SubscribeEvent\\b");
-
     private static final Set<String> EXEMPT_MIXINS =
             Set.of(
-                    // GuildChatDispatcher.intercept asks.
+                    // InterceptGuard asks, through GuildChatDispatcher.intercept or, once a part
+                    // is off, SubsystemNotice.mayTell.
                     "GuildChatCommandMixin.java",
                     // Draws the main menu, which no server reaches; ExtrasPanorama asks
                     // VetsmodSwitch.
@@ -65,7 +47,8 @@ class WynncraftGateTripwireTest {
                     "AggressiveAlertDispatcher.java",
                     "AnniZoneLineRenderer.java",
                     "GhostsPromptHandler.java",
-                    // Works on vetsmod's command trees, which only a Wynncraft login gets.
+                    // Works on vetsmod's command trees, which only a Wynncraft login gets while
+                    // vetsmod works.
                     "CommandCompletionSync.java",
                     // Puts Wynntils' settings back, wherever the player is, and changes them only
                     // while RetroModeManager.isActive, which asks VetsmodSwitch.
@@ -90,36 +73,27 @@ class WynncraftGateTripwireTest {
 
     @Test
     void everyMixinInjectorAsksForWynncraft() throws IOException {
-        check(CLIENT.resolve("mixin"), INJECTOR, EXEMPT_MIXINS, true);
+        check(SourceTree.CLIENT.resolve("mixin"), SourceTree.INJECTOR, EXEMPT_MIXINS, true);
     }
 
     @Test
     void everyFabricCallbackAsksForWynncraft() throws IOException {
-        check(CLIENT, FABRIC_CALLBACK, EXEMPT_CALLBACKS, false);
+        check(SourceTree.CLIENT, SourceTree.FABRIC_CALLBACK, EXEMPT_CALLBACKS, false);
     }
 
     @Test
     void everyWynntilsSubscriberAsksForWynncraft() throws IOException {
-        check(CLIENT, SUBSCRIBER, EXEMPT_SUBSCRIBERS, false);
+        check(SourceTree.CLIENT, SourceTree.SUBSCRIBER, EXEMPT_SUBSCRIBERS, false);
     }
 
     private static void check(Path root, Pattern hook, Set<String> exempt, boolean perHook)
             throws IOException {
-        List<String> ungated = new ArrayList<>();
-        Set<String> unused = new TreeSet<>(exempt);
-        for (Path file : SourceTree.javaFiles(root)) {
-            String code = withoutComments(Files.readString(file, StandardCharsets.UTF_8));
-            long hooks = hook.matcher(code).results().count();
-            long needed = perHook ? hooks : Math.min(hooks, 1);
-            if (GATE.matcher(code).results().count() >= needed) continue;
-            String name = file.getFileName().toString();
-            if (!unused.remove(name)) ungated.add(file.toString());
-        }
-        assertEquals(List.of(), ungated, "ask ServerConnectionListener.enabledOnWynncraft()");
-        assertEquals(Set.of(), unused, "exempt but gated, or gone");
-    }
-
-    private static String withoutComments(String source) {
-        return source.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
+        SourceTree.checkHooks(
+                root,
+                hook,
+                GATE,
+                exempt,
+                perHook,
+                "ask ServerConnectionListener.enabledOnWynncraft()");
     }
 }

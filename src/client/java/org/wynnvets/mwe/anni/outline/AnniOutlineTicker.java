@@ -2,7 +2,6 @@ package org.wynnvets.mwe.anni.outline;
 
 import com.wynntils.mc.extension.EntityExtension;
 import com.wynntils.utils.colors.CustomColor;
-import com.wynntils.utils.mc.McUtils;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Locale;
@@ -23,6 +22,7 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
 import org.wynnvets.mwe.anni.zone.AnniZone;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 
 /**
@@ -73,7 +73,9 @@ public final class AnniOutlineTicker {
     public static void register() {
         if (registered) return;
         registered = true;
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        // Ticks on once OUTLINES is off: the nametags read the flag, and the glows must come off.
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> Subsystem.OUTLINES.cleanUp(() -> tick(client)));
         VetsLogger.debug("AnniOutlineTicker registered");
     }
 
@@ -93,17 +95,7 @@ public final class AnniOutlineTicker {
 
     // ── Per-tick driver ────────────────────────────────────────────────
 
-    private static void tick() {
-        try {
-            tickInner();
-        } catch (Exception e) {
-            VetsLogger.debug("AnniOutlineTicker.tick failed: {}", e.getMessage());
-        }
-    }
-
-    private static void tickInner() {
-        Minecraft mc = McUtils.mc();
-        if (mc == null) return;
+    private static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
         if (player == null || level == null) {
@@ -124,7 +116,7 @@ public final class AnniOutlineTicker {
         }
         suppressionActive = true;
         // The gate also holds for nametags alone; the glow itself is the outlines toggle's.
-        boolean outlinesOn = VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED);
+        boolean outlinesOn = outlinesOn();
 
         // Apply the registry entry, or clear a glow we applied earlier. Entities we never
         // coloured are left alone.
@@ -158,9 +150,8 @@ public final class AnniOutlineTicker {
         AnniMode mode = AnniModeManager.current();
         if (mode == AnniMode.SILENT) return false;
 
-        boolean outlines = VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED);
         boolean nametags = VetsConfig.get(VetsConfigKeys.VETS_ANNI_NAMETAGS_ENABLED);
-        if (!outlines && !nametags) return false;
+        if (!outlinesOn() && !nametags) return false;
 
         AnniSnapshot snapshot = AnniSnapshotCache.latest();
         if (snapshot == null) return false;
@@ -179,6 +170,11 @@ public final class AnniOutlineTicker {
         if (!inZone) return false;
 
         return true;
+    }
+
+    private static boolean outlinesOn() {
+        return Subsystem.OUTLINES.isOn()
+                && VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED);
     }
 
     private static void clearAllApplied(ClientLevel level) {
@@ -201,7 +197,7 @@ public final class AnniOutlineTicker {
     private static void setGlow(AbstractClientPlayer player, CustomColor colour) {
         // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
         // call wynntils$setGlowColor(colour) on it.
-        BetaCompat.setGlowColor((EntityExtension) player, colour);
+        Subsystem.OUTLINES.cleanUp(() -> BetaCompat.setGlowColor((EntityExtension) player, colour));
         // END PATCH(wynntils-beta7-compat)
     }
 }

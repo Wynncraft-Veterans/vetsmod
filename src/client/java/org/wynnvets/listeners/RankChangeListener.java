@@ -14,6 +14,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.api.V1ApiManager;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Detects in-game guild rank-change broadcasts ({@code "X has set Y guild rank
@@ -85,6 +86,10 @@ public final class RankChangeListener {
     @SubscribeEvent
     public void onChat(ChatMessageEvent.Match event) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
+        Subsystem.RANK_ALERTS.run(() -> report(event));
+    }
+
+    private static void report(ChatMessageEvent.Match event) {
         if (event.getRecipientType() != RecipientType.GUILD) {
             return;
         }

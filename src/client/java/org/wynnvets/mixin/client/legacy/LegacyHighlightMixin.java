@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Detects whether the server sends new-format tooltip styles, and captures the
@@ -45,10 +46,13 @@ public abstract class LegacyHighlightMixin {
         ItemStack stack = slotWidget.slot().getItem();
         if (stack.isEmpty()) return;
         // BEGIN PATCH(old-server-compat): Remove this block.
-        if (!LegacyItemHandler.newTooltipStylesAvailable
-                && stack.has(DataComponents.TOOLTIP_STYLE)) {
-            LegacyItemHandler.newTooltipStylesAvailable = true;
-        }
+        Subsystem.LEGACY_TOOLTIPS.run(
+                () -> {
+                    if (!LegacyItemHandler.newTooltipStylesAvailable
+                            && stack.has(DataComponents.TOOLTIP_STYLE)) {
+                        LegacyItemHandler.newTooltipStylesAvailable = true;
+                    }
+                });
         // END PATCH(old-server-compat)
     }
 
@@ -61,13 +65,16 @@ public abstract class LegacyHighlightMixin {
         SlotWidget hoveredWidget =
                 ServerConnectionListener.enabledOnWynncraft() ? getHoveredSlot() : null;
         Slot hoveredSlot = hoveredWidget == null ? null : hoveredWidget.slot();
-        if (hoveredSlot != null && hoveredSlot.hasItem()) {
-            LegacyItemHandler.setHoveredItem(hoveredSlot.getItem());
-            LegacyItemHandler.currentHoveredSlot = hoveredSlot;
-        } else {
-            LegacyItemHandler.currentItemHasFoil = false;
-            LegacyItemHandler.currentItemStack = ItemStack.EMPTY;
-            LegacyItemHandler.currentHoveredSlot = null;
-        }
+        Subsystem.LEGACY_TOOLTIPS.run(
+                () -> {
+                    if (hoveredSlot != null && hoveredSlot.hasItem()) {
+                        LegacyItemHandler.setHoveredItem(hoveredSlot.getItem());
+                        LegacyItemHandler.currentHoveredSlot = hoveredSlot;
+                    } else {
+                        LegacyItemHandler.currentItemHasFoil = false;
+                        LegacyItemHandler.currentItemStack = ItemStack.EMPTY;
+                        LegacyItemHandler.currentHoveredSlot = null;
+                    }
+                });
     }
 }

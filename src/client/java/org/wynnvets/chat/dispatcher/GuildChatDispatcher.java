@@ -1,8 +1,6 @@
 package org.wynnvets.chat.dispatcher;
 
 import com.google.gson.JsonObject;
-import com.wynntils.core.components.Models;
-import com.wynntils.models.guild.type.GuildRank;
 import com.wynntils.utils.mc.McUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -22,7 +20,10 @@ import org.wynnvets.fetcher.polling.StaffRanksPoller;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.mwe.anni.mode.StreamerModeChatDetector;
 import org.wynnvets.queue.QueueStateManager;
+import org.wynnvets.subsystem.Subsystem;
+import org.wynnvets.subsystem.SubsystemNotice;
 import org.wynnvets.util.Json;
 
 /**
@@ -284,7 +285,7 @@ public final class GuildChatDispatcher {
     // ── /v — Staff chat ─────────────────────────────────────────────────
 
     private static boolean handleStaffChat(String message) {
-        if (Models.StreamerMode.isInStream()) {
+        if (StreamerModeChatDetector.isInStream()) {
             ChatUtils.sendLocalMessage(
                     Component.literal("Cannot send /v messages while in /stream mode.")
                             .withStyle(ChatFormatting.RED));
@@ -503,12 +504,16 @@ public final class GuildChatDispatcher {
         String text = relayText(message);
         if (text == null) return;
 
-        String rank = resolveReturnersRank();
+        String rank = GuildStateManager.liveRank();
         if (rank.isEmpty()) {
             ChatUtils.sendLocalMessage(
                     Component.literal(
-                                    "Not sent: your guild rank isn't known yet."
-                                            + " Try again in a few seconds.")
+                                    Subsystem.GUILD_RANK.isOn()
+                                            ? "Not sent: your guild rank isn't known yet."
+                                                    + " Try again in a few seconds."
+                                            : "Not sent. "
+                                                    + SubsystemNotice.offUntilUpdated(
+                                                            Subsystem.QUEUE))
                             .withStyle(ChatFormatting.RED));
             return;
         }
@@ -520,15 +525,6 @@ public final class GuildChatDispatcher {
         ChatUtils.sendGuildChatMessage(RankDisplayMap.displayFor(rank), username, text);
         V1ApiManager.sendInbound(
                 "queue", rank, username, text, ack -> onRelayAck(username, text, ack));
-    }
-
-    /** The local player's raw guild rank from Wynntils, or an empty string while it is unknown. */
-    private static String resolveReturnersRank() {
-        GuildRank guildRank = Models.Guild.getGuildRank();
-        if (guildRank != null) {
-            return guildRank.getName();
-        }
-        return "";
     }
 
     private static void relayHonouraryChat(String message) {

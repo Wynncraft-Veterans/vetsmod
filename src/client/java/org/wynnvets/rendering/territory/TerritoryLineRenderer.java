@@ -8,6 +8,7 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Draws each {@code /wv line} that is on ({@link TerritoryLineManager}) as a cage at the
@@ -27,7 +28,8 @@ public final class TerritoryLineRenderer {
     public static void register() {
         // BEFORE_GIZMOS runs while this frame's gizmos are still being collected, so the cage
         // draws in the same frame.
-        LevelRenderEvents.BEFORE_GIZMOS.register(context -> render());
+        LevelRenderEvents.BEFORE_GIZMOS.register(
+                context -> Subsystem.TERRITORY_LINES.run(() -> render()));
     }
 
     private static void render() {

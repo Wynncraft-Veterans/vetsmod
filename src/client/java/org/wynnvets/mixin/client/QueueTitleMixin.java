@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.queue.QueueDetector;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Detects Wynncraft's world-queue title ("Queueing for XX##...") from the title packet.
@@ -31,6 +32,6 @@ public class QueueTitleMixin {
             at = @At("HEAD"))
     private void vetsmod$onSetTitleText(ClientboundSetTitleTextPacket packet, CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        QueueDetector.handleTitleText(packet.text().getString());
+        Subsystem.QUEUE.run(() -> QueueDetector.handleTitleText(packet.text().getString()));
     }
 }

@@ -18,6 +18,7 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.zone.AnniZone;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Suggests {@code /toggle ghosts none} when the player enters the anni zone with aggressive mode
@@ -44,19 +45,12 @@ public final class GhostsPromptHandler {
     public static void register() {
         if (registered) return;
         registered = true;
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> Subsystem.ANNI_AGGRESSIVE.run(() -> tick()));
         VetsLogger.debug("GhostsPromptHandler registered");
     }
 
     private static void tick() {
-        try {
-            tickInner();
-        } catch (Exception e) {
-            VetsLogger.debug("GhostsPromptHandler.tick failed: {}", e.getMessage());
-        }
-    }
-
-    private static void tickInner() {
         if (!AnniAggressiveTicker.isAggressiveActive()) {
             // Forget the zone, so switching aggressive mode on inside it counts as an entry.
             lastInZone = false;

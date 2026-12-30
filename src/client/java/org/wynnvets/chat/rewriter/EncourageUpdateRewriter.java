@@ -2,9 +2,11 @@ package org.wynnvets.chat.rewriter;
 
 import com.wynntils.utils.mc.ComponentUtils;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.wynnvets.Vetsmod;
@@ -80,9 +82,19 @@ public final class EncourageUpdateRewriter {
 
         MutableComponent body;
         if (isVersionLessThan(localVersion, announcedVersion)) {
-            body = ComponentUtils.makeObfuscated("Your vetsmod is outdated", 0.08f, 0.04f);
+            String text = "Your vetsmod is outdated";
+            body =
+                    styled(
+                            () -> ComponentUtils.makeObfuscated(text, 0.08f, 0.04f),
+                            text,
+                            ChatFormatting.RED);
         } else {
-            body = ComponentUtils.makeRainbowStyle("You have up to date vetsmod", true);
+            String text = "You have up to date vetsmod";
+            body =
+                    styled(
+                            () -> ComponentUtils.makeRainbowStyle(text, true),
+                            text,
+                            ChatFormatting.GREEN);
         }
 
         String pillLabel = RankDisplayMap.displayFor(senderRank.get());
@@ -92,6 +104,17 @@ public final class EncourageUpdateRewriter {
             ChatUtils.sendGuildChatMessageWithBody(pillLabel, username, body);
         }
         return true;
+    }
+
+    /** Wynntils' styling of {@code text}, or, if this Wynntils no longer has it, {@code colour}. */
+    private static MutableComponent styled(
+            Supplier<MutableComponent> wynntils, String text, ChatFormatting colour) {
+        try {
+            return wynntils.get();
+        } catch (LinkageError e) {
+            VetsLogger.debug("Wynntils' styling is gone; plain colours instead", e);
+            return Component.literal(text).withStyle(colour);
+        }
     }
 
     /**

@@ -23,9 +23,9 @@ vetsmod reads each system message as it reaches the chat HUD, hides the answers 
 One `HEAD` handler on both entry points, in this order:
 
 0. Return off Wynncraft or while vetsmod is turned off, and unless this is the HUD's own chat component: `ChatHookGate.shouldRun` skips the copies Wynntils' Chat Tabs add to their own components.
-1. `StreamerModeChatDetector.observe(serverText)`, before any logging. `serverText` is `ChatChannels.serverText(message)` (§3), or `null` for a line vetsmod itself is displaying (`LocalChatDispatch.isInternalDispatch()`).
+1. `StreamerModeChatDetector.observe(serverText)`, before any logging. `serverText` is `ChatChannels.serverText(message)` (§3), or `null` for a line vetsmod itself is displaying (`LocalChatDispatch.isInternalDispatch()`) and if a Wynntils update breaks the call.
 2. `ChatLogger.logMessage`, not for an internal dispatch.
-3. `GuildStateManager.processGuildCheckMessage(serverText)`: takes in `/gu stats` output, and hides it when vetsmod asked for it.
+3. `GuildStateManager.processGuildCheckMessage(serverText)`: takes in `/gu stats` output, and hides it when vetsmod asked for it. Given `null`, it only ends a check that has run out of time, as step 4 does.
 4. `GuildStateManager.processMessage(serverText)`: takes in a `/gu rank` answer. It runs before the next step, so a hidden answer is still read.
 5. Hide that answer when vetsmod asked for it. Whether it did is read before step 4, which may end the check.
 6. Hide the feedback on a `/v` fan-out (`DispatchCoordinator.shouldSuppressFeedback`, §9).

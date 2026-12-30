@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.items.LegacyHighlightPainter;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Draws the legacy-item highlight on the in-game HUD's hotbar slots
@@ -34,6 +35,7 @@ public class LegacyHotbarMixin {
             int seed,
             CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        LegacyHighlightPainter.paintIfLegacy(guiGraphics, stack, x, y);
+        Subsystem.LEGACY_HIGHLIGHT.run(
+                () -> LegacyHighlightPainter.paintIfLegacy(guiGraphics, stack, x, y));
     }
 }

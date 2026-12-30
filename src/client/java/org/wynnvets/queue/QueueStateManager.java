@@ -2,6 +2,7 @@ package org.wynnvets.queue;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Tracks whether the client is currently sitting in a Wynncraft world queue.
@@ -32,8 +33,10 @@ public final class QueueStateManager {
 
     // ── Query ──────────────────────────────────────────────────────────
 
+    /** Whether the client is queued. Never while {@link Subsystem#QUEUE} is off, since the way
+     *  out of the queue may go unnoticed then, and {@code /g} would stay on the WebSocket. */
     public static boolean isInQueue() {
-        return inQueue;
+        return inQueue && Subsystem.QUEUE.isOn();
     }
 
     /** Epoch millis when the client entered the queue, or 0 if not queued. */

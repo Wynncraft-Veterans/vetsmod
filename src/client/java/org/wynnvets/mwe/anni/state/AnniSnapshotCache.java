@@ -44,7 +44,7 @@ public final class AnniSnapshotCache {
 
     /**
      * Stores the snapshot and notifies every listener. {@code null} is stored and passed on as "no
-     * snapshot", so listeners must accept it. One listener's exception is logged and does not stop
+     * snapshot", so listeners must accept it. One listener's failure is logged and does not stop
      * the others.
      */
     public static void update(AnniSnapshot snapshot) {
@@ -56,7 +56,7 @@ public final class AnniSnapshotCache {
         for (Consumer<AnniSnapshot> listener : listeners) {
             try {
                 listener.accept(snapshot);
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 VetsLogger.warn("AnniSnapshotCache listener error: {}", e.getMessage());
             }
         }

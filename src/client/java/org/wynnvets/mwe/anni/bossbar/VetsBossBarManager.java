@@ -23,12 +23,13 @@ import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
 import org.wynnvets.mwe.anni.zone.AnniZone;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Singleton driver for the synthetic vets-anni boss bar. Each tick it decides whether the bar
  * should be up and, if so, refreshes its name, progress and colour.
  *
- * <p>The gate, in {@code tickInner} order:</p>
+ * <p>The gate, in {@code updateBar} order:</p>
  * <ol>
  *   <li>the mode is not {@link AnniMode#SILENT}, and the client is on Wynncraft</li>
  *   <li>{@link VetsConfigKeys#VETS_ANNI_BOSSBAR_ENABLED} is on</li>
@@ -98,7 +99,14 @@ public final class VetsBossBarManager {
         if (registered) return;
         registered = true;
         FlashTracker.register();
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> {
+                    Subsystem.ANNI_BOSS_BAR.run(() -> tick());
+                    // Switched off with the bar up: take it down, or it stays there, frozen.
+                    if (active && !Subsystem.ANNI_BOSS_BAR.isOn()) {
+                        Subsystem.ANNI_BOSS_BAR.cleanUp(() -> deactivate());
+                    }
+                });
         VetsLogger.debug("VetsBossBarManager registered");
     }
 
@@ -117,16 +125,11 @@ public final class VetsBossBarManager {
     // ── Per-tick driver ────────────────────────────────────────────────
 
     private static void tick() {
-        try {
-            tickInner();
-            FlashTracker.tick();
-        } catch (Exception e) {
-            // The boss bar must never break the client tick.
-            VetsLogger.debug("VetsBossBarManager.tick failed: {}", e.getMessage());
-        }
+        updateBar();
+        FlashTracker.tick();
     }
 
-    private static void tickInner() {
+    private static void updateBar() {
         // Deactivating also stops the snapshot pings: FlashTracker queues one only while the bar
         // is up.
         AnniMode mode = AnniModeManager.current();
@@ -218,12 +221,13 @@ public final class VetsBossBarManager {
     }
 
     private static void deactivate() {
+        // First, so that a failure below is not tried again every tick.
+        active = false;
+        activatedAtMs = 0L;
         Map<UUID, LerpingBossEvent> events = events();
         if (events != null) {
             events.remove(BAR_UUID);
         }
-        active = false;
-        activatedAtMs = 0L;
         FlashTracker.reset();
         VetsLogger.debug("VetsBossBarManager: deactivated");
     }

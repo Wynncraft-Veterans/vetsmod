@@ -15,6 +15,7 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.retro.manifest.RetroManifest;
 import org.wynnvets.retro.manifest.WynntilsSetting;
 import org.wynnvets.retro.rules.PartFilter;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * The Wynntils settings retro changes while it is on and not stopped ({@code wynntils_config} in
@@ -90,16 +91,20 @@ public final class WynntilsConfigOverrides {
      * Wynntils' {@code Managers}.
      */
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> startUp());
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> {
+                    // Even with RETRO off, since it then puts back what a crash left changed.
+                    if (!started) Subsystem.RETRO.cleanUp(() -> startUp());
+                });
         ClientLifecycleEvents.CLIENT_STOPPING.register(
                 client -> {
-                    if (started) restore();
+                    if (started) Subsystem.RETRO.cleanUp(() -> restore());
                 });
     }
 
     /** Once Wynntils has loaded its features: applies, or puts back a leftover snapshot. */
     private static void startUp() {
-        if (started || !LiveWynntilsSettings.INSTANCE.loaded()) return;
+        if (!LiveWynntilsSettings.INSTANCE.loaded()) return;
         started = true;
         if (RetroModeManager.isActive()) {
             apply();

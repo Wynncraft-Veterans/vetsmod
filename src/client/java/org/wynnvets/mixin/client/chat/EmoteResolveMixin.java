@@ -4,12 +4,14 @@ import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.emote.EmoteFormatter;
 import org.wynnvets.chat.emote.EmoteResolver;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 
 /**
@@ -40,16 +42,19 @@ public class EmoteResolveMixin {
                             + "Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
             at = @At("STORE"))
     private GuiMessage vetsmod$resolveEmotes(GuiMessage message) {
+        if (!ServerConnectionListener.enabledOnWynncraft()) return message;
+        return Subsystem.CHAT.call(() -> vetsmod$resolved(message), message);
+    }
+
+    @Unique
+    private static GuiMessage vetsmod$resolved(GuiMessage message) {
         // BEGIN PATCH(wynntils-beta-watch-4327): TODO: remove once Wynntils' #4327 has landed
         // and been handled, or was closed.
-        if (ServerConnectionListener.enabledOnWynncraft()
-                && LocalChatDispatch.isInternalDispatch()) {
+        if (LocalChatDispatch.isInternalDispatch()) {
             BetaCompat.checkOwnLine(message.content().getString());
         }
         // END PATCH(wynntils-beta-watch-4327)
-        if (!ServerConnectionListener.enabledOnWynncraft() || !EmoteFormatter.emittedAny()) {
-            return message;
-        }
+        if (!EmoteFormatter.emittedAny()) return message;
         Component resolved = EmoteResolver.resolve(message.content());
         if (resolved == message.content()) return message;
         return new GuiMessage(

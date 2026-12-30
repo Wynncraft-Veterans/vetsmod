@@ -15,11 +15,11 @@ import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
-import org.wynnvets.mwe.anni.ScrollSpotMarkerProvider;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniSnapshots;
 import org.wynnvets.mwe.anni.zone.AnniZone;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Chat alerts of aggressive mode, in two families.
@@ -86,7 +86,8 @@ public final class AggressiveAlertDispatcher {
         if (registered) return;
         registered = true;
         AnniSnapshotCache.addListener(AggressiveAlertDispatcher::onSnapshot);
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> Subsystem.ANNI_ALERTS.run(() -> tick()));
         VetsLogger.debug("AggressiveAlertDispatcher registered");
     }
 
@@ -95,7 +96,7 @@ public final class AggressiveAlertDispatcher {
     private static void onSnapshot(AnniSnapshot snapshot) {
         Minecraft mc = McUtils.mc();
         if (mc == null) return;
-        mc.execute(() -> applyDiff(snapshot));
+        mc.execute(() -> Subsystem.ANNI_ALERTS.run(() -> applyDiff(snapshot)));
     }
 
     private static void applyDiff(AnniSnapshot snapshot) {
@@ -174,14 +175,6 @@ public final class AggressiveAlertDispatcher {
     // ── Readiness ticker ───────────────────────────────────────────────
 
     private static void tick() {
-        try {
-            tickInner();
-        } catch (Exception e) {
-            VetsLogger.debug("AggressiveAlertDispatcher.tick failed: {}", e.getMessage());
-        }
-    }
-
-    private static void tickInner() {
         if (!gateHolds()) return;
         AnniSnapshot snapshot = AnniSnapshotCache.latest();
         if (snapshot == null) return;
@@ -301,8 +294,7 @@ public final class AggressiveAlertDispatcher {
 
     /**
      * T-5m alert: "get to the anni zone", with the party's scroll spot as coordinates. Without a
-     * pinned spot, or without a party at all, it prints
-     * {@link ScrollSpotMarkerProvider#DEFAULT_SPOT}.
+     * pinned spot, or without a party at all, it prints {@link AnniSnapshot.ScrollSpot#DEFAULT}.
      */
     private static void fireZoneReadinessAlert(AnniSnapshot snapshot) {
         AnniSnapshot.ScrollSpot spot = null;
@@ -310,10 +302,8 @@ public final class AggressiveAlertDispatcher {
         if (board != null && board.party() != null) {
             spot = board.party().scrollSpot();
         }
-        String coord =
-                spot != null
-                        ? spot.x() + " " + spot.y() + " " + spot.z()
-                        : ScrollSpotMarkerProvider.DEFAULT_SPOT.asChatCoordinates();
+        if (spot == null) spot = AnniSnapshot.ScrollSpot.DEFAULT;
+        String coord = spot.x() + " " + spot.y() + " " + spot.z();
         MutableComponent msg =
                 Component.literal("T-5m: get to the anni zone (")
                         .withStyle(ChatFormatting.GOLD)
@@ -329,31 +319,32 @@ public final class AggressiveAlertDispatcher {
     public static void forceAlert(String field) {
         Minecraft mc = McUtils.mc();
         if (mc == null) return;
-        mc.execute(
-                () -> {
-                    switch (field) {
-                        case "role":
-                            fireRoleAlert("TBD", "TANK");
-                            break;
-                        case "world":
-                            fireWorldAlert(null, "EU5");
-                            break;
-                        case "party":
-                            firePartyAlert(latestOrEmpty(), null, 2);
-                            break;
-                        case "rsvp":
-                            fireRsvpAlert(null, "hard");
-                            break;
-                        case "zone":
-                            fireZoneReadinessAlert(latestOrEmpty());
-                            break;
-                        case "world_ready":
-                            fireWorldReadinessAlert("EU5", "WC1");
-                            break;
-                        default:
-                            VetsLogger.debug("forceAlert: unknown field {}", field);
-                    }
-                });
+        mc.execute(() -> Subsystem.ANNI_ALERTS.run(() -> fireMadeUpAlert(field)));
+    }
+
+    private static void fireMadeUpAlert(String field) {
+        switch (field) {
+            case "role":
+                fireRoleAlert("TBD", "TANK");
+                break;
+            case "world":
+                fireWorldAlert(null, "EU5");
+                break;
+            case "party":
+                firePartyAlert(latestOrEmpty(), null, 2);
+                break;
+            case "rsvp":
+                fireRsvpAlert(null, "hard");
+                break;
+            case "zone":
+                fireZoneReadinessAlert(latestOrEmpty());
+                break;
+            case "world_ready":
+                fireWorldReadinessAlert("EU5", "WC1");
+                break;
+            default:
+                VetsLogger.debug("forceAlert: unknown field {}", field);
+        }
     }
 
     /** The cached snapshot for debug paths, or an empty placeholder when the cache

@@ -12,6 +12,7 @@ import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.aggressive.AnniAggressiveTicker;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Draws the edge of the anni zone in the world, for players with aggressive mode on.
@@ -56,7 +57,8 @@ public final class AnniZoneLineRenderer {
         registered = true;
         // BEFORE_GIZMOS fires after the entity submits and before the frame's gizmos are
         // collected, so Gizmos.circle lands in this frame.
-        LevelRenderEvents.BEFORE_GIZMOS.register(ctx -> render());
+        LevelRenderEvents.BEFORE_GIZMOS.register(
+                ctx -> Subsystem.ANNI_AGGRESSIVE.run(() -> render()));
         VetsLogger.debug("AnniZoneLineRenderer registered");
     }
 

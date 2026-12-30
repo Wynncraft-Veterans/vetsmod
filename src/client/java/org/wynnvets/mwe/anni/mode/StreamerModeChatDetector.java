@@ -1,9 +1,11 @@
 package org.wynnvets.mwe.anni.mode;
 
+import com.wynntils.core.components.Models;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Second detector for {@code /stream}, next to Wynntils' {@code Models.StreamerMode.isInStream()}.
@@ -32,6 +34,12 @@ public final class StreamerModeChatDetector {
     private static volatile boolean lastSeenInStream = false;
 
     private StreamerModeChatDetector() {}
+
+    /** Whether Wynntils says the player is streaming. If an update has taken its answer away, the
+     *  last toggle seen in chat decides. */
+    public static boolean isInStream() {
+        return Subsystem.CHAT.attempt(() -> Models.StreamerMode.isInStream(), lastSeenInStream);
+    }
 
     /** Whether the last toggle seen in chat turned streaming on. {@code false} until one is
      *  seen. */

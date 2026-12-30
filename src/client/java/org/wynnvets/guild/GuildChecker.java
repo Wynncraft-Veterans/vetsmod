@@ -260,17 +260,17 @@ public final class GuildChecker {
     // ── Response processing ────────────────────────────────────────────
 
     /**
-     * Reads one chat line for the running check, if any. The guild's name is on a line of its own,
-     * recognised only once the {@code Guild Since:} line follows it.
+     * Reads one chat line for the running check, if any, and ends a check that has run out of time.
+     * The guild's name is on a line of its own, recognised only once the {@code Guild Since:} line
+     * follows it.
      *
-     * @param message the text of a line the server wrote
+     * @param message the text of a line the server wrote, or {@code null} for any other line, which
+     *     only the time limit looks at
      * @return whether the line is the check's own output and must not be shown
      */
     static boolean processAndShouldSuppress(String message) {
-        String safeMessage = message == null ? "" : message;
-
-        if (!waitingForGuildCheck && isInSuppressionGrace()) {
-            return isGuildStatsOutputLine(safeMessage) || safeMessage.trim().isEmpty();
+        if (!waitingForGuildCheck && message != null && isInSuppressionGrace()) {
+            return isGuildStatsOutputLine(message) || message.trim().isEmpty();
         }
 
         if (!waitingForGuildCheck) {
@@ -283,7 +283,11 @@ public final class GuildChecker {
             return false;
         }
 
-        String trimmed = safeMessage.trim();
+        if (message == null) {
+            return false;
+        }
+
+        String trimmed = message.trim();
         String lower = trimmed.toLowerCase(Locale.ROOT);
 
         if (StaffRankChecker.isNotInGuildResponse(trimmed)) {

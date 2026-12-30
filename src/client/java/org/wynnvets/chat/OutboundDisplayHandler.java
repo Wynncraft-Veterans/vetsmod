@@ -16,6 +16,7 @@ import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.queue.QueueStateManager;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.Json;
 
 /**
@@ -124,12 +125,15 @@ public final class OutboundDisplayHandler {
 
     private static void onOutboundMessage(JsonObject json) {
         // Ahead of every gate: the server sends a warning only to the warned player, who must see
-        // it even with bridge messages off.
+        // it even with bridge messages or the rest of the chat off.
         if ("warning".equals(Json.stringOrEmpty(json, "type"))) {
-            WarningFrameRenderer.render(json);
+            Subsystem.CHAT.attempt(() -> WarningFrameRenderer.render(json));
             return;
         }
+        Subsystem.CHAT.run(() -> display(json));
+    }
 
+    private static void display(JsonObject json) {
         if (!VetsConfig.get(VetsConfigKeys.PRINT_BRIDGE_MESSAGES)) {
             return;
         }

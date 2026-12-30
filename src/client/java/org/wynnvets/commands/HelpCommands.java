@@ -282,7 +282,7 @@ final class HelpCommands {
                 msg,
                 "showEmotes\n",
                 gray(
-                        "  Draw emoji, and emoji names between colons, in vets chat"
+                        "  Draw emoji, and emoji names between colons, in the bridge"
                                 + " as Noto Emoji\n"));
         row(
                 msg,
@@ -614,6 +614,12 @@ final class HelpCommands {
                 gray("  Dump the emotes' state to chat.\n"),
                 dim("  Whether drawn, the emoji table's row counts,\n"),
                 dim("  every vetscord emote.\n"));
+        row(
+                msg,
+                "/wv debug trigger breakSubsystem <name>\n",
+                gray("  Switch a part of vetsmod off until restart.\n"),
+                dim("  As a Wynntils update that breaks it would,\n"),
+                dim("  chat notice included.\n"));
         requires(msg, Access.PUBLIC, "None (public)");
         return msg;
     }

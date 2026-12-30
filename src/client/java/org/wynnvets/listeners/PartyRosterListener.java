@@ -21,6 +21,7 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.network.AnniWsSender;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Reports the player's Wynncraft party to the v1 inbound WebSocket as an
@@ -152,6 +153,10 @@ public final class PartyRosterListener {
         // On the render thread (see Threading in the class Javadoc). The heartbeat recaptures
         // through here too, so the gate stops it.
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
+        Subsystem.ANNI_PARTY.run(() -> captureNow());
+    }
+
+    private static void captureNow() {
         Snapshot snap;
         if (Models.Party.isInParty()) {
             String leader = Models.Party.getPartyLeader().orElse("");
@@ -168,7 +173,10 @@ public final class PartyRosterListener {
             }
             long generation = ++scheduleGeneration;
             pending =
-                    SCHEDULER.schedule(() -> flush(generation), DEBOUNCE_MS, TimeUnit.MILLISECONDS);
+                    SCHEDULER.schedule(
+                            () -> Subsystem.ANNI_PARTY.run(() -> flush(generation)),
+                            DEBOUNCE_MS,
+                            TimeUnit.MILLISECONDS);
         }
     }
 

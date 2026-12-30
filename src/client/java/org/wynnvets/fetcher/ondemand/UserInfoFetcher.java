@@ -13,6 +13,7 @@ import org.wynnvets.fetcher.lookup.LookupResult;
 import org.wynnvets.fetcher.lookup.PlayerLookup;
 import org.wynnvets.fetcher.lookup.providers.VetsSnapshotProvider;
 import org.wynnvets.fetcher.lookup.providers.WynncraftProvider;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.Json;
 import org.wynnvets.util.Uuids;
 
@@ -125,16 +126,17 @@ public final class UserInfoFetcher {
                                         ReturnersRosterProbe.ReturnersMembership otherGuild =
                                                 otherGuildFuture.join();
                                         MembershipSnapshot snapshot = snapFuture.join();
+                                        Runnable render =
+                                                () ->
+                                                        CheckReportRenderer.renderCheck(
+                                                                requestedName,
+                                                                synthUuid,
+                                                                user,
+                                                                returners,
+                                                                otherGuild,
+                                                                snapshot);
                                         McUtils.mc()
-                                                .execute(
-                                                        () ->
-                                                                CheckReportRenderer.renderCheck(
-                                                                        requestedName,
-                                                                        synthUuid,
-                                                                        user,
-                                                                        returners,
-                                                                        otherGuild,
-                                                                        snapshot));
+                                                .execute(() -> Subsystem.COMMANDS.attempt(render));
                                         return null;
                                     });
                 });

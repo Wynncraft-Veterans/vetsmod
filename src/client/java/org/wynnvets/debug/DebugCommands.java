@@ -23,6 +23,7 @@ import org.wynnvets.debug.diagnostics.GuildDiagnostics;
 import org.wynnvets.debug.dump.TabDumpHandler;
 import org.wynnvets.debug.emotes.EmoteDebugCommands;
 import org.wynnvets.debug.retro.RetroDebugCommands;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.ConfigValueText;
 import org.wynnvets.util.ConfigValueText.Form;
 import org.wynnvets.util.ConfigValueText.Verb;
@@ -58,6 +59,15 @@ public final class DebugCommands {
                 String partial = builder.getRemaining().toLowerCase(Locale.ROOT);
                 if ("true".startsWith(partial)) builder.suggest("true");
                 if ("false".startsWith(partial)) builder.suggest("false");
+                return builder.buildFuture();
+            };
+
+    private static final SuggestionProvider<FabricClientCommandSource> SUGGEST_SUBSYSTEMS =
+            (ctx, builder) -> {
+                String partial = builder.getRemaining().toUpperCase(Locale.ROOT);
+                for (Subsystem part : Subsystem.values()) {
+                    if (part.name().startsWith(partial)) builder.suggest(part.name());
+                }
                 return builder.buildFuture();
             };
 
@@ -142,7 +152,17 @@ public final class DebugCommands {
                                                 .executes(ctx -> RetroDebugCommands.dump()))
                                 .then(
                                         ClientCommands.literal("emotesDump")
-                                                .executes(ctx -> EmoteDebugCommands.dump())))
+                                                .executes(ctx -> EmoteDebugCommands.dump()))
+                                .then(
+                                        ClientCommands.literal("breakSubsystem")
+                                                .then(
+                                                        ClientCommands.argument(
+                                                                        "name",
+                                                                        StringArgumentType.word())
+                                                                .suggests(SUGGEST_SUBSYSTEMS)
+                                                                .executes(
+                                                                        DebugCommands
+                                                                                ::triggerBreakSubsystem))))
                 .then(
                         ClientCommands.literal("tree")
                                 .then(AnniDebugCommands.buildCommandTree())
@@ -279,6 +299,20 @@ public final class DebugCommands {
     private static int triggerForceChecks(CommandContext<FabricClientCommandSource> ctx) {
         GuildDiagnostics.forceGuildRecheck();
         return 1;
+    }
+
+    /** {@code /wv debug trigger breakSubsystem <name>}: switches a {@link Subsystem} off until the
+     *  game restarts, as a Wynntils update that breaks it would. */
+    private static int triggerBreakSubsystem(CommandContext<FabricClientCommandSource> ctx) {
+        String name = StringArgumentType.getString(ctx, "name");
+        for (Subsystem part : Subsystem.values()) {
+            if (!part.name().equalsIgnoreCase(name)) continue;
+            part.fail(new NoSuchMethodError("Made up by /wv debug trigger breakSubsystem"));
+            return 1;
+        }
+        ChatUtils.sendLocalMessage(
+                Component.literal("Unknown subsystem: " + name).withStyle(ChatFormatting.RED));
+        return 0;
     }
 
     /**

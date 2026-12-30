@@ -1,6 +1,5 @@
 package org.wynnvets.mwe.anni.mode;
 
-import com.wynntils.core.components.Models;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
@@ -170,7 +169,7 @@ public final class AnniModeManager {
     /** {@code true} if either Wynntils' streamer-mode signal OR our
      *  chat-line backup detector indicates the user is streaming. */
     private static boolean isInStream() {
-        return Models.StreamerMode.isInStream() || StreamerModeChatDetector.lastSeenInStream();
+        return StreamerModeChatDetector.isInStream() || StreamerModeChatDetector.lastSeenInStream();
     }
 
     private static ChatFormatting modeColor(AnniMode mode) {

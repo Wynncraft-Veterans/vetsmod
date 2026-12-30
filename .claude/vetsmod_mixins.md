@@ -10,14 +10,14 @@ What each mixin under `src/client/java/org/wynnvets/mixin/client/` targets, wher
 
 `LaurelBarMixin` and `LegacyScreenshotMixin`, the two into Wynntils' own classes, are in the non-required [vetsmod.wynntils.mixins.json](../src/client/resources/vetsmod.wynntils.mixins.json); everything else is in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json).
 
-Every injector asks `ServerConnectionListener.enabledOnWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
+Every injector asks `ServerConnectionListener.enabledOnWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft). It then does its work through its part of `Subsystem`, or is listed in `SubsystemTripwireTest` ([CLAUDE.md](CLAUDE.md), When Wynntils breaks something).
 
 ## Chat
 
 ### ChatLogMixin
 [ChatLogMixin](../src/client/java/org/wynnvets/mixin/client/chat/ChatLogMixin.java), on `ChatComponent`: one cancellable `@Inject` at `HEAD` of both `addServerSystemMessage(Component)` and `addClientSystemMessage(Component)`, `require = 2`.
 
-The chat pipeline's entry point, before vanilla stores or draws the line, so that a line can be suppressed or redrawn. [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §2 owns the steps. Player chat and disguised chat go to `addPlayerMessage`, which is not hooked.
+The chat pipeline's entry point, before vanilla stores or draws the line, so that a line can be suppressed or redrawn. [vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §2 owns the steps. Player chat and disguised chat go to `addPlayerMessage`, which is not hooked. The steps that read and hide the replies to vetsmod's own commands go on when a rewriter has broken and `Subsystem.CHAT` is off, since vetsmod still sends those commands.
 
 ### AnimatedChatMixin
 [AnimatedChatMixin](../src/client/java/org/wynnvets/mixin/client/chat/AnimatedChatMixin.java), on `ChatComponent`: `@Inject` at `HEAD` and at `RETURN` of `addMessageToDisplayQueue(GuiMessage)`.
@@ -27,12 +27,12 @@ Wraps each new display line in an `AnimatedGradientSequence` ([vetsmod_rendering
 ### EmoteResolveMixin
 [EmoteResolveMixin](../src/client/java/org/wynnvets/mixin/client/chat/EmoteResolveMixin.java), on `ChatComponent`: `@ModifyVariable` at the `STORE` of the one `GuiMessage` local in the private `addMessage(Component, MessageSignature, GuiMessageSource, GuiMessageTag)`. Checked against the 26.4 client jar, not yet in game.
 
-Turns the pending `:name:` segments of the emotes in vets chat into glyphs ([vetsmod_emotes.md](vetsmod_emotes.md)). It has to come after wynnmod's `@ModifyArg` on the `GuiMessage` constructor (its `EmojiFeature`, priority 12000), so that wynnmod's emoji win. Because the resolved line is what is stored, every later read uses it: the message list, a rescale and the log. It runs on vanilla's component and on each of Wynntils' Chat Tabs components, and resolving a line twice changes nothing, so a Chat Tabs history replay is safe. It has no `try`/`catch`, by design: a throw reaches `addMessage`.
+Turns the pending `:name:` segments of the emotes in vets chat into glyphs ([vetsmod_emotes.md](vetsmod_emotes.md)). It has to come after wynnmod's `@ModifyArg` on the `GuiMessage` constructor (its `EmojiFeature`, priority 12000), so that wynnmod's emoji win. Because the resolved line is what is stored, every later read uses it: the message list, a rescale and the log. It runs on vanilla's component and on each of Wynntils' Chat Tabs components, and resolving a line twice changes nothing, so a Chat Tabs history replay is safe. A failure leaves the line as it was (`Subsystem.CHAT`).
 
 ### GuildChatCommandMixin
 [GuildChatCommandMixin](../src/client/java/org/wynnvets/mixin/client/chat/GuildChatCommandMixin.java), on `ClientPacketListener`: cancellable `@Inject` at `HEAD` of `sendCommand(String)`.
 
-Hands each command to `GuildChatDispatcher.intercept` ([vetsmod_commands.md](vetsmod_commands.md) §2). Fabric's command API hooks the same point and runs first (see [Injection priorities](#injection-priorities)), so a correctly spelled client command such as `/wv check` is Fabric's to answer. Any `HEAD` hook that cancels before this one hides the command from it.
+Hands each command to `GuildChatDispatcher.intercept`, through `InterceptGuard` ([vetsmod_commands.md](vetsmod_commands.md) §2). Fabric's command API hooks the same point and runs first (see [Injection priorities](#injection-priorities)), so a correctly spelled client command such as `/wv check` is Fabric's to answer. Any `HEAD` hook that cancels before this one hides the command from it.
 
 **A click takes another path.** A chat button that runs a command (`ClickEvent.RunCommand`) calls `ClientPacketListener.sendUnattendedCommand`, which no vetsmod mixin hooks. Fabric's command API does: a click that names a registered client command runs it (`/wv invite-force`, `/wv anni <mode>`). Anything else goes to vanilla's `verifyCommand`, which sends it at once only when the client's copy of the server's command tree parses it with no issue. Otherwise a confirmation screen opens, and for a command the tree cannot parse its Run button sends the raw packet. A click on `/caution-go …` would therefore never reach `GuildChatDispatcher`, which is why the caution buttons fill the chat box (`ClickEvent.SuggestCommand`) and staff press Enter.
 
@@ -41,7 +41,7 @@ Hands each command to `GuildChatDispatcher.intercept` ([vetsmod_commands.md](vet
 ### UnlockCommandMixin
 [UnlockCommandMixin](../src/client/java/org/wynnvets/mixin/client/command/UnlockCommandMixin.java), on `ClientPacketListener`: cancellable `@Inject` at `HEAD` of `sendCommand(String)`.
 
-Takes `/unlock` before it is sent, because the key is a bearer token that must never reach a game server. That is also why it matches any letter case, and why off Wynncraft it still stops an `/unlock` whose argument is shaped like a key. While vetsmod is turned off it stops nothing. The key's handling is in [vetsmod_guild_system.md](vetsmod_guild_system.md) §4, and the `auth` frame in [vetsmod_networking.md](vetsmod_networking.md) §8.
+Takes `/unlock` before it is sent, because the key is a bearer token that must never reach a game server. That is also why it matches any letter case, and why off Wynncraft, and once `Subsystem.CORE` is off, it still stops an `/unlock` whose argument is shaped like a key. While vetsmod is turned off it stops nothing. The key's handling is in [vetsmod_guild_system.md](vetsmod_guild_system.md) §4, and the `auth` frame in [vetsmod_networking.md](vetsmod_networking.md) §8.
 
 ## Extras
 
@@ -198,9 +198,9 @@ The rest are at the default, and nothing depends on it.
 
 ## Adding new mixins
 
-Declare it in the config by its path under `mixin/client/` (`chat.ChatLogMixin`), and ask `ServerConnectionListener.enabledOnWynncraft()` first in every injector.
+Declare it in the config by its path under `mixin/client/` (`chat.ChatLogMixin`), ask `ServerConnectionListener.enabledOnWynncraft()` first in every injector, and run the rest through its part of `Subsystem`, with any call to the original outside it.
 
-- **A mixin into another mod's class goes in the non-required config with `require = 0`.** `vetsmod.client.mixins.json` is `required: true` with `defaultRequire: 1`, so a Wynntils refactor of a target there would crash the game at load, and players update Wynntils on their own. In `vetsmod.wynntils.mixins.json` (`required: false`, `defaultRequire: 0`) a handler that does not match is a WARN. If it is a `@WrapOperation`, the class then loads untransformed, which also drops any other mod's mixins into it; a `@WrapMethod` costs only its own mixin. A target method that is not there is not even a WARN, unless the handler has `require = 1`. Give it that only when it takes the whole method, as `LegacyScreenshotMixin`'s does: on a call inside a method, a missing call would then crash the game. The price is that a mistake is only a log line, in a dev run as in the released jar, so check `latest.log` ([vetsmod_laurels.md](vetsmod_laurels.md)).
+- **A mixin into another mod's class goes in the non-required config with `require = 0`.** `vetsmod.client.mixins.json` is `required: true` with `defaultRequire: 1`, so a Wynntils refactor of a target there would crash the game at load, where `Subsystem` cannot help, and players update Wynntils on their own. In `vetsmod.wynntils.mixins.json` (`required: false`, `defaultRequire: 0`) a handler that does not match is a WARN. If it is a `@WrapOperation`, the class then loads untransformed, which also drops any other mod's mixins into it; a `@WrapMethod` costs only its own mixin. A target method that is not there is not even a WARN, unless the handler has `require = 1`. Give it that only when it takes the whole method, as `LegacyScreenshotMixin`'s does: on a call inside a method, a missing call would then crash the game. The price is that a mistake is only a log line, in a dev run as in the released jar, so check `latest.log` ([vetsmod_laurels.md](vetsmod_laurels.md)).
 - **No non-private statics in a mixin class**, methods or fields (a `@Shadow` aside): Mixin throws `InvalidMixinException` at load. Put a public static helper in an ordinary class.
 - **Filter what is read or drawn; don't cancel what is written.** Cancelling vanilla's `BossHealthOverlay#update` left vanilla's bookkeeping wrong and crashed the client. `BossHealthOverlayMixin`, `EntityOutlineColorMixin` and `RetroEffectsInInventoryMixin` show the alternative.
 - **Check the assignment, not only the getter.** Vanilla often converts a value on its way into a field: `EntityRenderer` passes `getTeamColor()` through `ARGB.opaque`, so a getter that returns 0 gives opaque black, not "no outline".

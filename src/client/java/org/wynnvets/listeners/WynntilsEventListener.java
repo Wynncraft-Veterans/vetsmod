@@ -1,13 +1,11 @@
 package org.wynnvets.listeners;
 
 import com.wynntils.core.WynntilsMod;
-import com.wynntils.core.components.Models;
 import com.wynntils.core.text.StyledText;
 import com.wynntils.core.text.StyledTextPart;
 import com.wynntils.handlers.chat.event.ChatMessageEvent;
 import com.wynntils.handlers.chat.type.RecipientType;
 import com.wynntils.models.guild.event.GuildEvent;
-import com.wynntils.models.guild.type.GuildRank;
 import com.wynntils.models.worlds.event.WorldStateEvent;
 import com.wynntils.models.worlds.type.WorldState;
 import com.wynntils.utils.mc.McUtils;
@@ -30,11 +28,16 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.queue.QueueStateManager;
 import org.wynnvets.retro.RetroModeManager;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 
 /**
- * Subscribes to Wynntils events for world state, guild changes, and guild
- * chat relay to the v1 inbound WebSocket.
+ * Relays guild chat to the v1 inbound WebSocket, and registers vetsmod's listeners for Wynntils'
+ * events that belong to no feature of their own.
+ *
+ * <p>{@link Worlds} and {@link GuildChanges} are listeners apart: the bus resolves every type that
+ * a listener's methods name, private ones included, so one that Wynntils has removed would cost
+ * them all. Vetsmod cannot work without world joins, and can without the rest.</p>
  */
 public final class WynntilsEventListener {
 
@@ -73,20 +76,22 @@ public final class WynntilsEventListener {
      * Registers this listener and the others that need the Wynntils event bus, and marks Wynntils
      * ready ({@link GuildStateManager#setWynntilsReady() GuildStateManager.setWynntilsReady()}).
      *
-     * <p>The retro listeners come last, in their own {@code try}: the bus reflects over a
-     * listener's event classes, which a Wynntils older than the one vetsmod builds against may
-     * lack. A failure there stops retro for the session ({@link RetroModeManager#latch}), since
-     * with some of its listeners missing it would draw half its screens, and nothing else.</p>
+     * <p>Each listener is its {@link Subsystem}'s, so that one Wynntils no longer has the types for
+     * leaves the others. The retro listeners come last, in their own {@code try}: a failure there
+     * stops retro for the session ({@link RetroModeManager#latch}) and nothing else, since with
+     * some of its listeners missing it would draw half its screens.</p>
      *
      * <p>Call it once, from {@link org.wynnvets.VetsmodClient#onClientStarted()
      * VetsmodClient.onClientStarted()}, not from {@code onInitializeClient}: the event bus is
      * created by Wynntils' own init.</p>
      */
     public static void register() {
-        WynntilsMod.registerEventListener(INSTANCE);
-        LegacyTooltipEventListener.register();
-        LegacyHighlightEventListener.register();
-        GuildStateManager.setWynntilsReady();
+        Subsystem.CORE.start(() -> WynntilsMod.registerEventListener(new Worlds()));
+        Subsystem.GUILD_CHANGES.start(() -> WynntilsMod.registerEventListener(new GuildChanges()));
+        Subsystem.CHAT.start(() -> WynntilsMod.registerEventListener(INSTANCE));
+        Subsystem.LEGACY_TOOLTIPS.start(() -> LegacyTooltipEventListener.register());
+        Subsystem.LEGACY_HIGHLIGHT.start(() -> LegacyHighlightEventListener.register());
+        Subsystem.CORE.start(() -> GuildStateManager.setWynntilsReady());
         try {
             RetroContainerTitleListener.register();
             RetroSlotListener.register();
@@ -98,46 +103,57 @@ public final class WynntilsEventListener {
         VetsLogger.debug("Registered Wynntils event listeners");
     }
 
-    /**
-     * Starts guild and staff rank resolution when the player enters a world
-     * ({@link GuildLifecycle#onEnteredWorld()}).
-     */
-    @SubscribeEvent
-    public void onWorldStateChanged(WorldStateEvent event) {
-        if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        if (event.getNewState() == WorldState.WORLD) {
-            VetsLogger.debug(
-                    "WorldStateEvent: entered WORLD (world={}, firstJoin={})",
-                    event.getWorldName(),
-                    event.isFirstJoinWorld());
-            GuildLifecycle.onEnteredWorld();
-        } else if (event.getOldState() == WorldState.WORLD
-                && event.getNewState() != WorldState.WORLD) {
-            VetsLogger.debug("WorldStateEvent: left WORLD → {}", event.getNewState());
+    /** Everything vetsmod knows about the player starts here, so it uses as little of the event as
+     *  it can: what it needs and Wynntils removes stops all of vetsmod. */
+    public static final class Worlds {
+
+        /**
+         * Starts guild and staff rank resolution when the player enters a world
+         * ({@link GuildLifecycle#onEnteredWorld()}).
+         */
+        @SubscribeEvent
+        public void onWorldStateChanged(WorldStateEvent event) {
+            if (!ServerConnectionListener.enabledOnWynncraft()) return;
+            Subsystem.CORE.run(
+                    () -> {
+                        if (event.getNewState() != WorldState.WORLD) return;
+                        VetsLogger.debug("WorldStateEvent: entered WORLD");
+                        GuildLifecycle.onEnteredWorld();
+                    });
         }
     }
 
-    /**
-     * Re-evaluates guild membership and the feature gates and, for a Returners join, re-sends the
-     * auth frame ({@link GuildLifecycle#onGuildJoined()}).
-     */
-    @SubscribeEvent
-    public void onGuildJoined(GuildEvent.Joined event) {
-        if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        VetsLogger.debug("GuildEvent.Joined: {}", event.getGuildName());
-        GuildLifecycle.onGuildJoined();
-    }
+    /** The player joining and leaving a guild. */
+    public static final class GuildChanges {
 
-    /**
-     * Re-evaluates guild membership and the feature gates, one tick later because Wynntils clears
-     * its guild name after posting this event, and retracts the presence registration
-     * ({@link GuildLifecycle#onGuildLeft()}).
-     */
-    @SubscribeEvent
-    public void onGuildLeft(GuildEvent.Left event) {
-        if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        VetsLogger.debug("GuildEvent.Left: {}", event.getGuildName());
-        GuildLifecycle.onGuildLeft();
+        /**
+         * Re-evaluates guild membership and the feature gates and, for a Returners join, re-sends
+         * the auth frame ({@link GuildLifecycle#onGuildJoined()}).
+         */
+        @SubscribeEvent
+        public void onGuildJoined(GuildEvent.Joined event) {
+            if (!ServerConnectionListener.enabledOnWynncraft()) return;
+            Subsystem.GUILD_CHANGES.run(
+                    () -> {
+                        VetsLogger.debug("GuildEvent.Joined: {}", event.getGuildName());
+                        GuildLifecycle.onGuildJoined();
+                    });
+        }
+
+        /**
+         * Re-evaluates guild membership and the feature gates, one tick later because Wynntils
+         * clears its guild name after posting this event, and retracts the presence registration
+         * ({@link GuildLifecycle#onGuildLeft()}).
+         */
+        @SubscribeEvent
+        public void onGuildLeft(GuildEvent.Left event) {
+            if (!ServerConnectionListener.enabledOnWynncraft()) return;
+            Subsystem.GUILD_CHANGES.run(
+                    () -> {
+                        VetsLogger.debug("GuildEvent.Left: {}", event.getGuildName());
+                        GuildLifecycle.onGuildLeft();
+                    });
+        }
     }
 
     /**
@@ -153,6 +169,10 @@ public final class WynntilsEventListener {
     @SubscribeEvent
     public void onGuildChat(ChatMessageEvent.Match event) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
+        Subsystem.CHAT.run(() -> relay(event));
+    }
+
+    private static void relay(ChatMessageEvent.Match event) {
         if (event.getRecipientType() != RecipientType.GUILD) {
             return;
         }
@@ -272,7 +292,7 @@ public final class WynntilsEventListener {
      * <ol>
      *   <li>the hover text on the message parts, if Wynncraft provides it;</li>
      *   <li>the rank pill's glyphs in the plain text;</li>
-     *   <li>for the current player, Wynntils' {@code Models.Guild.getGuildRank()}.</li>
+     *   <li>for the current player, {@link GuildStateManager#liveRank()}.</li>
      * </ol>
      *
      * @return the rank name (e.g. "Chief", "Captain") or an empty string
@@ -295,10 +315,10 @@ public final class WynntilsEventListener {
         // Strategy 3: for the current player, use Wynntils' guild model
         String localPlayer = McUtils.playerName();
         if (localPlayer != null && localPlayer.equalsIgnoreCase(trueUsername)) {
-            GuildRank guildRank = Models.Guild.getGuildRank();
-            VetsLogger.debug("resolveRank strategy3:wynntils model [{}]", guildRank);
-            if (guildRank != null) {
-                return guildRank.getName();
+            String liveRank = GuildStateManager.liveRank();
+            VetsLogger.debug("resolveRank strategy3:wynntils model [{}]", liveRank);
+            if (!liveRank.isEmpty()) {
+                return liveRank;
             }
         }
 

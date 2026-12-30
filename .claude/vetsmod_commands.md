@@ -15,7 +15,9 @@ another doc owns a command's behaviour, its entry links there.
 ### Registration
 
 [`CommandRegistry.register`](../src/client/java/org/wynnvets/commands/CommandRegistry.java) adds `/motd` and
-`/wv`, and mounts one `buildCommandTree()` per subtree that has a class of its own:
+`/wv`, and mounts one `buildCommandTree()` per subtree that has a class of its own, each under its
+[`Subsystem`](../src/client/java/org/wynnvets/subsystem/Subsystem.java), so one that fails to build costs only
+itself:
 
 | Subtree | Builder |
 |---|---|
@@ -26,8 +28,15 @@ another doc owns a command's behaviour, its entry links there.
 | `/wv extras` | [`ExtrasCommands`](../src/client/java/org/wynnvets/extras/ExtrasCommands.java), which mounts [`SudokuCommand`](../src/client/java/org/wynnvets/extras/sudoku/SudokuCommand.java) and [`PanoramaCommand`](../src/client/java/org/wynnvets/extras/panorama/PanoramaCommand.java) |
 
 Fabric asks for the tree at every login, with a new dispatcher, and `VetsmodClient` adds it only on
-Wynncraft, where it is added while vetsmod is turned off too. `CommandRegistryTest` builds the whole of it, so a throw anywhere in it, debug subtrees included,
-fails the tests.
+Wynncraft, where it is added while vetsmod is turned off too. The one exception is below. `CommandRegistryTest`
+builds the whole of it, so a throw anywhere in it, debug subtrees included, fails the tests.
+
+Every node goes in as a guarded copy. When a Wynntils update has removed something a command uses, the command
+answers with a red line, its parse gate refuses and its suggestions come back empty. Nothing is switched off by
+that, so the rest of the subtree still works. Three are refused outright once their own part is off:
+`/wv distribute`, whose steps would wait for events it no longer hears, `/wv line` and `/wv extras sudoku`.
+`/wv config` is mounted first, and works whatever else is off. Once `Subsystem.CORE` is off it is the only one
+left, and every server's login gets it, since vetsmod can no longer ask Wynntils whether this is Wynncraft.
 
 A node with children but no command of its own goes to the server when typed bare, which answers
 "Invalid command". A node given
@@ -175,7 +184,7 @@ No node has a parse gate, and only the `tree anni` subtree has a runtime gate.
 | `/wv debug <true\|false>` | `DiagnosticsHandler.execute` | Turns `VetsLogger`'s debug flag on or off | writes `vetsDebugEnabledAt` |
 | `/wv debug set` | `DebugCommands.debugConfigList` | Lists the debug config keys (`itemDump` is the only one) | chat only |
 | `/wv debug set <key> [<value>]` | `DebugCommands.debugConfigGet`, `debugConfigSet` | Prints or sets a debug key | the set form persists the config |
-| `/wv debug trigger <name>` | `DebugCommands` | One of the dumps below | chat or log; `forceChecks` also sends commands (below) |
+| `/wv debug trigger <name>` | `DebugCommands` | One of the dumps below | chat or log; `forceChecks` also sends commands, and `breakSubsystem` lasts until a restart (below) |
 | `/wv debug tree anni …` | `AnniDebugCommands`, `AnniSnapshotDebugCommands`, `AnniHighlightDebugCommands` | The anni debug harness (below) | see below |
 | `/wv debug tree retro report [ingredients]` | `RetroDebugCommands.report` → `RetroAudit.run` | Writes the retro report and says where it went. It needs the retro pack drawn now ([vetsmod_retro.md](vetsmod_retro.md) §9) | writes a file under `vetsmod/dumps/retro/` |
 
@@ -194,6 +203,8 @@ The trigger leaves:
 - `retroDump` — retro's setting, whether its pack is drawn now, why it stopped if it did, the parts that are off
   and the Wynntils settings it switched.
 - `emotesDump` — whether emotes are on and drawn now, the row counts of their tables and every vetscord emote.
+- `breakSubsystem <name>` — not a dump: it switches a `Subsystem` off until the game restarts, as a Wynntils
+  update that breaks it would, to try the chat line and what is left without it.
 
 **The anni debug harness** has the literals `snapshot`, `guess`, `external`, `time`, `zone`, `flash`, `mode`,
 `scrollspot`, `alert`, `rsvp` and `registry`, which [vetsmod_mwe_anni.md](vetsmod_mwe_anni.md) §Debug harness
@@ -285,7 +296,8 @@ Except for the chat buttons that use a §1 command, none of this goes through Br
 `/unlock`, and
 [`GuildChatCommandMixin`](../src/client/java/org/wynnvets/mixin/client/chat/GuildChatCommandMixin.java), which
 hands every other command to
-[`GuildChatDispatcher.intercept`](../src/client/java/org/wynnvets/chat/dispatcher/GuildChatDispatcher.java).
+[`GuildChatDispatcher.intercept`](../src/client/java/org/wynnvets/chat/dispatcher/GuildChatDispatcher.java)
+through [`InterceptGuard`](../src/client/java/org/wynnvets/chat/dispatcher/InterceptGuard.java).
 [vetsmod_mixins.md](vetsmod_mixins.md) owns the hooks.
 
 - **Typed input arrives normalised.** The chat screen trims a line and collapses its runs of spaces, so a typed
@@ -296,6 +308,10 @@ hands every other command to
 - **A click takes another path.** A button that runs a command calls `sendUnattendedCommand`, which no vetsmod
   mixin hooks. It works for a §1 command, but one that named an intercepted command would miss
   `GuildChatDispatcher`, so such a button fills the chat box instead and the player presses Enter.
+- **A failure never turns a private line into a public one.** `InterceptGuard` stops the commands only vetsmod
+  knows, `/v` and the staff commands among them, when they fail and once `Subsystem.CHAT` or `CORE` is off, and
+  says so in red. It lets every other through as typed, `/g` and `/gu invite` included. `InterceptGuardTest` fails
+  when `GuildChatDispatcher` takes a command that neither it nor the test lists.
 
 ### `/unlock`
 
@@ -303,7 +319,8 @@ hands every other command to
 
 1. `UnlockCommandMixin` catches the word `unlock` in any letter case, and a bare `/unlock` prints its usage.
    Off Wynncraft it passes through, unless its argument looks like a vetsmod key: that is stopped with a red
-   "Not sent: …" line, so the key reaches no other server. While vetsmod is turned off it always passes through.
+   "Not sent: …" line, so the key reaches no other server. The same goes for Wynncraft once `Subsystem.CORE` is
+   off. While vetsmod is turned off it always passes through.
 2. `UnlockManager.tryUnlock` checks the key's shape (32 to 200 URL-safe base64 characters). One that fails
    prints a red line and stores nothing.
 3. It stores the key, forgets the session's old verdict and sends an `auth` frame. With the socket down the
@@ -430,7 +447,8 @@ names or the key's own list (`VetsConfigSchema.fixedValuesOf`).
 ## 4. Things to know when adding commands
 
 - Register a subcommand in `CommandRegistry.register()`, or give a whole subtree its own `buildCommandTree()` and
-  mount it there.
+  `mount` it there under its `Subsystem`. The guards come with that. Pass a lambda, as `Subsystem` says.
+- A command you add to `GuildChatDispatcher.intercept` that Wynncraft lacks also goes in `InterceptGuard`'s `OWN`.
 - Gate with a predicate from §1's table. Put a refusal that should explain itself in the handler, since a
   `.requires` refuses with Fabric's own line.
 - Keep a `.requires` under `/wv` cheap and free of side effects, because `CommandCompletionSync` tests every one

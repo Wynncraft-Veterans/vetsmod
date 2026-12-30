@@ -1,13 +1,19 @@
 package org.wynnvets.commands;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
@@ -34,6 +40,8 @@ import org.wynnvets.mwe.anni.mode.AnniMode;
 import org.wynnvets.mwe.anni.mode.AnniModeManager;
 import org.wynnvets.rendering.territory.TerritoryLineManager;
 import org.wynnvets.retro.RetroCommands;
+import org.wynnvets.subsystem.Subsystem;
+import org.wynnvets.subsystem.SubsystemNotice;
 
 /**
  * Builds and registers the {@code /wv} command tree and {@code /motd}. The handlers here check
@@ -43,10 +51,15 @@ import org.wynnvets.retro.RetroCommands;
  * {@code .requires} gate is tested live when a command is typed, but tab completion reads a copy
  * that {@link CommandCompletionSync} keeps up to date.</p>
  *
- * <p>While vetsmod is turned off ({@link VetsmodSwitch}), every command here is refused but
- * {@code /wv config}, which turns it back on ({@link ConfigCommands} refuses its other keys).
+ * <p>While vetsmod is turned off ({@link VetsmodSwitch}), or once {@link Subsystem#CORE} has
+ * broken, every command here is refused but {@code /wv config}, which turns it off and back on
+ * ({@link ConfigCommands} refuses its other keys while it is off).
  * {@link #register} adds that gate to each {@code /wv} subtree itself, so a new one gets it too. A
  * refused {@code /motd} goes to the server, as it would without vetsmod.</p>
+ *
+ * <p>It also adds {@link #guarded} to every node, so a command whose Wynntils method is gone
+ * answers with a red line instead of crashing the game. Such a failure switches nothing off: the
+ * next command may need nothing of what is gone.</p>
  */
 public final class CommandRegistry {
 
@@ -63,254 +76,278 @@ public final class CommandRegistry {
     /** The root literals {@link #register} adds, for {@link CommandCompletionSync}. */
     static final List<String> ROOTS = List.of(WV, MOTD);
 
-    /** The one {@code /wv} subtree a turned-off vetsmod keeps. */
-    private static final String CONFIG = "config";
-
     private CommandRegistry() {}
 
     // ── Registration ────────────────────────────────────────────────────
 
     /** Adds the client commands to a new login's dispatcher. */
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(
-                ClientCommands.literal(MOTD)
-                        .requires(src -> VetsmodSwitch.isEnabled())
-                        .executes(CommandRegistry::motd));
-
-        // Every /wv subtree, ungated: the loop below gates and mounts them.
-        LiteralArgumentBuilder<FabricClientCommandSource> subtrees =
-                ClientCommands.literal(WV)
-                        // /wv help
-                        .then(
-                                ClientCommands.literal("help")
-                                        .executes(HelpCommands::help)
-                                        .then(
-                                                ClientCommands.literal("config")
-                                                        .executes(HelpCommands::helpConfig))
-                                        .then(
-                                                ClientCommands.literal("check")
-                                                        .executes(HelpCommands::helpCheck))
-                                        .then(
-                                                ClientCommands.literal("laurels")
-                                                        .executes(HelpCommands::helpLaurels))
-                                        .then(
-                                                ClientCommands.literal("return")
-                                                        .executes(HelpCommands::helpReturn))
-                                        .then(
-                                                ClientCommands.literal("staff")
-                                                        .executes(HelpCommands::helpStaff))
-                                        .then(
-                                                ClientCommands.literal("list")
-                                                        .executes(HelpCommands::helpList))
-                                        .then(
-                                                ClientCommands.literal("motd")
-                                                        .executes(HelpCommands::helpMotd))
-                                        .then(
-                                                ClientCommands.literal("anni")
-                                                        .executes(HelpCommands::helpAnni))
-                                        .then(
-                                                ClientCommands.literal("line")
-                                                        .executes(HelpCommands::helpLine))
-                                        .then(
-                                                ClientCommands.literal("retro")
-                                                        .executes(HelpCommands::helpRetro))
-                                        .then(
-                                                ClientCommands.literal("debug")
-                                                        .executes(HelpCommands::helpDebug)
-                                                        .then(
-                                                                ClientCommands.literal("set")
-                                                                        .executes(
-                                                                                HelpCommands
-                                                                                        ::helpDebugSet))
-                                                        .then(
-                                                                ClientCommands.literal("trigger")
-                                                                        .executes(
-                                                                                HelpCommands
-                                                                                        ::helpDebugTrigger))))
-
-                        // /wv check <playerName>
-                        .then(
-                                ClientCommands.literal("check")
-                                        .requires(src -> GuildStateManager.isConfirmedStaff())
-                                        .then(
-                                                ClientCommands.argument(
-                                                                "playerName",
-                                                                StringArgumentType.string())
-                                                        .executes(CommandRegistry::check)))
-
-                        // /wv invite-force <playerName>: InviteGate's [Invite anyway]
-                        // button runs it, and staff may type it.
-                        .then(
-                                ClientCommands.literal("invite-force")
-                                        .requires(src -> GuildStateManager.isConfirmedStaff())
-                                        .then(
-                                                ClientCommands.argument(
-                                                                "playerName",
-                                                                StringArgumentType.string())
-                                                        .executes(CommandRegistry::inviteForce)))
-
-                        // /wv return
-                        .then(
-                                ClientCommands.literal("return")
-                                        .executes(CommandRegistry::returnInfo))
-
-                        // /wv list, /wv list world|xp|graids
-                        .then(
-                                ClientCommands.literal("list")
-                                        .executes(CommandRegistry::list)
-                                        .then(
-                                                ClientCommands.literal("world")
-                                                        .executes(CommandRegistry::listWorld))
-                                        .then(
-                                                ClientCommands.literal("xp")
-                                                        .executes(
-                                                                ctx ->
-                                                                        listLeaderboard(
-                                                                                ctx,
-                                                                                LaurelMetric.XP)))
-                                        .then(
-                                                ClientCommands.literal("graids")
-                                                        .executes(
-                                                                ctx ->
-                                                                        listLeaderboard(
-                                                                                ctx,
-                                                                                LaurelMetric
-                                                                                        .GRAIDS))))
-
-                        // /wv staff
-                        .then(ClientCommands.literal("staff").executes(CommandRegistry::staff))
-
-                        // /wv motd
-                        .then(ClientCommands.literal("motd").executes(CommandRegistry::motd))
-
-                        // /wv anni
-                        .then(
-                                ClientCommands.literal("anni")
-                                        .executes(CommandRegistry::anni)
-                                        .then(
-                                                ClientCommands.literal("silent")
-                                                        .executes(
-                                                                ctx ->
-                                                                        anniMode(
-                                                                                ctx,
-                                                                                AnniMode.SILENT)))
-                                        .then(
-                                                ClientCommands.literal("passive")
-                                                        .executes(
-                                                                ctx ->
-                                                                        anniMode(
-                                                                                ctx,
-                                                                                AnniMode.PASSIVE)))
-                                        .then(
-                                                ClientCommands.literal("aggressive")
-                                                        .executes(
-                                                                ctx ->
-                                                                        anniMode(
-                                                                                ctx,
-                                                                                AnniMode
-                                                                                        .AGGRESSIVE)))
-                                        .then(
-                                                ClientCommands.literal("rsvp")
-                                                        .then(
-                                                                ClientCommands.literal("hard")
-                                                                        .executes(
-                                                                                AnniRsvpCommand
-                                                                                        ::hard))
-                                                        .then(
-                                                                ClientCommands.literal("soft")
-                                                                        .executes(
-                                                                                AnniRsvpCommand
-                                                                                        ::soft))
-                                                        .then(
-                                                                ClientCommands.literal("revoke")
-                                                                        .executes(
-                                                                                AnniRsvpCommand
-                                                                                        ::revoke))))
-                        // The scrollspot command is under /wv debug tree anni, since only a few
-                        // staff hosts use it.
-
-                        // /wv config
-                        .then(
-                                ClientCommands.literal("config")
-                                        .executes(ConfigCommands::configList)
-                                        .then(
-                                                ClientCommands.argument(
-                                                                "key", StringArgumentType.word())
-                                                        .suggests(
-                                                                ConfigCommands.SUGGEST_CONFIG_KEYS)
-                                                        .executes(ConfigCommands::configGet)
-                                                        .then(
-                                                                ClientCommands.argument(
-                                                                                "value",
-                                                                                StringArgumentType
-                                                                                        .word())
-                                                                        .suggests(
-                                                                                ConfigCommands
-                                                                                        .SUGGEST_CONFIG_VALUES)
-                                                                        .executes(
-                                                                                ConfigCommands
-                                                                                        ::configSet))))
-
-                        // /wv line church|scrap|bat|hegea|lighthouse
-                        .then(
-                                ClientCommands.literal("line")
-                                        .then(
-                                                ClientCommands.literal("church")
-                                                        .executes(ctx -> lineToggle(ctx, "church")))
-                                        .then(
-                                                ClientCommands.literal("scrap")
-                                                        .executes(ctx -> lineToggle(ctx, "scrap")))
-                                        .then(
-                                                ClientCommands.literal("bat")
-                                                        .executes(ctx -> lineToggle(ctx, "bat")))
-                                        .then(
-                                                ClientCommands.literal("hegea")
-                                                        .executes(ctx -> lineToggle(ctx, "hegea")))
-                                        .then(
-                                                ClientCommands.literal("lighthouse")
-                                                        .executes(
-                                                                ctx ->
-                                                                        lineToggle(
-                                                                                ctx,
-                                                                                "lighthouse"))))
-
-                        // /wv debug — full sub-tree built by DebugCommands
-                        .then(DebugCommands.buildCommandTree())
-
-                        // /wv distribute — full sub-tree built by DistributeCommands
-                        .then(DistributeCommands.buildCommandTree())
-
-                        // /wv laurels — full sub-tree built by LaurelCommands
-                        .then(LaurelCommands.buildCommandTree())
-
-                        // /wv retro — full sub-tree built by RetroCommands
-                        .then(RetroCommands.buildCommandTree())
-
-                        // /wv extras — full sub-tree built by ExtrasCommands
-                        .then(ExtrasCommands.buildCommandTree());
-
         LiteralArgumentBuilder<FabricClientCommandSource> wv = ClientCommands.literal(WV);
-        for (CommandNode<FabricClientCommandSource> subtree : subtrees.getArguments()) {
-            if (subtree.getName().equals(CONFIG)) {
-                wv.then(subtree);
-            } else {
-                wv.then(whileEnabled(subtree));
-            }
-        }
+        // Ungated, first and on its own: it turns vetsmod off and on, whatever else is broken.
+        Subsystem.COMMANDS.attempt(
+                () -> wv.then(guarded(configTree().build(), Subsystem.COMMANDS)));
+        Subsystem.COMMANDS.attempt(
+                () ->
+                        ownTrees()
+                                .getArguments()
+                                .forEach(tree -> wv.then(whileEnabled(tree, Subsystem.COMMANDS))));
+        mount(wv, Subsystem.DEBUG, () -> DebugCommands.buildCommandTree());
+        mount(wv, Subsystem.DISTRIBUTE, () -> DistributeCommands.buildCommandTree());
+        mount(wv, Subsystem.LAURELS, () -> LaurelCommands.buildCommandTree());
+        mount(wv, Subsystem.RETRO, () -> RetroCommands.buildCommandTree());
+        mount(wv, Subsystem.COMMANDS, () -> ExtrasCommands.buildCommandTree());
         dispatcher.register(wv);
+
+        CommandNode<FabricClientCommandSource> motd =
+                ClientCommands.literal(MOTD).executes(CommandRegistry::motd).build();
+        dispatcher.getRoot().addChild(whileEnabled(motd, Subsystem.COMMANDS).build());
+    }
+
+    /** The {@code /wv config} tree. */
+    private static LiteralArgumentBuilder<FabricClientCommandSource> configTree() {
+        return ClientCommands.literal("config")
+                .executes(ConfigCommands::configList)
+                .then(
+                        ClientCommands.argument("key", StringArgumentType.word())
+                                .suggests(ConfigCommands.SUGGEST_CONFIG_KEYS)
+                                .executes(ConfigCommands::configGet)
+                                .then(
+                                        ClientCommands.argument("value", StringArgumentType.word())
+                                                .suggests(ConfigCommands.SUGGEST_CONFIG_VALUES)
+                                                .executes(ConfigCommands::configSet)));
+    }
+
+    /** The {@code /wv} subtrees whose handlers are in this package, under a root of their own. */
+    private static LiteralArgumentBuilder<FabricClientCommandSource> ownTrees() {
+        return ClientCommands.literal(WV)
+                // /wv help
+                .then(
+                        ClientCommands.literal("help")
+                                .executes(HelpCommands::help)
+                                .then(
+                                        ClientCommands.literal("config")
+                                                .executes(HelpCommands::helpConfig))
+                                .then(
+                                        ClientCommands.literal("check")
+                                                .executes(HelpCommands::helpCheck))
+                                .then(
+                                        ClientCommands.literal("laurels")
+                                                .executes(HelpCommands::helpLaurels))
+                                .then(
+                                        ClientCommands.literal("return")
+                                                .executes(HelpCommands::helpReturn))
+                                .then(
+                                        ClientCommands.literal("staff")
+                                                .executes(HelpCommands::helpStaff))
+                                .then(
+                                        ClientCommands.literal("list")
+                                                .executes(HelpCommands::helpList))
+                                .then(
+                                        ClientCommands.literal("motd")
+                                                .executes(HelpCommands::helpMotd))
+                                .then(
+                                        ClientCommands.literal("anni")
+                                                .executes(HelpCommands::helpAnni))
+                                .then(
+                                        ClientCommands.literal("line")
+                                                .executes(HelpCommands::helpLine))
+                                .then(
+                                        ClientCommands.literal("retro")
+                                                .executes(HelpCommands::helpRetro))
+                                .then(
+                                        ClientCommands.literal("debug")
+                                                .executes(HelpCommands::helpDebug)
+                                                .then(
+                                                        ClientCommands.literal("set")
+                                                                .executes(
+                                                                        HelpCommands::helpDebugSet))
+                                                .then(
+                                                        ClientCommands.literal("trigger")
+                                                                .executes(
+                                                                        HelpCommands
+                                                                                ::helpDebugTrigger))))
+
+                // /wv check <playerName>
+                .then(
+                        ClientCommands.literal("check")
+                                .requires(src -> GuildStateManager.isConfirmedStaff())
+                                .then(
+                                        ClientCommands.argument(
+                                                        "playerName", StringArgumentType.string())
+                                                .executes(CommandRegistry::check)))
+
+                // /wv invite-force <playerName>: InviteGate's [Invite anyway]
+                // button runs it, and staff may type it.
+                .then(
+                        ClientCommands.literal("invite-force")
+                                .requires(src -> GuildStateManager.isConfirmedStaff())
+                                .then(
+                                        ClientCommands.argument(
+                                                        "playerName", StringArgumentType.string())
+                                                .executes(CommandRegistry::inviteForce)))
+
+                // /wv return
+                .then(ClientCommands.literal("return").executes(CommandRegistry::returnInfo))
+
+                // /wv list, /wv list world|xp|graids
+                .then(
+                        ClientCommands.literal("list")
+                                .executes(CommandRegistry::list)
+                                .then(
+                                        ClientCommands.literal("world")
+                                                .executes(CommandRegistry::listWorld))
+                                .then(
+                                        ClientCommands.literal("xp")
+                                                .executes(
+                                                        ctx ->
+                                                                listLeaderboard(
+                                                                        ctx, LaurelMetric.XP)))
+                                .then(
+                                        ClientCommands.literal("graids")
+                                                .executes(
+                                                        ctx ->
+                                                                listLeaderboard(
+                                                                        ctx, LaurelMetric.GRAIDS))))
+
+                // /wv staff
+                .then(ClientCommands.literal("staff").executes(CommandRegistry::staff))
+
+                // /wv motd
+                .then(ClientCommands.literal("motd").executes(CommandRegistry::motd))
+
+                // /wv anni
+                .then(
+                        ClientCommands.literal("anni")
+                                .executes(CommandRegistry::anni)
+                                .then(
+                                        ClientCommands.literal("silent")
+                                                .executes(ctx -> anniMode(ctx, AnniMode.SILENT)))
+                                .then(
+                                        ClientCommands.literal("passive")
+                                                .executes(ctx -> anniMode(ctx, AnniMode.PASSIVE)))
+                                .then(
+                                        ClientCommands.literal("aggressive")
+                                                .executes(
+                                                        ctx -> anniMode(ctx, AnniMode.AGGRESSIVE)))
+                                .then(
+                                        ClientCommands.literal("rsvp")
+                                                .then(
+                                                        ClientCommands.literal("hard")
+                                                                .executes(AnniRsvpCommand::hard))
+                                                .then(
+                                                        ClientCommands.literal("soft")
+                                                                .executes(AnniRsvpCommand::soft))
+                                                .then(
+                                                        ClientCommands.literal("revoke")
+                                                                .executes(
+                                                                        AnniRsvpCommand::revoke))))
+                // The scrollspot command is under /wv debug tree anni, since only a few
+                // staff hosts use it.
+
+                // /wv line church|scrap|bat|hegea|lighthouse
+                .then(
+                        ClientCommands.literal("line")
+                                .then(
+                                        ClientCommands.literal("church")
+                                                .executes(ctx -> lineToggle(ctx, "church")))
+                                .then(
+                                        ClientCommands.literal("scrap")
+                                                .executes(ctx -> lineToggle(ctx, "scrap")))
+                                .then(
+                                        ClientCommands.literal("bat")
+                                                .executes(ctx -> lineToggle(ctx, "bat")))
+                                .then(
+                                        ClientCommands.literal("hegea")
+                                                .executes(ctx -> lineToggle(ctx, "hegea")))
+                                .then(
+                                        ClientCommands.literal("lighthouse")
+                                                .executes(ctx -> lineToggle(ctx, "lighthouse"))));
     }
 
     /**
-     * A copy of {@code node}, children and all, that a turned-off vetsmod refuses on top of its
-     * own gate. The tree has no redirects, so the copy is exact.
+     * Adds a subtree that another class builds, or none if that fails, which leaves the others as
+     * they are.
+     *
+     * @param build builds the subtree; a lambda, as {@link Subsystem} says
      */
+    private static void mount(
+            LiteralArgumentBuilder<FabricClientCommandSource> wv,
+            Subsystem part,
+            Supplier<LiteralArgumentBuilder<FabricClientCommandSource>> build) {
+        part.attempt(() -> wv.then(whileEnabled(build.get().build(), part)));
+    }
+
+    /** A {@link #guarded} copy of {@code node} that a vetsmod which is turned off, or has stopped
+     *  ({@link Subsystem#CORE}), refuses on top of its own gate. */
     private static ArgumentBuilder<FabricClientCommandSource, ?> whileEnabled(
-            CommandNode<FabricClientCommandSource> node) {
-        Predicate<FabricClientCommandSource> own = node.getRequirement();
+            CommandNode<FabricClientCommandSource> node, Subsystem part) {
+        ArgumentBuilder<FabricClientCommandSource, ?> copy = guarded(node, part);
+        Predicate<FabricClientCommandSource> own = copy.getRequirement();
+        return copy.requires(
+                src -> VetsmodSwitch.isEnabled() && Subsystem.CORE.isOn() && own.test(src));
+    }
+
+    /**
+     * A copy of {@code node}, children and all, whose gates, suggestions and commands cannot crash
+     * the game when the Wynntils they need is gone: such a gate fails, such suggestions are empty,
+     * and such a command answers with a red line. The tree has no redirects, so the copy is
+     * otherwise exact.
+     */
+    // Package-private for unit tests. See CommandRegistryTest.
+    static ArgumentBuilder<FabricClientCommandSource, ?> guarded(
+            CommandNode<FabricClientCommandSource> node, Subsystem part) {
         ArgumentBuilder<FabricClientCommandSource, ?> copy =
-                node.createBuilder().requires(src -> VetsmodSwitch.isEnabled() && own.test(src));
-        node.getChildren().forEach(copy::then);
+                node instanceof ArgumentCommandNode<FabricClientCommandSource, ?> argument
+                        ? argument.createBuilder()
+                                .suggests(guarded(argument.getCustomSuggestions(), part))
+                        : node.createBuilder();
+        Predicate<FabricClientCommandSource> gate = node.getRequirement();
+        copy.requires(src -> part.attempt(() -> gate.test(src), false));
+        Command<FabricClientCommandSource> command = node.getCommand();
+        if (command != null) copy.executes(ctx -> run(command, part, ctx));
+        node.getChildren().forEach(child -> copy.then(guarded(child, part)));
         return copy;
+    }
+
+    /** {@code suggest}, or {@code null} for none, as Brigadier has it. */
+    private static SuggestionProvider<FabricClientCommandSource> guarded(
+            SuggestionProvider<FabricClientCommandSource> suggest, Subsystem part) {
+        if (suggest == null) return null;
+        return (ctx, builder) -> {
+            try {
+                return suggest.getSuggestions(ctx, builder);
+            } catch (LinkageError e) {
+                part.report(e);
+                return Suggestions.empty();
+            }
+        };
+    }
+
+    /** Runs {@code command}, or refuses it. Fabric itself answers for an ordinary exception. */
+    private static int run(
+            Command<FabricClientCommandSource> command,
+            Subsystem part,
+            CommandContext<FabricClientCommandSource> ctx)
+            throws CommandSyntaxException {
+        // Its steps wait for Wynntils events that it may no longer hear.
+        if (part == Subsystem.DISTRIBUTE && !part.isOn()) {
+            return refuse(ctx, SubsystemNotice.offUntilUpdated(part));
+        }
+        try {
+            return command.run(ctx);
+        } catch (LinkageError e) {
+            part.report(e);
+            return refuse(
+                    ctx,
+                    "That needs something this version of Wynntils no longer has. Update vetsmod as"
+                            + " soon as a newer version is out.");
+        }
+    }
+
+    /** Answers {@code why} in red, through nothing of Wynntils', which may be what broke. */
+    private static int refuse(CommandContext<FabricClientCommandSource> ctx, String why) {
+        ctx.getSource().sendError(Component.literal(why));
+        return 0;
     }
 
     // ── Command handlers ────────────────────────────────────────────────
@@ -497,6 +534,12 @@ public final class CommandRegistry {
 
     private static int anniMode(CommandContext<FabricClientCommandSource> ctx, AnniMode target) {
         AnniModeManager.transitionTo(target, AnniModeManager.Source.USER_COMMAND);
+        if (target == AnniMode.AGGRESSIVE && !Subsystem.ANNI_AGGRESSIVE.isOn()) {
+            refuse(
+                    ctx,
+                    SubsystemNotice.offUntilUpdated(Subsystem.ANNI_AGGRESSIVE)
+                            + " Until then it does only what passive does.");
+        }
         return 1;
     }
 
@@ -506,6 +549,9 @@ public final class CommandRegistry {
                     Component.literal("/wv line is restricted to vets members.")
                             .withStyle(ChatFormatting.RED));
             return 0;
+        }
+        if (!Subsystem.TERRITORY_LINES.isOn()) {
+            return refuse(ctx, SubsystemNotice.offUntilUpdated(Subsystem.TERRITORY_LINES));
         }
         TerritoryLineManager.toggle(alias);
         return 1;

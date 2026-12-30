@@ -25,7 +25,7 @@ arguments and what `<count>` means for each target. Two gates read different sig
 
 | Gate | Predicate | Confirmed source | Wynntils fallback |
 |---|---|---|---|
-| Visibility (`.requires`) | `GuildStateManager.isStaffOfAnyGuild()` | `isConfirmedStaff()`, a boolean | `Models.Guild.getGuildRank()` ordinal ≥ `CAPTAIN` |
+| Visibility (`.requires`) | `GuildStateManager.isStaffOfAnyGuild()` | `isConfirmedStaff()`, a boolean | `GuildStateManager.selfStaffRank()`, the rank Wynntils has, from captain up |
 | Execution (`DistributeCommands.ensureChief`) | `GuildStateManager.isChiefOfAnyGuild()` | `confirmedStaffRank()`, a string matched against `"chief"`/`"owner"` | rank is `CHIEF` or `OWNER` |
 
 So a strategist sees the command and gets a red line on running it. A Returners captain sees it only

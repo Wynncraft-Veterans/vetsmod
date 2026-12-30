@@ -11,6 +11,7 @@ import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Puts a legacy item's rewritten tooltip in Wynntils' item screenshot. Wynntils takes the
@@ -35,7 +36,9 @@ public class LegacyScreenshotMixin {
             Operation<Void> original) {
         LegacyItemHandler.RewrittenTooltip rewritten = null;
         if (ServerConnectionListener.enabledOnWynncraft()) {
-            rewritten = LegacyItemHandler.rewriteTooltip(lines, border);
+            rewritten =
+                    Subsystem.LEGACY_TOOLTIPS.call(
+                            () -> LegacyItemHandler.rewriteTooltip(lines, border), null);
         }
         if (rewritten == null) {
             original.call(screen, hoveredSlot, lines, border);

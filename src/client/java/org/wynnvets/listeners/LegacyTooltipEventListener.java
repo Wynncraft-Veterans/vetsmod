@@ -8,6 +8,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 
 /**
@@ -47,7 +48,7 @@ public final class LegacyTooltipEventListener {
 
     @SubscribeEvent(priority = EventPriority.NORMAL)
     public void onItemTooltipExtract(ItemTooltipExtractEvent event) {
-        recordHovered(event.getItemStack());
+        Subsystem.LEGACY_TOOLTIPS.run(() -> recordHovered(event.getItemStack()));
     }
 
     private static void recordHovered(ItemStack stack) {
@@ -64,7 +65,7 @@ public final class LegacyTooltipEventListener {
 
         @SubscribeEvent(priority = EventPriority.NORMAL)
         public void onItemTooltipRender(ItemTooltipRenderEvent event) {
-            recordHovered(event.getItemStack());
+            Subsystem.LEGACY_TOOLTIPS.run(() -> recordHovered(event.getItemStack()));
         }
     }
     // END PATCH(wynntils-beta7-compat)

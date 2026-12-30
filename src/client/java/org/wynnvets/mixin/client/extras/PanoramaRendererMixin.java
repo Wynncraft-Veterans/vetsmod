@@ -2,7 +2,7 @@ package org.wynnvets.mixin.client.extras;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.wynntils.utils.mc.McUtils;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.CubeMap;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,6 +33,7 @@ public abstract class PanoramaRendererMixin {
                             target = "Lnet/minecraft/client/renderer/CubeMap;render(FF)V"))
     private void vetsmod$extrasPanorama(
             CubeMap cubeMap, float pitch, float yaw, Operation<Void> original) {
-        ExtrasPanorama.draw(McUtils.mc(), cubeMap, drawn -> original.call(drawn, pitch, yaw));
+        ExtrasPanorama.draw(
+                Minecraft.getInstance(), cubeMap, drawn -> original.call(drawn, pitch, yaw));
     }
 }

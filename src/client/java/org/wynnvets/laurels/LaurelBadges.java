@@ -1,21 +1,24 @@
 package org.wynnvets.laurels;
 
+import com.wynntils.features.players.CustomNametagRendererFeature;
 import com.wynntils.services.leaderboard.type.LeaderboardBadge;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.resources.Identifier;
 import org.wynnvets.fetcher.polling.LaurelPoller;
 import org.wynnvets.guild.GuildStateManager;
-import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Turns the vets laurels into Wynntils {@link LeaderboardBadge}s and tells the draw hook how to
  * read them back. The only class that touches Wynntils' badge types, and the one place the
  * encoding below is written; {@link org.wynnvets.mixin.client.LaurelBarMixin LaurelBarMixin} is
- * its only caller.
+ * its only caller, but for the startup check ({@link #checkHooked()}).
  *
  * <p><b>The encoding.</b> A {@code LeaderboardBadge} is a bare {@code (uOffset, vOffset)} into
  * Wynntils' own sheet and carries no texture. Ours are marked by a negative {@code uOffset},
@@ -33,10 +36,10 @@ import org.wynnvets.logging.VetsLogger;
  * <p><b>The half-applied guard.</b> The mixin has two hooks, and if only the list hook applies,
  * our badges reach Wynntils' own draw call with negative offsets and render as garbage. Every
  * list that carries one of ours sets {@code awaitingDraw}; the draw hook clears it through
- * {@link #onBadgeDrawn()}. Finding it still set on the next list means the draw hook never ran,
- * so the laurels switch themselves off for the session and the list hook hands Wynntils' list
- * back untouched. A {@link LinkageError} while building the lookup, which is a Wynntils change
- * to {@code LeaderboardBadge}, switches them off the same way.</p>
+ * {@link #onBadgeDrawn(float)}. Finding it still set on the next list means the draw hook never
+ * ran, so {@link Subsystem#LAURELS} goes off and the list hook hands Wynntils' list back untouched.
+ * A {@link LinkageError} while building the lookup, which is a Wynntils change to
+ * {@code LeaderboardBadge}, switches it off the same way.</p>
  */
 public final class LaurelBadges {
     /** Our sheet, 4 columns by 3 rows of {@code LeaderboardBadge.WIDTH} by {@code HEIGHT}. */
@@ -49,10 +52,16 @@ public final class LaurelBadges {
     /** The sheet's height in pixels. */
     public static final int TEXTURE_HEIGHT = 54;
 
+    // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
+    // keep submitBadges alone.
+    /** The methods the mixin hooks, of which a Wynntils has one. */
+    private static final Set<String> HOOKED = Set.of("submitBadges", "drawBadges");
+
+    // END PATCH(wynntils-beta7-compat)
+
     private static LaurelStandings builtFrom;
     private static Map<UUID, List<LeaderboardBadge>> badges = Map.of();
     private static boolean awaitingDraw;
-    private static boolean disabled;
 
     private LaurelBadges() {}
 
@@ -67,11 +76,13 @@ public final class LaurelBadges {
      *     theirs then ours otherwise
      */
     public static List<LeaderboardBadge> withLaurels(List<LeaderboardBadge> wynntils, UUID uuid) {
-        if (disabled || uuid == null || !viewerMaySee()) {
+        if (!Subsystem.LAURELS.isOn() || uuid == null || !viewerMaySee()) {
             return wynntils;
         }
         if (awaitingDraw) {
-            disable("the draw hook never ran after the badge list hook");
+            Subsystem.LAURELS.fail(
+                    new IncompatibleClassChangeError(
+                            "The draw hook never ran after the badge list hook"));
             return wynntils;
         }
         LaurelStandings standings = LaurelPoller.standings();
@@ -102,9 +113,28 @@ public final class LaurelBadges {
         return GuildStateManager.isUnlocked() || GuildStateManager.isAuthTierMember();
     }
 
-    /** Called by the draw hook before every badge Wynntils draws, ours or theirs. */
-    public static void onBadgeDrawn() {
+    /**
+     * Called by the draw hook before every badge Wynntils draws, ours or theirs.
+     *
+     * @param uOffset the offset Wynntils passes to its draw call
+     * @return whether the badge is one of ours, as {@link #isLaurel(float)} tells
+     */
+    public static boolean onBadgeDrawn(float uOffset) {
         awaitingDraw = false;
+        return isLaurel(uOffset);
+    }
+
+    /**
+     * Fails if Wynntils has none of the methods the mixin hooks. The mixin passes over a missing
+     * one in silence, so nothing else would notice that there are no laurels.
+     *
+     * @throws NoSuchMethodError if it has none
+     */
+    public static void checkHooked() {
+        for (Method method : CustomNametagRendererFeature.class.getDeclaredMethods()) {
+            if (HOOKED.contains(method.getName())) return;
+        }
+        throw new NoSuchMethodError("CustomNametagRendererFeature has none of " + HOOKED);
     }
 
     /**
@@ -113,7 +143,7 @@ public final class LaurelBadges {
      * @param uOffset the offset Wynntils passes to its draw call
      * @return {@code true} for a negative offset, which Wynntils never produces
      */
-    public static boolean isLaurel(float uOffset) {
+    private static boolean isLaurel(float uOffset) {
         return uOffset < 0;
     }
 
@@ -145,7 +175,7 @@ public final class LaurelBadges {
             builtFrom = standings;
             return true;
         } catch (LinkageError e) {
-            disable("Wynntils' LeaderboardBadge changed: " + e);
+            Subsystem.LAURELS.fail(e);
             return false;
         }
     }
@@ -153,10 +183,5 @@ public final class LaurelBadges {
     private static LeaderboardBadge toBadge(Laurel laurel) {
         return new LeaderboardBadge(
                 -(1 + laurel.metric().column()), laurel.row() * LeaderboardBadge.HEIGHT);
-    }
-
-    private static void disable(String reason) {
-        disabled = true;
-        VetsLogger.warn("Vets laurels are switched off for this session: {}", reason);
     }
 }

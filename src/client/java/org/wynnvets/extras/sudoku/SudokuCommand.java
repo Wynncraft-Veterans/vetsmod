@@ -10,6 +10,8 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.wynnvets.chat.ChatUtils;
+import org.wynnvets.subsystem.Subsystem;
+import org.wynnvets.subsystem.SubsystemNotice;
 import org.wynnvets.util.TickDelays;
 
 /**
@@ -32,6 +34,12 @@ public final class SudokuCommand {
     }
 
     private static int run(CommandContext<FabricClientCommandSource> ctx) {
+        if (!Subsystem.SUDOKU.isOn()) {
+            ctx.getSource()
+                    .sendError(
+                            Component.literal(SubsystemNotice.offUntilUpdated(Subsystem.SUDOKU)));
+            return 0;
+        }
         SudokuBoard stored = SudokuClient.loadProgress();
         if (stored != null && SudokuClient.sendState() == SudokuClient.SendState.READY) {
             SudokuClient.submitUnsent(stored, SudokuCommand::fetchAndOpen);
@@ -46,7 +54,9 @@ public final class SudokuCommand {
                 .thenAccept(
                         puzzle ->
                                 TickDelays.runAfter(
-                                        OPEN_DELAY_MS, "sudoku open", () -> open(puzzle)));
+                                        OPEN_DELAY_MS,
+                                        "sudoku open",
+                                        () -> Subsystem.SUDOKU.run(() -> open(puzzle))));
     }
 
     /**

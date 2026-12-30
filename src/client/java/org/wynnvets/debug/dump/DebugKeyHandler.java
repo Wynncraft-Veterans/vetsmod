@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.wynnvets.chat.ChatUtils;
@@ -11,6 +12,7 @@ import org.wynnvets.config.VetsConfig;
 import org.wynnvets.debug.DebugConfigManager;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Polls the numpad {@code +} key each client tick and, when
@@ -45,58 +47,60 @@ public final class DebugKeyHandler {
         registered = true;
 
         ClientTickEvents.END_CLIENT_TICK.register(
-                client -> {
-                    if (!ServerConnectionListener.enabledOnWynncraft()
-                            || !VetsConfig.get(DebugConfigManager.ITEM_DUMP)) {
-                        itemDumpKeyWasDown = false;
-                        suppressUntilKeyRelease = false;
-                        return;
-                    }
+                client -> Subsystem.DEBUG.run(() -> tick(client)));
+    }
 
-                    if (client == null || client.getWindow() == null) {
-                        itemDumpKeyWasDown = false;
-                        suppressUntilKeyRelease = true;
-                        return;
-                    }
+    private static void tick(Minecraft client) {
+        if (!ServerConnectionListener.enabledOnWynncraft()
+                || !VetsConfig.get(DebugConfigManager.ITEM_DUMP)) {
+            itemDumpKeyWasDown = false;
+            suppressUntilKeyRelease = false;
+            return;
+        }
 
-                    Window window = client.getWindow();
-                    if (window.handle() == 0L) {
-                        itemDumpKeyWasDown = false;
-                        suppressUntilKeyRelease = true;
-                        return;
-                    }
+        if (client == null || client.getWindow() == null) {
+            itemDumpKeyWasDown = false;
+            suppressUntilKeyRelease = true;
+            return;
+        }
 
-                    if (!window.isFocused()) {
-                        itemDumpKeyWasDown = false;
-                        suppressUntilKeyRelease = true;
-                        return;
-                    }
+        Window window = client.getWindow();
+        if (window.handle() == 0L) {
+            itemDumpKeyWasDown = false;
+            suppressUntilKeyRelease = true;
+            return;
+        }
 
-                    boolean isDown = InputConstants.isKeyDown(InputConstants.KEY_ADD);
+        if (!window.isFocused()) {
+            itemDumpKeyWasDown = false;
+            suppressUntilKeyRelease = true;
+            return;
+        }
 
-                    if (suppressUntilKeyRelease) {
-                        if (!isDown) {
-                            suppressUntilKeyRelease = false;
-                        }
-                        itemDumpKeyWasDown = isDown;
-                        return;
-                    }
+        boolean isDown = InputConstants.isKeyDown(InputConstants.KEY_ADD);
 
-                    if (isDown && !itemDumpKeyWasDown && isShiftDown()) {
-                        ContainerDumpHandler.dump();
-                    } else if (isDown && !itemDumpKeyWasDown) {
-                        ItemStack hovered = LegacyItemHandler.currentItemStack;
-                        if (hovered != null && !hovered.isEmpty()) {
-                            ItemDumpHandler.dump(hovered);
-                        } else {
-                            ChatUtils.sendLocalMessage(
-                                    Component.literal(
-                                                    "No item under cursor. Hover over an item in an inventory.")
-                                            .withStyle(ChatFormatting.YELLOW));
-                        }
-                    }
-                    itemDumpKeyWasDown = isDown;
-                });
+        if (suppressUntilKeyRelease) {
+            if (!isDown) {
+                suppressUntilKeyRelease = false;
+            }
+            itemDumpKeyWasDown = isDown;
+            return;
+        }
+
+        if (isDown && !itemDumpKeyWasDown && isShiftDown()) {
+            ContainerDumpHandler.dump();
+        } else if (isDown && !itemDumpKeyWasDown) {
+            ItemStack hovered = LegacyItemHandler.currentItemStack;
+            if (hovered != null && !hovered.isEmpty()) {
+                ItemDumpHandler.dump(hovered);
+            } else {
+                ChatUtils.sendLocalMessage(
+                        Component.literal(
+                                        "No item under cursor. Hover over an item in an inventory.")
+                                .withStyle(ChatFormatting.YELLOW));
+            }
+        }
+        itemDumpKeyWasDown = isDown;
     }
 
     private static boolean isShiftDown() {

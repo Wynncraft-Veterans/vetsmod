@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Sends a {@code /v} line as one {@code /msg} to each online staff member, on
@@ -181,7 +182,7 @@ public final class MessageFanoutDispatcher {
         CountDownLatch submitted = new CountDownLatch(1);
         String recipientLower = recipient.toLowerCase(Locale.ROOT);
 
-        minecraft.execute(
+        Runnable send =
                 () -> {
                     try {
                         LocalPlayer player = minecraft.player;
@@ -209,7 +210,8 @@ public final class MessageFanoutDispatcher {
                     } finally {
                         submitted.countDown();
                     }
-                });
+                };
+        minecraft.execute(() -> Subsystem.CHAT.attempt(send));
 
         try {
             if (!submitted.await(2, TimeUnit.SECONDS)) {

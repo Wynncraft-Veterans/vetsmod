@@ -25,6 +25,7 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.aggressive.AnniAggressiveTicker;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Wynntils map data provider for the party's scroll spot: a world marker and a map icon.
@@ -32,13 +33,19 @@ import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
  * <p>A provider of our own rather than Wynntils' user markers, so the player's {@code /compass}
  * waypoint stays theirs and both show at once.</p>
  *
- * <p>The spot is the snapshot's {@code board.party.scroll_spot}, or {@code 345 45 -1315} while the
- * party's host hasn't pinned one. Outside a party there is no marker.</p>
+ * <p>The spot is the snapshot's {@code board.party.scroll_spot}, or
+ * {@link AnniSnapshot.ScrollSpot#DEFAULT} while the party's host hasn't pinned one. Outside a party
+ * there is no marker.</p>
  *
  * <p>Shown while {@link AnniAggressiveTicker#isAggressiveActive()} holds and
  * {@link VetsConfigKeys#VETS_ANNI_SCROLL_WAYPOINT} is on ({@link #isShown()}).
  * {@link #register()} touches {@link Services}, so it must wait for {@code CLIENT_STARTED}; see
  * {@code .claude/project_wynntils.md}, "Init order between vetsmod and Wynntils".</p>
+ *
+ * <p>This class cannot even load without the Wynntils types it extends and implements, so nothing
+ * that must work without the marker may name it. What it gives Wynntils goes through
+ * {@link Subsystem#ANNI_AGGRESSIVE}: a failure in there would make Wynntils switch off its own
+ * world markers and minimap overlay.</p>
  */
 public final class ScrollSpotMarkerProvider extends BuiltInProvider {
 
@@ -46,9 +53,6 @@ public final class ScrollSpotMarkerProvider extends BuiltInProvider {
 
     /** Names the provider, the category, the marker and its icon, each in a list of its own. */
     private static final String ID = "vetsmod-scroll-spot";
-
-    /** The default spot, for a party whose host hasn't pinned one. */
-    public static final Location DEFAULT_SPOT = new Location(345, 45, -1315);
 
     private static final ScrollSpotMarkerProvider INSTANCE = new ScrollSpotMarkerProvider();
     private static volatile boolean wynntilsRegistered = false;
@@ -69,7 +73,8 @@ public final class ScrollSpotMarkerProvider extends BuiltInProvider {
         wynntilsRegistered = true;
         // Toggleable: no other provider depends on it.
         Services.MapData.registerBuiltInProvider(INSTANCE, "vetsmod", true);
-        AnniSnapshotCache.addListener(INSTANCE::onSnapshot);
+        AnniSnapshotCache.addListener(
+                snapshot -> Subsystem.ANNI_AGGRESSIVE.run(() -> INSTANCE.onSnapshot(snapshot)));
         // Show a marker now if a snapshot is already cached.
         INSTANCE.onSnapshot(AnniSnapshotCache.latest());
         VetsLogger.debug("ScrollSpotMarkerProvider registered with Wynntils");
@@ -98,7 +103,8 @@ public final class ScrollSpotMarkerProvider extends BuiltInProvider {
         if (board == null || board.party() == null) return null;
         AnniSnapshot.ScrollSpot spot = board.party().scrollSpot();
         // In a party, but the host may not have pinned a spot.
-        return spot == null ? DEFAULT_SPOT : new Location(spot.x(), spot.y(), spot.z());
+        if (spot == null) spot = AnniSnapshot.ScrollSpot.DEFAULT;
+        return new Location(spot.x(), spot.y(), spot.z());
     }
 
     private static boolean isShown() {
@@ -126,20 +132,26 @@ public final class ScrollSpotMarkerProvider extends BuiltInProvider {
     /** The marker, while there is a spot and it is shown. Wynntils asks every frame. */
     @Override
     public Stream<MapFeature> getFeatures() {
-        Location spot = current.get();
-        return reuseFeatures(
-                spot != null && isShown() ? Stream.of(spot) : Stream.empty(),
-                ScrollSpotMarkerProvider::markerAt);
+        return Subsystem.ANNI_AGGRESSIVE.call(
+                () -> {
+                    Location spot = current.get();
+                    return reuseFeatures(
+                            spot != null && isShown() ? Stream.of(spot) : Stream.empty(),
+                            ScrollSpotMarkerProvider::markerAt);
+                },
+                Stream.empty());
     }
 
     @Override
     public Stream<MapCategory> getCategories() {
-        return Stream.of(new MapCategoryImpl(ID, MARKER_NAME, null));
+        return Subsystem.ANNI_AGGRESSIVE.call(
+                () -> Stream.of(new MapCategoryImpl(ID, MARKER_NAME, null)), Stream.empty());
     }
 
     @Override
     public Stream<MapIcon> getIcons() {
-        return Stream.of(ScrollSpotIcon.INSTANCE);
+        return Subsystem.ANNI_AGGRESSIVE.call(
+                () -> Stream.of(ScrollSpotIcon.INSTANCE), Stream.empty());
     }
 
     /** Nothing to reload: the spot comes from the snapshots. */
@@ -172,9 +184,14 @@ public final class ScrollSpotMarkerProvider extends BuiltInProvider {
     }
 
     /** {@link Texture#MAP}, the 14x14 map icon, which Wynntils' own map icons don't include.
-     *  ({@code MAP_ICON} is the 21x38 content-book tab.) */
+     *  ({@code MAP_ICON} is the 21x38 content-book tab.) Read once, here, so that a texture that
+     *  is gone fails inside {@link #getIcons()}'s guard. */
     private enum ScrollSpotIcon implements MapIcon {
         INSTANCE;
+
+        private final Identifier identifier = Texture.MAP.identifier();
+        private final int width = Texture.MAP.width();
+        private final int height = Texture.MAP.height();
 
         @Override
         public String getIconId() {
@@ -183,17 +200,17 @@ public final class ScrollSpotMarkerProvider extends BuiltInProvider {
 
         @Override
         public Identifier getIdentifier() {
-            return Texture.MAP.identifier();
+            return identifier;
         }
 
         @Override
         public int getWidth() {
-            return Texture.MAP.width();
+            return width;
         }
 
         @Override
         public int getHeight() {
-            return Texture.MAP.height();
+            return height;
         }
     }
 }

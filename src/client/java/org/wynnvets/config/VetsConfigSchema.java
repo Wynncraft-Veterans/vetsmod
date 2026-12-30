@@ -81,7 +81,7 @@ public final class VetsConfigSchema {
 
     /** Valid sprite names for {@link VetsConfigKeys#LEGACY_ITEM_FOREGROUND_SPRITE}, matching
      *  the Wynntils {@code HighlightTexture} enum order (parallel to
-     *  {@link LegacyItemStyle#FOREGROUND_TEXTURES}). */
+     *  {@link org.wynnvets.items.LegacyHighlightSprite LegacyHighlightSprite}'s textures). */
     public static final String[] VALID_SPRITES = {
         "wynn",
         "tag",

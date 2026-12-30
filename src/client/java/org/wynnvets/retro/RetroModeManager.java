@@ -18,6 +18,7 @@ import org.wynnvets.retro.manifest.RetroManifest;
 import org.wynnvets.retro.manifest.RetroPart;
 import org.wynnvets.retro.pack.OldClientFetch;
 import org.wynnvets.retro.pack.RetroPackInjector;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * The retro mode's state: whether the player turned it on, whether the retro pack is drawn right
@@ -92,10 +93,13 @@ public final class RetroModeManager {
 
     /**
      * Whether the next reload gets a retro pack: on, not stopped for the session, and vetsmod
-     * turned on ({@link VetsmodSwitch}).
+     * turned on ({@link VetsmodSwitch}) and working ({@link Subsystem#CORE}).
      */
     public static boolean isActive() {
-        return isEnabled() && latchReason == null && VetsmodSwitch.isEnabled();
+        return isEnabled()
+                && latchReason() == null
+                && VetsmodSwitch.isEnabled()
+                && Subsystem.CORE.isOn();
     }
 
     /**
@@ -182,7 +186,8 @@ public final class RetroModeManager {
 
     /** Why retro stopped for the session, or {@code null} while it has not. */
     public static String latchReason() {
-        return latchReason;
+        if (latchReason != null || Subsystem.RETRO.isOn()) return latchReason;
+        return "part of it no longer works";
     }
 
     /** The latest generation's report, or {@code null} before the first this session. */
@@ -234,7 +239,7 @@ public final class RetroModeManager {
             Minecraft mc = McUtils.mc();
             mc.execute(mc::reloadResourcePacks);
         }
-        return enableOutcome(isEnabled(), latchReason != null, fetching, reload, wynncraft);
+        return enableOutcome(isEnabled(), latchReason() != null, fetching, reload, wynncraft);
     }
 
     /**
@@ -284,7 +289,7 @@ public final class RetroModeManager {
                 partsOutcome(
                         changed,
                         isEnabled(),
-                        latchReason != null,
+                        latchReason() != null,
                         RetroPackInjector.isRetroLoaded(),
                         RetroPackInjector.isWynncraftLoaded());
         if (outcome == Outcome.RELOADING) {
@@ -417,7 +422,9 @@ public final class RetroModeManager {
      * Stops retro for the rest of the session. The first call logs a warning with the cause, hands
      * the putting back of retro's Wynntils settings to the render thread and tells the player in
      * chat; later calls keep the first reason and only log at debug. Safe from any thread: the chat
-     * line is handed to the render thread too, and dropped when there is no player yet.
+     * line is handed to the render thread too, and dropped when there is no player yet. A
+     * {@link LinkageError}, which means a Wynntils this vetsmod does not know, switches
+     * {@link Subsystem#RETRO} off instead, which tells the player.
      *
      * @param reason why, as a clause such as {@code "the retro pack failed to build"}
      * @param cause the failure
@@ -432,6 +439,11 @@ public final class RetroModeManager {
         }
         VetsLogger.warn("Retro textures stopped until the game restarts: {}", reason, cause);
         restoreWynntilsSettings();
+        if (cause instanceof LinkageError) {
+            // Told with whatever else this Wynntils broke, and kept until there is a player.
+            Subsystem.RETRO.fail(cause);
+            return;
+        }
         ChatUtils.sendLocalMessage(
                 Component.literal(
                                 "Retro textures stopped until the game restarts: "

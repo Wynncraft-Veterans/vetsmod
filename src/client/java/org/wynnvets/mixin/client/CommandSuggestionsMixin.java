@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.queue.QueueStateManager;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Suppresses Brigadier's command-error visuals while the player is in the
@@ -32,7 +33,8 @@ public class CommandSuggestionsMixin {
             cancellable = true)
     private void vetsmod$suppressQueueUsageErrors(
             GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
-        if (ServerConnectionListener.enabledOnWynncraft() && QueueStateManager.isInQueue()) {
+        if (ServerConnectionListener.enabledOnWynncraft()
+                && Subsystem.QUEUE.call(() -> QueueStateManager.isInQueue(), false)) {
             ci.cancel();
         }
     }
@@ -50,7 +52,8 @@ public class CommandSuggestionsMixin {
             cancellable = true)
     private void vetsmod$suppressQueueInputFormatting(
             String string, int i, CallbackInfoReturnable<FormattedCharSequence> cir) {
-        if (ServerConnectionListener.enabledOnWynncraft() && QueueStateManager.isInQueue()) {
+        if (ServerConnectionListener.enabledOnWynncraft()
+                && Subsystem.QUEUE.call(() -> QueueStateManager.isInQueue(), false)) {
             cir.setReturnValue(null);
         }
     }

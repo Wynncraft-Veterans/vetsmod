@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.bossbar.VetsBossBarManager;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Hides every boss bar but vetsmod's own while {@link VetsBossBarManager#isActive()}.
@@ -37,11 +38,14 @@ public abstract class BossHealthOverlayMixin {
             at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private Collection<LerpingBossEvent> vetsmod$filterRenderToOurs(
             Map<UUID, LerpingBossEvent> events) {
-        if (!ServerConnectionListener.enabledOnWynncraft() || !VetsBossBarManager.isActive()) {
-            return events.values();
-        }
-        LerpingBossEvent ours = events.get(VetsBossBarManager.barUuid());
-        if (ours == null) return Collections.emptyList();
-        return Collections.singletonList(ours);
+        if (!ServerConnectionListener.enabledOnWynncraft()) return events.values();
+        return Subsystem.ANNI_BOSS_BAR.call(
+                () -> {
+                    if (!VetsBossBarManager.isActive()) return events.values();
+                    LerpingBossEvent ours = events.get(VetsBossBarManager.barUuid());
+                    if (ours == null) return Collections.emptyList();
+                    return Collections.singletonList(ours);
+                },
+                events.values());
     }
 }

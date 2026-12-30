@@ -10,6 +10,7 @@ import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.mode.AnniModeManager;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * The player's vetsmod key and what the server said about it on this connection.
@@ -182,7 +183,7 @@ final class UnlockManager {
         keyRejectedByAuthAck = false;
         quietReauth = false;
         VetsLogger.info("Auth verified by server: tier={}", currentTier);
-        McUtils.mc().execute(UnlockManager::showAuthSuccess);
+        McUtils.mc().execute(() -> Subsystem.CORE.run(() -> showAuthSuccess()));
     }
 
     /** The client-thread half of {@link #onAuthSuccess}. An ack that lands before there is a player
@@ -226,7 +227,13 @@ final class UnlockManager {
         currentTier = "";
         authVerifiedThisSession = false;
         // Queued only after the tier is cleared, which it reads.
-        McUtils.mc().execute(() -> GuildStateManager.reconcileRegistration(false, "auth"));
+        McUtils.mc()
+                .execute(
+                        () ->
+                                Subsystem.CORE.run(
+                                        () ->
+                                                GuildStateManager.reconcileRegistration(
+                                                        false, "auth")));
         lastAuthFailureReason = detail == null ? "unknown" : detail;
         keyRejectedByAuthAck = !quiet && detail != null && detail.startsWith("auth rejected");
         // The line below answers /unlock. A quiet failure never had one to answer: see reauth().

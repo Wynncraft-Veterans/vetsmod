@@ -9,6 +9,7 @@ import org.wynnvets.mwe.anni.mode.AnniModeManager;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Computes, once per client tick, whether aggressive-mode features are on: on Wynncraft, mode
@@ -33,14 +34,16 @@ public final class AnniAggressiveTicker {
     public static void register() {
         if (registered) return;
         registered = true;
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> Subsystem.ANNI_AGGRESSIVE.run(() -> tick()));
         VetsLogger.debug("AnniAggressiveTicker registered");
     }
 
     /** {@code true} while aggressive-mode features should run, as of the last tick. A volatile
-     *  read, safe from any thread. */
+     *  read, safe from any thread. Off for good once {@link Subsystem#ANNI_AGGRESSIVE} is,
+     *  which is how one broken aggressive feature takes the others with it. */
     public static boolean isAggressiveActive() {
-        return aggressiveActive;
+        return aggressiveActive && Subsystem.ANNI_AGGRESSIVE.isOn();
     }
 
     private static void tick() {

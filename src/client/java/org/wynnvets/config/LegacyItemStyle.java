@@ -1,6 +1,5 @@
 package org.wynnvets.config;
 
-import com.wynntils.utils.render.Texture;
 import java.util.Set;
 
 /**
@@ -8,22 +7,11 @@ import java.util.Set;
  * highlight has two layers: a vertical colour gradient, each end with its own opacity, and a
  * tinted Wynntils highlight sprite over it. The colour {@code transparent} draws nothing,
  * whatever the opacity.
+ *
+ * <p>{@code /wv config} reads this too, so the sprites' Wynntils textures are not here but in
+ * {@link org.wynnvets.items.LegacyHighlightSprite LegacyHighlightSprite}.</p>
  */
 public final class LegacyItemStyle {
-
-    /** Parallel to {@link VetsConfigSchema#VALID_SPRITES} (same index = same sprite). */
-    private static final Texture[] FOREGROUND_TEXTURES = {
-        Texture.HIGHLIGHT_WYNN,
-        Texture.HIGHLIGHT_TAG,
-        Texture.HIGHLIGHT_CIRCLE_TRANSPARENT,
-        Texture.HIGHLIGHT_CIRCLE_OPAQUE,
-        Texture.HIGHLIGHT_CIRCLE_OUTLINE_LARGE,
-        Texture.HIGHLIGHT_CIRCLE_OUTLINE_SMALL,
-        Texture.HIGHLIGHT_BOX_TRANSPARENT,
-        Texture.HIGHLIGHT_BOX_OPAQUE,
-        Texture.HIGHLIGHT_BOX_GRADIENT_1,
-        Texture.HIGHLIGHT_BOX_GRADIENT_2,
-    };
 
     private LegacyItemStyle() {}
 
@@ -85,17 +73,5 @@ public final class LegacyItemStyle {
     /** A colour name's RGB, with no alpha, for chat. An unknown name falls back to orange. */
     public static int getColorRgb(String name) {
         return NamedColor.getRgbOrDefault(name, 0xFFA500);
-    }
-
-    /** The highlight sprite. An unknown name falls back to {@link Texture#HIGHLIGHT_WYNN}. */
-    public static Texture getForegroundTexture() {
-        String name = VetsConfig.getString(VetsConfigKeys.LEGACY_ITEM_FOREGROUND_SPRITE);
-        if (name != null) {
-            for (int i = 0; i < VetsConfigSchema.VALID_SPRITES.length; i++) {
-                if (VetsConfigSchema.VALID_SPRITES[i].equalsIgnoreCase(name))
-                    return FOREGROUND_TEXTURES[i];
-            }
-        }
-        return Texture.HIGHLIGHT_WYNN;
     }
 }

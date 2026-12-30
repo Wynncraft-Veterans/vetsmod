@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mixin.client.accessors.CommandBoxAccessor;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Keeps tab completion for vetsmod's commands in step with their {@code .requires} gates.
@@ -48,16 +49,9 @@ public final class CommandCompletionSync {
     public static void register() {
         if (registered) return;
         registered = true;
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> Subsystem.COMMANDS.run(() -> syncIfStale()));
         VetsLogger.debug("CommandCompletionSync registered");
-    }
-
-    private static void tick() {
-        try {
-            syncIfStale();
-        } catch (RuntimeException e) {
-            VetsLogger.debug("CommandCompletionSync.tick failed: {}", e.getMessage());
-        }
     }
 
     private static void syncIfStale() {

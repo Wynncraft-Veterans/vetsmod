@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -13,6 +14,7 @@ import org.wynnvets.config.VetsConfigKeys;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.outline.AnniOutlineRegistry;
 import org.wynnvets.mwe.anni.outline.AnniOutlineTicker;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Removes the outline of every player who is not in the {@link AnniOutlineRegistry}, while the
@@ -42,6 +44,11 @@ public class EntityOutlineColorMixin {
     private void vetsmod$suppressOutsiderOutline(
             Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
+        Subsystem.OUTLINES.run(() -> vetsmod$removeOutsiderOutline(entity, state));
+    }
+
+    @Unique
+    private static void vetsmod$removeOutsiderOutline(Entity entity, EntityRenderState state) {
         if (!AnniOutlineTicker.isOutlineSuppressionActive()) return;
         if (!VetsConfig.get(VetsConfigKeys.VETS_ANNI_OUTLINES_ENABLED)) return;
         if (!(entity instanceof AbstractClientPlayer player)) return;

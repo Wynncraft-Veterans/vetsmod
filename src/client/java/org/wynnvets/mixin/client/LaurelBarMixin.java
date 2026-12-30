@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.wynnvets.laurels.LaurelBadges;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Draws the vets laurels on Wynntils' leaderboard badge bar, so they get its layout, rotation,
@@ -50,7 +51,7 @@ public class LaurelBarMixin {
             LeaderboardService service, UUID uuid, Operation<List<LeaderboardBadge>> original) {
         List<LeaderboardBadge> badges = original.call(service, uuid);
         return ServerConnectionListener.enabledOnWynncraft()
-                ? LaurelBadges.withLaurels(badges, uuid)
+                ? Subsystem.LAURELS.call(() -> LaurelBadges.withLaurels(badges, uuid), badges)
                 : badges;
     }
 
@@ -91,29 +92,23 @@ public class LaurelBarMixin {
             float horizontalShift,
             float verticalShift,
             Operation<Void> original) {
-        if (ServerConnectionListener.enabledOnWynncraft()) {
-            LaurelBadges.onBadgeDrawn();
-            if (LaurelBadges.isLaurel(uOffset)) {
-                texture = LaurelBadges.TEXTURE;
-                uOffset = LaurelBadges.sheetU(uOffset);
-                textureWidth = LaurelBadges.TEXTURE_WIDTH;
-                textureHeight = LaurelBadges.TEXTURE_HEIGHT;
-            }
-        }
+        boolean ours =
+                ServerConnectionListener.enabledOnWynncraft()
+                        && Subsystem.LAURELS.call(() -> LaurelBadges.onBadgeDrawn(uOffset), false);
         original.call(
                 poseStack,
                 collector,
                 entityState,
                 cameraState,
-                texture,
+                ours ? LaurelBadges.TEXTURE : texture,
                 width,
                 height,
-                uOffset,
+                ours ? LaurelBadges.sheetU(uOffset) : uOffset,
                 vOffset,
                 u,
                 v,
-                textureWidth,
-                textureHeight,
+                ours ? LaurelBadges.TEXTURE_WIDTH : textureWidth,
+                ours ? LaurelBadges.TEXTURE_HEIGHT : textureHeight,
                 customOffset,
                 horizontalShift,
                 verticalShift);

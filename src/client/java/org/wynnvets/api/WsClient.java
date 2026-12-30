@@ -222,7 +222,7 @@ public class WsClient implements WebSocket.Listener {
         if (cb != null) {
             try {
                 cb.run();
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 VetsLogger.debug("[{}] onConnect callback error: {}", label, e.getMessage());
             }
         }
@@ -361,9 +361,9 @@ public class WsClient implements WebSocket.Listener {
             }
         } catch (JsonSyntaxException e) {
             VetsLogger.debug("[{}] Invalid JSON from server: {}", label, e.getMessage());
-        } catch (RuntimeException e) {
-            // A field of another type than the handler reads, say. Let out, it would end the
-            // connection.
+        } catch (RuntimeException | LinkageError e) {
+            // A field of another type than the handler reads, say, or a Wynntils method that is
+            // gone. Let out, it would end the connection.
             VetsLogger.warn("[{}] Could not handle a frame: {}", label, e.toString());
         }
     }
@@ -392,7 +392,7 @@ public class WsClient implements WebSocket.Listener {
         if (cb == null) return;
         try {
             cb.accept(lostGeneration);
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             VetsLogger.warn("[{}] onLost callback error: {}", label, e.getMessage());
         }
     }

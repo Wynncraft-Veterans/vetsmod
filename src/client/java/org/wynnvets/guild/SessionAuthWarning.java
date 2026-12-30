@@ -109,15 +109,15 @@ public final class SessionAuthWarning {
             if (unauthEnabled) {
                 ChatUtils.sendLocalMessage(
                         withDiscordLink(
-                                "vetsmod is running unauthenticated. Vets chat still works "
+                                "vetsmod is running unauthenticated. The bridge still works "
                                         + "for now, but authentication will become mandatory soon. "
                                         + "Run ~vetsmod in #bot-commands to /unlock.",
                                 ChatFormatting.YELLOW));
             } else {
                 ChatUtils.sendLocalMessage(
                         withDiscordLink(
-                                "You aren't authenticated. Vetsmod cannot send or receive "
-                                        + "VETS chat or use guild-specific features until you "
+                                "You aren't authenticated. Vetsmod cannot use the bridge "
+                                        + "or guild-specific features until you "
                                         + "/unlock. Run ~vetsmod in #bot-commands to get a key.",
                                 ChatFormatting.RED));
             }

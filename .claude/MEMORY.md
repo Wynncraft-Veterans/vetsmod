@@ -2,7 +2,7 @@
 
 ## Start here
 - [CLAUDE.md](CLAUDE.md) — Rules and gotchas that apply everywhere: versions, test harness, API boundary, building, gates
-- [vetsmod Architecture](project_vetsmod.md) — Entry points, the package map with each package's doc, and the queue subsystem
+- [vetsmod Architecture](project_vetsmod.md) — Entry points, the package map with each package's doc, what happens when a part breaks, and the queue subsystem
 - [Project Overview](project_overview.md) — The six-repo ecosystem, where each runs, and the link and unlock flows
 
 ## vetsmod (Fabric client mod — Java)

@@ -18,7 +18,7 @@ Fabric client mod for the Wynncraft "Returners" veterans guild community. Requir
 
 ## Versions on 26.4
 
-Anything made for 26.4 will probably work, so `fabric.mod.json` leaves most of the gating to Minecraft. `~26.4` takes every 26.4.x, and Fabric API is `*`, since a build of it that runs on 26.4 is already from the right series. Wynntils is `>=5.0.0-beta.6`: that beta replaced the marker API with the map data one the scroll waypoint is built on, and without the minimum the wrong side of that change crashes the game at startup instead of getting Fabric Loader's message. Fabric Loader and Java are the lowest that work: Loader 0.20.1 is what Wynntils asks for, and Java 25 is what Minecraft asks for.
+Anything made for 26.4 will probably work, so `fabric.mod.json` leaves most of the gating to Minecraft. `~26.4` takes every 26.4.x, and Fabric API is `*`, since a build of it that runs on 26.4 is already from the right series. Wynntils is `>=5.0.0-beta.6`: that beta replaced the marker API with the map data one the scroll waypoint is built on, and with an older one the player should get Fabric Loader's message, not a vetsmod with parts switched off. There is no maximum: a newer one that breaks something costs the player only that part ([When Wynntils breaks something](#when-wynntils-breaks-something)). Fabric Loader and Java are the lowest that work: Loader 0.20.1 is what Wynntils asks for, and Java 25 is what Minecraft asks for.
 
 **vetsmod targets what Wynntils targets.** The Minecraft and Fabric API versions in `gradle.properties` are the ones in the compiled Wynntils tag's `gradle.properties` (`minecraft_version`, `fabric_version`), and vetsmod should run on every Minecraft that tag accepts (`fabric_minecraft_version_range`), unless that is non-trivial. At `v5.0.0-beta.6` that is Minecraft 26.4.1 and Fabric API 0.169.5+26.4.1, accepting 26.4 and 26.4.1. When the accepted range has more than one version, build against each before calling it supported: `./gradlew build -x deployToPrism -Pminecraft_version=26.4 -Pfabric_api_version=0.169.4+26.4` checks the older one (Fabric API's own build for that Minecraft).
 
@@ -74,6 +74,8 @@ In any chat string the player sees in Minecraft, refer to the dazebot command as
 
 Javadoc, comments and docs keep `/vetsmod`, the real Discord slash command. `/unlock` keeps its slash everywhere, since it is typed in game.
 
+Call a part of vetsmod what [`Subsystem`](../src/client/java/org/wynnvets/subsystem/Subsystem.java) calls it: vets chat is "the bridge". Where a message is about the part itself, use its `displayName()`.
+
 ## Cross-cutting gotchas
 
 - **Staff has two signals.** `GuildStateManager.isStaff()` is a cached `/gu rank` answer for whatever guild the player was in, and gates convenience only. `isConfirmedStaff()` is the server's own answer on the auth ack, and gates the high-trust actions (`/caution`, `/warn`, `/eject`). Tiers and gates are in [vetsmod_guild_system.md](vetsmod_guild_system.md), and what each command checks in [vetsmod_commands.md](vetsmod_commands.md).
@@ -86,11 +88,19 @@ Javadoc, comments and docs keep `/vetsmod`, the real Discord slash command. `/un
 
 vetsmod does nothing on any other server or in singleplayer, so nothing another server sends can reach its code. Nor does it do anything anywhere while its `enabled` setting is off ([`VetsmodSwitch`](../src/client/java/org/wynnvets/VetsmodSwitch.java)), whatever the player's tier, except take the `/wv config enabled true` that turns it back on. `ServerConnectionListener.enabledOnWynncraft()`, turned on and on Wynncraft, is the one test. What could act asks it: each mixin injector, each Fabric callback, each subscriber to Wynntils' events (they fire only on Wynncraft, but reach vetsmod while it is off), every poller run (`PollingService.pollOnlyWhile`; a Wynncraft join catches up) and the sockets. `WynncraftGateTripwireTest` fails the build on a mixin injector, Fabric callback or Wynntils subscriber that does not, and lists the exempt classes with their reasons. It answers `false` before `CLIENT_STARTED`, so it is safe from anywhere.
 
-`onWynncraft()` is the connection alone, whatever the switch says. Only what must tell the two apart asks it: the switch itself, retro's check for another server's pack, and the `/wv` and `/motd` registration. Fabric asks for those at each login, and a Wynncraft login gets them while vetsmod is off too, with every command refused but `/wv config` (`CommandRegistry`).
+`onWynncraft()` is the connection alone, whatever the switch says. Only what must tell the two apart asks it: the switch itself, retro's check for another server's pack, and the `/wv` and `/motd` registration. Fabric asks for those at each login, and a Wynncraft login gets them while vetsmod is off too, with every command refused but `/wv config` (`CommandRegistry`). So does any login once `Subsystem.CORE` has broken.
 
 Four things still happen elsewhere, none fed by a server: the main-menu panoramas, retro's downloads and reloads (a reload holding another server's pack gets no retro pack), Wynntils' settings being put back, and `UnlockCommandMixin` stopping a key-shaped `/unlock` so the key reaches no other server. While vetsmod is off only the putting back is left: the others ask `VetsmodSwitch.isEnabled()`, retro through `RetroModeManager.isActive()`.
 
 Turning vetsmod off or on at run time does what leaving or joining Wynncraft does (`ServerConnectionListener.stop()` and `start()`), so a hook that asks the test needs nothing more for it. Work already under way asks again before it acts: the `/v` and `/find` dispatch thread before each send (`DispatchCoordinator.stopped()`), the party report's heartbeat at each capture. A request already in flight, such as a `/wv` lookup, can still print its answer.
+
+## When Wynntils breaks something
+
+Players update Wynntils on their own, and a class or method it removes throws a `LinkageError`, which `catch (Exception)` misses and which would end the game. So **every mixin injector, Fabric callback, Wynntils subscriber, startup step and queued game-thread task that uses Wynntils runs its body through its part of [`Subsystem`](../src/client/java/org/wynnvets/subsystem/Subsystem.java)**, whose Javadoc says which method is for what. The part that breaks switches off, the player is told to update, and the rest goes on ([project_vetsmod.md](project_vetsmod.md#when-a-part-breaks)).
+
+- **Pass a lambda, `() -> Foo.register()`, never `Foo::register`.** The Javadoc says why, and which Wynntils types the lambda may not return or capture. `SubsystemTripwireTest` fails the build on a breach, and on a hook with no guard.
+- **Keep the game's own code outside the guard,** such as a mixin's `original.call(...)`, or its exceptions are swallowed too.
+- **A flag that others read must also ask that its part is on,** or it stays as the last tick left it.
 
 ## Building
 

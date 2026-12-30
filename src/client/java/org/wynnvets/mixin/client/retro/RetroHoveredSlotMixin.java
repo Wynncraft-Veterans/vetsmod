@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.wynnvets.retro.render.RetroSlots;
 
@@ -36,6 +37,7 @@ public abstract class RetroHoveredSlotMixin {
         return vetsmod$unlessInert(widget);
     }
 
+    @Unique
     private SlotWidget vetsmod$unlessInert(SlotWidget widget) {
         return widget == null
                         || RetroSlots.hovered(

@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.wynntils.mc.extension.EntityRenderStateExtension;
+import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -14,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -24,6 +26,7 @@ import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mwe.anni.outline.AnniOutlineRegistry;
 import org.wynnvets.mwe.anni.outline.AnniOutlineTicker;
 import org.wynnvets.rendering.nametag.NametagAnimator;
+import org.wynnvets.subsystem.Subsystem;
 import org.wynnvets.util.BetaCompat;
 import org.wynnvets.util.ModCompat;
 
@@ -64,7 +67,9 @@ public class NametagMixin {
             at = @At("TAIL"))
     private void vetsmod$rewriteNameTag(
             Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
-        if (ServerConnectionListener.enabledOnWynncraft()) applyOverride(state, entity, false);
+        if (ServerConnectionListener.enabledOnWynncraft()) {
+            vetsmod$applyOverride(state, () -> entity, false);
+        }
     }
 
     /**
@@ -100,9 +105,9 @@ public class NametagMixin {
         if (ServerConnectionListener.enabledOnWynncraft()) {
             // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils,
             // call wynntils$getEntity() on it.
-            Entity entity = BetaCompat.getEntity((EntityRenderStateExtension) state);
+            vetsmod$applyOverride(
+                    state, () -> BetaCompat.getEntity((EntityRenderStateExtension) state), true);
             // END PATCH(wynntils-beta7-compat)
-            applyOverride(state, entity, true);
         }
         original.call(instance, state, poseStack, submitNodeCollector, cameraRenderState);
     }
@@ -120,37 +125,45 @@ public class NametagMixin {
      *       set at the TAIL would keep missing the cache and wynnmod's icon would flicker.</li>
      * </ul>
      *
-     * @param entity   the state's entity; {@code null} from the wrap if Wynntils never recorded it
+     * @param entity   gives the state's entity; {@code null} from the wrap if Wynntils never
+     *                 recorded it. Asked only when there is something to apply, inside the guard
      * @param fromWrap whether the wrap is calling, rather than the TAIL inject
      */
-    private static void applyOverride(AvatarRenderState state, Entity entity, boolean fromWrap) {
+    @Unique
+    private static void vetsmod$applyOverride(
+            AvatarRenderState state, Supplier<Entity> entity, boolean fromWrap) {
         if (state.nameTag == null) return;
-        if (!(entity instanceof AbstractClientPlayer player)) return;
+        if (Subsystem.NAMETAGS.call(() -> vetsmod$applyAnniColour(state, entity), false)) return;
+        if (fromWrap != ModCompat.WYNNMOD_PRESENT) return;
+        Subsystem.SUPPORTER_GLINTS.run(() -> vetsmod$applyGradient(state, entity));
+    }
 
-        String username = player.getGameProfile().name();
+    /** Applies the anni colour while the gate holds, and says whether it did. */
+    @Unique
+    private static boolean vetsmod$applyAnniColour(
+            AvatarRenderState state, Supplier<Entity> entity) {
+        if (!AnniOutlineTicker.isOutlineSuppressionActive()) return false;
+        if (!VetsConfig.get(VetsConfigKeys.VETS_ANNI_NAMETAGS_ENABLED)) return false;
+        String username = vetsmod$username(entity.get());
+        if (username == null) return false;
+
+        AnniOutlineRegistry.Entry anni = AnniOutlineRegistry.getEntry(username);
+        ChatFormatting fmt = (anni != null) ? anni.nametagFormatting() : ChatFormatting.DARK_GRAY;
+        String original = state.nameTag.getString();
+        // Wynncraft puts the team colour in the text itself, as a leading §-code ("§aSteve"), and
+        // vanilla's text renderer lets that win over our Style, so the codes are stripped.
+        // /wv debug trigger nametagsDump shows them, with § as &, in its original= column.
+        String stripped = ChatFormatting.stripFormatting(original);
+        if (stripped == null || stripped.isEmpty()) stripped = original;
+        state.nameTag = Component.literal(stripped).withStyle(fmt);
+        return true;
+    }
+
+    /** Applies the gradient to a supporter's nametag. */
+    @Unique
+    private static void vetsmod$applyGradient(AvatarRenderState state, Supplier<Entity> entity) {
+        String username = vetsmod$username(entity.get());
         if (username == null) return;
-
-        if (AnniOutlineTicker.isOutlineSuppressionActive()
-                && VetsConfig.get(VetsConfigKeys.VETS_ANNI_NAMETAGS_ENABLED)) {
-            AnniOutlineRegistry.Entry anni = AnniOutlineRegistry.getEntry(username);
-            ChatFormatting fmt =
-                    (anni != null) ? anni.nametagFormatting() : ChatFormatting.DARK_GRAY;
-            String original = state.nameTag.getString();
-            // Wynncraft puts the team colour in the text itself, as a leading §-code
-            // ("§aSteve"), and vanilla's text renderer lets that win over our Style, so the
-            // codes are stripped. /wv debug trigger nametagsDump shows them, with § as &, in
-            // its original= column.
-            String stripped = ChatFormatting.stripFormatting(original);
-            if (stripped == null || stripped.isEmpty()) stripped = original;
-            state.nameTag = Component.literal(stripped).withStyle(fmt);
-            return;
-        }
-
-        // wynnmod: the wrap applies the gradient (see the method Javadoc).
-        if (!fromWrap && ModCompat.WYNNMOD_PRESENT) return;
-        // No wynnmod: the TAIL inject has already applied it.
-        if (fromWrap && !ModCompat.WYNNMOD_PRESENT) return;
-
         if (!SupportersPoller.isSupporter(username)) return;
         if (!VetsConfig.get(VetsConfigKeys.SHOW_SUPPORTER_GLINTS)) return;
 
@@ -158,5 +171,13 @@ public class NametagMixin {
         if (animated != null) {
             state.nameTag = animated;
         }
+    }
+
+    /** The player's name, or {@code null} for what is not a player of the client's. */
+    @Unique
+    private static String vetsmod$username(Entity entity) {
+        return entity instanceof AbstractClientPlayer player
+                ? player.getGameProfile().name()
+                : null;
     }
 }

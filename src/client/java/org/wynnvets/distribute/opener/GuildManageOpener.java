@@ -133,7 +133,12 @@ public final class GuildManageOpener {
         }
         target = null;
 
-        event.setCanceled(true);
+        try {
+            event.setCanceled(true);
+        } catch (LinkageError e) {
+            // The menu shows for a moment, and the click below still leaves it.
+            VetsLogger.debug("GuildManageOpener: this event can no longer be cancelled", e);
+        }
 
         AbstractContainerMenu container =
                 event.getMenuType().create(event.getContainerId(), McUtils.inventory());

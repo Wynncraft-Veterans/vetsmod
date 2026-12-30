@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.rendering.colors.AnimatedGradientSequence;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Wraps each chat line in an {@link AnimatedGradientSequence} as it enters the display queue.
@@ -32,12 +33,20 @@ public class AnimatedChatMixin {
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"))
     private void vetsmod$beforeAddLines(GuiMessage message, CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        vetsmod$prevFirstLine = trimmedMessages.isEmpty() ? null : trimmedMessages.get(0);
+        Subsystem.CHAT.run(
+                () ->
+                        vetsmod$prevFirstLine =
+                                trimmedMessages.isEmpty() ? null : trimmedMessages.get(0));
     }
 
     @Inject(method = "addMessageToDisplayQueue", at = @At("RETURN"))
     private void vetsmod$afterAddLines(GuiMessage message, CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
+        Subsystem.CHAT.run(() -> vetsmod$animateAddedLines());
+    }
+
+    @Unique
+    private void vetsmod$animateAddedLines() {
         int added = 0;
         if (vetsmod$prevFirstLine == null) {
             added = trimmedMessages.size();

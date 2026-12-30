@@ -11,6 +11,7 @@ import org.wynnvets.fetcher.polling.PollingService;
 import org.wynnvets.guild.GuildLifecycle;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Registers Fabric client networking callbacks for server join and disconnect events.
@@ -40,12 +41,12 @@ public final class ServerConnectionListener {
     }
 
     /**
-     * Whether vetsmod acts now: it is turned on ({@link VetsmodSwitch#isEnabled()}) and
-     * {@link #onWynncraft()}. Every hook asks this, not {@link #onWynncraft()}. Safe on any thread
-     * and at any time, as that is.
+     * Whether vetsmod acts now: it is turned on ({@link VetsmodSwitch#isEnabled()}), its
+     * {@link Subsystem#CORE} works, and {@link #onWynncraft()}. Every hook asks this, not
+     * {@link #onWynncraft()}. Safe on any thread and at any time, as that is.
      */
     public static boolean enabledOnWynncraft() {
-        return clientStarted && VetsmodSwitch.isEnabled() && onWynncraft();
+        return clientStarted && Subsystem.CORE.isOn() && VetsmodSwitch.isEnabled() && onWynncraft();
     }
 
     /**
@@ -54,12 +55,16 @@ public final class ServerConnectionListener {
      * login, and keeps it across a world transfer, so this is already true when Fabric's join
      * callback runs. Safe on any thread and at any time: before {@code CLIENT_STARTED} it answers
      * {@code false} without touching Wynntils, whose core components must not be loaded that early
-     * ({@link org.wynnvets.VetsmodClient VetsmodClient} says why).
+     * ({@link org.wynnvets.VetsmodClient VetsmodClient} says why). It also answers {@code false}
+     * once {@link Subsystem#CORE} is off, which a Wynntils without this call turns it.
      */
     public static boolean onWynncraft() {
         return clientStarted
-                && Managers.Connection.getConnectionState()
-                        != ConnectionManager.ConnectionState.DISCONNECTED;
+                && Subsystem.CORE.call(
+                        () ->
+                                Managers.Connection.getConnectionState()
+                                        != ConnectionManager.ConnectionState.DISCONNECTED,
+                        false);
     }
 
     public static void register() {
@@ -71,7 +76,7 @@ public final class ServerConnectionListener {
                                         + " is turned off; vetsmod stays idle");
                         return;
                     }
-                    start();
+                    Subsystem.CORE.run(() -> start());
                     VetsLogger.debug("Connected to server");
                 });
 
@@ -80,7 +85,7 @@ public final class ServerConnectionListener {
                     // BEGIN PATCH(old-server-compat): Remove this line.
                     LegacyItemHandler.newTooltipStylesAvailable = false;
                     // END PATCH(old-server-compat)
-                    stop();
+                    Subsystem.CORE.cleanUp(() -> stop());
                     VetsLogger.debug("Disconnected from server, guild state reset");
                 });
     }
@@ -94,7 +99,8 @@ public final class ServerConnectionListener {
 
     /** What leaving a server ends: guild, auth and world-join state, the sockets and any run. */
     public static void stop() {
-        GuildLifecycle.reset();
+        // On its own, since the sockets must close even when it fails.
+        Subsystem.CORE.cleanUp(() -> GuildLifecycle.reset());
         V1ApiManager.disconnect();
         OutboundDisplayHandler.unregister();
         OutboundDisplayHandler.clearCaches();

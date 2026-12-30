@@ -115,7 +115,7 @@ Retro draws its own panorama through its pack ([vetsmod_retro.md](vetsmod_retro.
 - **The render thread neither reads the disk nor decodes.** `PanoramaDownloads.read` checks each face against its pins and `HostedCubeMapTexture.decode` decodes them, both on Minecraft's I/O threads, and the render thread only uploads the result.
 - **The egg costs nothing while it is off.** Loaded, the texture holds about 24 MB of GPU memory (six 1024×1024 RGBA faces) and reloads with every resource reload. The first panorama draw that does not show Vetlas, with no reload running, releases it.
 - **A resource reload never reads the disk for Vetlas.** `HostedCubeMapTexture` rebuilds from the bytes it was given, because a cube map that fails to load fails the whole reload, and Minecraft answers by deselecting every resource pack.
-- **Two failures are kept apart,** each logged once and lasting until the game restarts. One in loading or drawing Vetlas sets `ExtrasPanorama`'s `failed`. A failed download, or a kept folder that cannot be read or deleted, latches `PanoramaDownloads.State.FAILED`. A folder that lacks a face or no longer matches its pins is neither: it is deleted and downloaded again.
+- **Two failures are kept apart,** each logged once and lasting until the game restarts. One in loading or drawing Vetlas switches `Subsystem.PANORAMA` off, which the player is told in chat ([project_vetsmod.md](project_vetsmod.md#when-a-part-breaks)). A failed download, or a kept folder that cannot be read or deleted, latches `PanoramaDownloads.State.FAILED`. A folder that lacks a face or no longer matches its pins is neither: it is deleted and downloaded again.
 
 ### The faces and their download
 

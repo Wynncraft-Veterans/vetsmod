@@ -17,6 +17,7 @@ import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
 import org.wynnvets.mixin.client.accessors.AbstractWidgetAccessor;
 import org.wynnvets.mixin.client.accessors.TooltipAccessor;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Rewrites a container slot's tooltip for a legacy item, as {@link LegacyItemTooltipMixin}
@@ -57,7 +58,8 @@ public abstract class LegacySlotTooltipMixin {
         components.addAll(read.vetsmod$getMessages());
 
         LegacyItemHandler.RewrittenTooltip rewritten =
-                LegacyItemHandler.rewriteTooltip(components, tooltip.style());
+                Subsystem.LEGACY_TOOLTIPS.call(
+                        () -> LegacyItemHandler.rewriteTooltip(components, tooltip.style()), null);
         if (rewritten == null) return;
         Tooltip replacement = Tooltip.createForItem(rewritten.lines(), slot.getItem());
         TooltipAccessor write = (TooltipAccessor) replacement;

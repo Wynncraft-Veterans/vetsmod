@@ -2,12 +2,15 @@ package org.wynnvets.retro.render;
 
 import java.util.function.Supplier;
 import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * A failure latch for code that draws: what it guards throws nothing into the render, and the first
  * failure is logged at warn and later ones at debug. A stopping guard then runs nothing more until
  * the game restarts, for code that would fail the same way on every frame; a retrying guard goes on
- * running, for code a later screen or stack may get through.
+ * running, for code a later screen or stack may get through. A missing Wynntils class or method is
+ * also reported to {@link Subsystem#RETRO}, which tells the player and leaves retro on, since the
+ * rest of it still draws.
  *
  * <p>It catches every {@code Throwable}: a missing Wynntils class arrives as a
  * {@code LinkageError}, and a stack's model is picked behind a mixin, with no event bus to catch
@@ -90,5 +93,6 @@ final class RetroGuard {
         }
         failed = true;
         VetsLogger.warn("Retro: {} failed; {}", what, consequence, cause);
+        if (cause instanceof LinkageError) Subsystem.RETRO.report(cause);
     }
 }

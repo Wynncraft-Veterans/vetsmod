@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Runs batches of {@code /find} lookups on {@link DispatchCoordinator}'s dispatch thread, and
@@ -95,7 +96,7 @@ public final class FindDispatcher {
         AtomicBoolean commandSent = new AtomicBoolean(false);
         String usernameLower = username.toLowerCase(Locale.ROOT);
 
-        minecraft.execute(
+        Runnable send =
                 () -> {
                     try {
                         if (player.connection == null || DispatchCoordinator.stopped()) {
@@ -111,7 +112,8 @@ public final class FindDispatcher {
                     } finally {
                         submitted.countDown();
                     }
-                });
+                };
+        minecraft.execute(() -> Subsystem.COMMANDS.attempt(send));
 
         try {
             if (!submitted.await(2, TimeUnit.SECONDS)) {

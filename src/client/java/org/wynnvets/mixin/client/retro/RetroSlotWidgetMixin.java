@@ -1,13 +1,14 @@
 package org.wynnvets.mixin.client.retro;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.wynntils.utils.mc.McUtils;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.wynnvets.retro.render.RetroSlots;
 
@@ -57,8 +58,9 @@ public abstract class RetroSlotWidgetMixin {
     }
 
     /** Whether the widget's slot is not one of retro's inert slots. */
+    @Unique
     private boolean vetsmod$live() {
-        return !(McUtils.screen() instanceof AbstractContainerScreen<?> screen)
+        return !(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)
                 || RetroSlots.hovered(screen, slot) != null;
     }
 }

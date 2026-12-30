@@ -259,9 +259,21 @@ public final class AnniSnapshot {
     /** Schema v3 {@code board.party.scroll_spot}. vets-anni writes and clears the three
      *  coordinates together, so an instance always has all of them. */
     public static final class ScrollSpot {
+        /** The spot of a party whose host has not set one. */
+        public static final ScrollSpot DEFAULT = new ScrollSpot(345, 45, -1315);
+
         private Integer x;
         private Integer y;
         private Integer z;
+
+        private ScrollSpot(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        /** For Gson. */
+        private ScrollSpot() {}
 
         public int x() {
             return x != null ? x : 0;

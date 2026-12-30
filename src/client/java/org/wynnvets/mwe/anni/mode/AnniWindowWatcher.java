@@ -7,6 +7,7 @@ import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.mwe.anni.state.AnniSnapshot;
 import org.wynnvets.mwe.anni.state.AnniSnapshotCache;
 import org.wynnvets.mwe.anni.state.AnniWindows;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Resets the anni mode to {@link AnniModeManager#preferredMode()} once the anni window closes, 30
@@ -45,7 +46,7 @@ public final class AnniWindowWatcher {
         if (snapshot == null) return;
         Minecraft mc = McUtils.mc();
         if (mc == null) return;
-        mc.execute(() -> apply(snapshot));
+        mc.execute(() -> Subsystem.ANNI_ALERTS.attempt(() -> apply(snapshot)));
     }
 
     /** The window-close check, on the client thread. Tasks run in the order queued, so

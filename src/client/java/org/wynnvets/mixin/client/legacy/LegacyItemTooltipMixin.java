@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.wynnvets.debug.dump.TooltipCapture;
 import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.subsystem.Subsystem;
 
 /**
  * Rewrites a legacy item's tooltip ({@link LegacyItemHandler#rewriteTooltip}) on its way through
@@ -72,21 +73,25 @@ public class LegacyItemTooltipMixin {
             CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
         if (vetsmod$processing) {
-            TooltipCapture.record(
-                    false,
-                    LegacyItemHandler.currentItemStack,
-                    components,
-                    components,
-                    false,
-                    true,
-                    background,
-                    LegacyItemHandler.lastProcessedWasLegacy);
+            Subsystem.LEGACY_TOOLTIPS.run(
+                    () ->
+                            TooltipCapture.record(
+                                    false,
+                                    LegacyItemHandler.currentItemStack,
+                                    components,
+                                    components,
+                                    false,
+                                    true,
+                                    background,
+                                    LegacyItemHandler.lastProcessedWasLegacy));
             return;
         }
 
         LegacyItemHandler.RewrittenTooltip rewritten =
-                LegacyItemHandler.rewriteTooltip(components, background);
+                Subsystem.LEGACY_TOOLTIPS.call(
+                        () -> LegacyItemHandler.rewriteTooltip(components, background), null);
         if (rewritten == null) return;
+        // Outside the guard: a failure in the game's own code is the game's.
         ci.cancel();
         vetsmod$processing = true;
         try {
@@ -124,12 +129,17 @@ public class LegacyItemTooltipMixin {
             @Local(argsOnly = true) ItemStack stack,
             @Share("vetsmod$border") LocalRef<Identifier> border) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return original.call(components, image);
-        // Nothing else records this stack: Wynntils posts ItemTooltipExtractEvent for container
-        // slots only, so the rewrite would judge this tooltip by the last slot hovered.
-        LegacyItemHandler.setHoveredItem(stack);
         LegacyItemHandler.RewrittenTooltip rewritten =
-                LegacyItemHandler.rewriteTooltip(
-                        components, stack.get(DataComponents.TOOLTIP_STYLE));
+                Subsystem.LEGACY_TOOLTIPS.call(
+                        () -> {
+                            // Nothing else records this stack: Wynntils posts
+                            // ItemTooltipExtractEvent for container slots only, so the rewrite
+                            // would judge this tooltip by the last slot hovered.
+                            LegacyItemHandler.setHoveredItem(stack);
+                            return LegacyItemHandler.rewriteTooltip(
+                                    components, stack.get(DataComponents.TOOLTIP_STYLE));
+                        },
+                        null);
         if (rewritten == null) return original.call(components, image);
         border.set(rewritten.border());
         return original.call(rewritten.lines(), image);
