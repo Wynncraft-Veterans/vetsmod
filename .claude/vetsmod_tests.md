@@ -503,6 +503,12 @@ Subject: [`GuildStateManager`](../src/client/java/org/wynnvets/guild/GuildStateM
 
 Pins the pure parts of the presence registration: which tier a player registers under (`registrationTier`) and when a cached registration is retracted (`shouldRetract`, the rule that an unknown guild state is not ineligibility). Not covered: `sendRegistrationIfReady` and `reconcileRegistration`, which read the player, Wynntils and `UnlockManager`.
 
+### `RelayRankTest`
+
+Subject: [`GuildStateManager`](../src/client/java/org/wynnvets/guild/GuildStateManager.java)
+
+Pins `firstKnownRank`, which picks the rank a queued Returner's `/g` line is relayed with: Wynntils' own, then the server-confirmed staff rank with a capital, then the stored one. Not covered: `LastKnownRank`, which reaches `VetsConfig` and the player's account.
+
 ### `ReturnersReauthTest`
 
 Subject: [`ReturnersReauth`](../src/client/java/org/wynnvets/guild/ReturnersReauth.java)

@@ -39,6 +39,8 @@ class VetsConfigKeysTest {
         EXPECTED.put("VETS_GUILD_CHECK_RESULT", "vetsGuildCheckResult");
         EXPECTED.put("VETS_LAST_GUILD_CHECK", "vetsLastGuildCheck");
         EXPECTED.put("VETS_GUILD_CHECK_OWNER", "vetsGuildCheckOwner");
+        EXPECTED.put("VETS_LAST_KNOWN_RANK", "vetsLastKnownRank");
+        EXPECTED.put("VETS_LAST_KNOWN_RANK_OWNER", "vetsLastKnownRankOwner");
         EXPECTED.put("VETS_DEBUG_ENABLED_AT", "vetsDebugEnabledAt");
         EXPECTED.put("VETS_AUTH_KEY", "vetsAuthKey");
         EXPECTED.put("VETS_AUTH_TIER", "vetsAuthTier");

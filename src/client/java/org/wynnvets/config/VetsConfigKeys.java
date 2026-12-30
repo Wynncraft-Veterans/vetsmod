@@ -40,6 +40,13 @@ public final class VetsConfigKeys {
      */
     public static final String VETS_GUILD_CHECK_OWNER = "vetsGuildCheckOwner";
 
+    /** The player's rank in Returners when Wynntils last knew it, such as {@code Captain}, or
+     *  empty. It can be out of date, so gate nothing on it. */
+    public static final String VETS_LAST_KNOWN_RANK = "vetsLastKnownRank";
+
+    /** Username of the Minecraft account that rank belongs to, written with it. */
+    public static final String VETS_LAST_KNOWN_RANK_OWNER = "vetsLastKnownRankOwner";
+
     /** Epoch millis when {@code /wv debug true} ran, or 0 while debug logging is off. */
     public static final String VETS_DEBUG_ENABLED_AT = "vetsDebugEnabledAt";
 

@@ -494,8 +494,8 @@ public final class GuildChatDispatcher {
      * <p>The frame's type is {@code queue} rather than {@code guild}: a client drops a relayed
      * {@code guild} line for a Returner, who has it from the game already, and nobody has this
      * one. temporary-server posts it to Discord as {@code [Guild]}, like any guild line.
-     * It rejects a {@code queue} frame with no rank, so an unknown rank gets a red "Not sent" line
-     * and no echo.</p>
+     * It rejects a {@code queue} frame with no rank, so a player whose rank nothing knows
+     * ({@link GuildStateManager#relayRank()}) gets a red "Not sent" line and no echo.</p>
      */
     private static void relayQueuedReturnersChat(String message) {
         Minecraft minecraft = McUtils.mc();
@@ -504,16 +504,17 @@ public final class GuildChatDispatcher {
         String text = relayText(message);
         if (text == null) return;
 
-        String rank = GuildStateManager.liveRank();
+        String rank = GuildStateManager.relayRank();
         if (rank.isEmpty()) {
             ChatUtils.sendLocalMessage(
                     Component.literal(
-                                    Subsystem.GUILD_RANK.isOn()
-                                            ? "Not sent: your guild rank isn't known yet."
-                                                    + " Try again in a few seconds."
-                                            : "Not sent. "
-                                                    + SubsystemNotice.offUntilUpdated(
-                                                            Subsystem.QUEUE))
+                                    "Not sent: your guild rank isn't known yet. "
+                                            + (Subsystem.GUILD_RANK.isOn()
+                                                    ? "Wynntils reads it when you join a world. If"
+                                                            + " that didn't work, join with a"
+                                                            + " different character."
+                                                    : SubsystemNotice.offUntilUpdated(
+                                                            Subsystem.GUILD_RANK)))
                             .withStyle(ChatFormatting.RED));
             return;
         }

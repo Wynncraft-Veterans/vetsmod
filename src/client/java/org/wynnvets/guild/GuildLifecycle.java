@@ -132,6 +132,8 @@ public final class GuildLifecycle {
                 GuildStateManager.isReturners());
 
         if (GuildStateManager.isReturners()) {
+            LastKnownRank.update();
+
             if (!WorldJoinAnnouncer.stampDisplayedThisSession) {
                 WorldJoinAnnouncer.fetchAndDisplayStampMessage();
             }

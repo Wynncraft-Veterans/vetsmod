@@ -71,7 +71,8 @@ public final class GuildStateManager {
 
     /**
      * The name of the player's rank as Wynntils knows it, such as {@code Captain}, or an empty
-     * string while it does not: before its character-menu scan lands, and outside a guild.
+     * string while it does not: outside a guild, and until its character-menu scan lands, which may
+     * not happen in a whole session ({@link LastKnownRank}).
      */
     public static String liveRank() {
         if (!wynntilsReady) return StringUtils.EMPTY;
@@ -82,6 +83,22 @@ public final class GuildStateManager {
                     return rank == null ? StringUtils.EMPTY : rank.getName();
                 },
                 StringUtils.EMPTY);
+    }
+
+    /**
+     * The rank to put on a line vetsmod relays for a Returner, such as {@code Captain}, or an empty
+     * string if nothing knows it. While Wynntils does not, it is the staff rank the server
+     * confirmed, or else {@link LastKnownRank}, and so for a label only.
+     */
+    public static String relayRank() {
+        return firstKnownRank(liveRank(), confirmedStaffRank(), LastKnownRank.get());
+    }
+
+    // Package-private for unit tests. See RelayRankTest.
+    static String firstKnownRank(String live, String confirmedStaff, String lastKnown) {
+        if (!live.isEmpty()) return live;
+        // The server's is in lower case, and a frame carries it as Wynntils writes it.
+        return confirmedStaff.isEmpty() ? lastKnown : StringUtils.capitalize(confirmedStaff);
     }
 
     /** Whether the player is in the Returners guild; {@code false} while that is not known yet, as

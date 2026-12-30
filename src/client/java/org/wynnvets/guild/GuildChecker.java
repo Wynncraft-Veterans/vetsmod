@@ -139,7 +139,7 @@ public final class GuildChecker {
                 lastGuildCheckTime > 0 ? (now - lastGuildCheckTime) / 1000 : "n/a");
 
         // isReturners() is already read in the hub and at class selection, before any world join.
-        clearResultIfOwnedByOtherAccount(McUtils.mc().getUser().getName());
+        clearResultIfOwnedByOtherAccount(accountName());
     }
 
     static void reset() {
@@ -187,6 +187,12 @@ public final class GuildChecker {
         return stored == GuildCheckResult.RETURNERS
                 && wynntilsInGuild
                 && !RETURNERS_GUILD_NAME.equals(wynntilsGuildName);
+    }
+
+    /** The account now playing. Known before any world join, unlike
+     *  {@link GuildStateManager#playerName()}. */
+    static String accountName() {
+        return McUtils.mc().getUser().getName();
     }
 
     /** Whether another account than {@code current} made a stored result. An empty owner, from a

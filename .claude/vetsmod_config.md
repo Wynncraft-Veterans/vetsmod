@@ -28,6 +28,8 @@ Longs default to 0, strings to empty, and booleans to `false` except `vetsAutome
 | `vetsGuildCheckResult` | long | The last `/gu stats` result: 0 `UNKNOWN`, 1 `RETURNERS`, 2 `OTHER_GUILD`, 3 `GUILDLESS` |
 | `vetsLastGuildCheck` | long | Time of that check; the result is valid for 3 days |
 | `vetsGuildCheckOwner` | string | The account that made the result. A world join by another account discards it. Empty with a result counts as the joining account's |
+| `vetsLastKnownRank` | string | The player's rank in Returners when Wynntils last knew it, such as `Captain`. For a label only ([vetsmod_guild_system.md](vetsmod_guild_system.md) §1) |
+| `vetsLastKnownRankOwner` | string | The account that rank belongs to |
 | `vetsAuthKey` | string | The `/unlock` key, a bearer token. [vetsmod_guild_system.md](vetsmod_guild_system.md) §4 has when it is sent |
 | `vetsAuthTier` | string | The tier in the last successful auth reply. Never cleared, so it can belong to an earlier key. Only the diagnostics print it |
 | `vetsAuthVerifiedAt` | long | Time of that reply. Only the diagnostics print it |

@@ -14,6 +14,7 @@ How vetsmod knows the player's guild, tier and staff status, and what it does wh
 | [GuildLifecycle](../src/client/java/org/wynnvets/guild/GuildLifecycle.java) | What happens on a world join, a guild join or leave, and a disconnect |
 | [GuildChecker](../src/client/java/org/wynnvets/guild/GuildChecker.java) | Guild membership from `/gu stats` (§2) |
 | [StaffRankChecker](../src/client/java/org/wynnvets/guild/StaffRankChecker.java) | Captain or above, from `/gu rank` (§3) |
+| [LastKnownRank](../src/client/java/org/wynnvets/guild/LastKnownRank.java) | The rank Wynntils last knew (§1) |
 | [UnlockManager](../src/client/java/org/wynnvets/guild/UnlockManager.java) | The `/unlock` key and the tier it authenticated with (§4) |
 | [ReturnersReauth](../src/client/java/org/wynnvets/guild/ReturnersReauth.java) | Re-sending the key after joining Returners mid-session (§4) |
 | [SessionAuthWarning](../src/client/java/org/wynnvets/guild/SessionAuthWarning.java) | The once-per-session warning about a missing or rejected key (§5) |
@@ -28,6 +29,12 @@ Three questions decide most feature gates:
 - **Staff?** `isConfirmedStaff()` is the server's word, true for a strategist, chief or owner but not a captain, and gates anything that acts on another member. `isStaff()` is the cached `/gu rank` answer, captain or above, and gates convenience only.
 
 [vetsmod_commands.md](vetsmod_commands.md) §1 has the gate each command uses.
+
+### The rank on a queued Returner's line
+
+The server refuses a queued player's `/g` line without a guild rank, and Wynntils may have none. It reads the rank from the character menu on a world join, so a player who queues straight from the hub has no rank yet. The scan also fails when another menu is still open (`Another container screen is already open` in the log), and Wynntils does not repeat it for the same character.
+
+`relayRank()` therefore takes the first of: Wynntils' rank, the staff rank the server confirmed, and `LastKnownRank`, which is stored when the scan lands after the first world join of a launch, and on joining the guild. It only picks the label on the line, so an old rank does no harm there. With none of the three, the line is not sent and a red one says why.
 
 ### Presence registration and its retraction
 
@@ -123,7 +130,7 @@ dazebot works the tier out from the member's live roles each time temporary-serv
 
 ## 7. Persistence summary
 
-Everything that outlives a session is in `config.json`: the `/gu stats` result with its time and account, the staff flag with its time, the key, and the last tier and time it verified. [vetsmod_config.md](vetsmod_config.md) §1 lists the keys.
+Everything that outlives a session is in `config.json`: the `/gu stats` result with its time and account, the staff flag with its time, the last known rank with its account, the key, and the last tier and time it verified. [vetsmod_config.md](vetsmod_config.md) §1 lists the keys.
 
 ## 8. Edge cases
 

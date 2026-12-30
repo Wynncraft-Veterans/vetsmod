@@ -354,10 +354,11 @@ its row says otherwise. The staff commands match their bare word as well, and pr
 **The relays** (`/g`'s two and `/wg`) encode spoilers while `handleSpoilers` is on, remove the banned characters
 ([vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §4) and echo the line locally. With the inbound socket down
 they send nothing and print a red "Not sent" line, since the frame would be dropped in silence. The queue relay
-does the same while Wynntils doesn't know the player's guild rank, which the server requires. A line over 256
-characters once its spoilers are encoded is refused in red too, since the server would cut it there. A line the server
-refuses after the echo gets a red "Not delivered (<reason>)". A lost socket, or no reply within 15 s, prints
-nothing, because the line may well have been delivered.
+does the same for a player whose guild rank nothing knows, since the server requires one
+([vetsmod_guild_system.md](vetsmod_guild_system.md) §1). A line over 256 characters once its spoilers are encoded
+is refused in red too, since the server would cut it there. A line the server refuses after the echo gets a
+red "Not delivered (<reason>)". A lost socket, or no reply within 15 s, prints nothing, because the line may
+well have been delivered.
 
 **The staff check.** `/v`, `/a` and `/encourage` also need the server's staff list to have the player
 (`DispatchCoordinator`). A player it can't confirm gets a yellow notice, and nothing is sent
