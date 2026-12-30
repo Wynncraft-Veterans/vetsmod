@@ -28,6 +28,10 @@ The Wynntils version in `build.gradle` is only what vetsmod compiles against. Ra
 **Wynntils renamed some of what vetsmod uses after beta.7, and vetsmod takes both names.** It still compiles against beta.6. Whatever is there only for that is in a block marked `PATCH(wynntils-beta7-compat)` with a TODO, and [project_wynntils.md](project_wynntils.md#names-that-changed-after-beta7) lists the names and how each is handled. Once 5.0.0-beta.8 is the minimum, raise the version in `build.gradle` and `fabric.mod.json`, `grep -rn wynntils-beta7-compat .`, which finds the docs' parts too, and do what each TODO says. `spotlessApply` then drops the imports left over.
 <!-- END PATCH(wynntils-beta7-compat) -->
 
+<!-- BEGIN PATCH(wynntils-beta-watch): TODO: delete this paragraph with the last wynntils-beta-watch-* block. -->
+What Wynntils is likely to change next is in [project_wynntils.md](project_wynntils.md#open-pull-requests-to-watch). Some of it has a check that logs a warning when it lands, in a block marked `PATCH(wynntils-beta-watch-<number>)`.
+<!-- END PATCH(wynntils-beta-watch) -->
+
 Everything builds on JDK 25 (`JAVA_HOME`). A `local.gradle` made for the `1.21.11` branch depends on `remapJar`, which no-remap Loom does not have: depend on `jar`, as `local.gradle.example` does, and point it at a 26.4 instance, never at a 1.21.11 one.
 
 **Before vetsmod releases for 26.4:**

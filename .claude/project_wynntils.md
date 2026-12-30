@@ -33,6 +33,22 @@ One jar runs on both sides of the change, in blocks marked `PATCH(wynntils-beta7
 Where Wynntils has neither name, the caller gets the `LinkageError` a direct call would have given.
 <!-- END PATCH(wynntils-beta7-compat) -->
 
+<!-- BEGIN PATCH(wynntils-beta-watch): TODO: delete this section once nothing is left in it. -->
+## Open pull requests to watch
+
+Checked on 2026-12-29. None of these would crash vetsmod. Where nobody would notice the effect, a check in [`BetaCompat`](../src/client/java/org/wynnvets/util/BetaCompat.java) looks for it and logs one warning per game start. Everything about one of them is marked `PATCH(wynntils-beta-watch-<number>)`, here too, so `grep -rn` finds all there is to remove once it has landed and been handled, or was closed.
+
+| Pull request | What it changes | What it does to vetsmod |
+|---|---|---|
+| [#4044](https://github.com/Wynntils/Wynntils/pull/4044) | `Models.Guild.getGuildMembers()` holds only the members in the tab list, so those online | `/wv distribute` suggests only them <!-- PATCH(wynntils-beta-watch-4044): TODO: once #4044 has landed and been handled, or was closed, delete this row. --> |
+| [#4327](https://github.com/Wynntils/Wynntils/pull/4327) | A chat line's badge is redrawn from its colour and glyphs alone, and gold with the compact badge means Pets | A line with vetsmod's compact gold badge gets the Pets badge <!-- PATCH(wynntils-beta-watch-4327): TODO: once #4327 has landed and been handled, or was closed, delete this row. --> |
+| [#4064](https://github.com/Wynntils/Wynntils/pull/4064) | `ChatMessageEvent.Match` carries the line with its breaks already removed | `UrlWrapJoiner` has no breaks to read, so a link broken across lines reaches the bridge with a space in it <!-- PATCH(wynntils-beta-watch-4064): TODO: once #4064 has landed and been handled, or was closed, delete this row. --> |
+
+<!-- BEGIN PATCH(wynntils-beta-watch-renderutils): TODO: delete once those names have changed and vetsmod uses the new ones, or the idea was dropped. -->
+[#4495](https://github.com/Wynntils/Wynntils/pull/4495) renamed only some methods of `RenderUtils`, the badge's in the table above among them, and none of `FontRenderer`. It asks whether to rename the rest. No names are settled. vetsmod calls both directly, so that would need a release.
+<!-- END PATCH(wynntils-beta-watch-renderutils) -->
+<!-- END PATCH(wynntils-beta-watch) -->
+
 ## Component types (4)
 
 - `Managers` — framework services (Feature, Config, Overlay, Download, Net, Command, etc.)

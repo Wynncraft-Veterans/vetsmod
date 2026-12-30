@@ -6,23 +6,122 @@ import com.wynntils.utils.colors.CustomColor;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.entity.Entity;
+import org.wynnvets.logging.VetsLogger;
 
 /**
  * What lets one vetsmod jar run beside every Wynntils 5.0.0 beta it supports, while Wynntils
- * renames things from one beta to the next. All of it is temporary, in marked blocks; delete the
- * class with the last of them.
+ * changes things from one beta to the next. All of it is temporary, in marked blocks; delete the
+ * class with the last of them:
  *
- * <p>Each name Wynntils changed after beta.7 is looked up by its new name, then its old one. With
- * neither there, the caller gets a {@link LinkageError} naming both, as it would from a direct
- * call; nothing is caught or logged here.</p>
+ * <ul>
+ *   <li>{@code PATCH(wynntils-beta7-compat)}: each name Wynntils changed after beta.7 is looked up
+ *       by its new name, then its old one. With neither there, the caller gets a
+ *       {@link LinkageError} naming both, as it would from a direct call; it is not caught or
+ *       logged here.</li>
+ *   <li>{@code PATCH(wynntils-beta-watch-<number>)}: an open Wynntils pull request that would
+ *       change what a vetsmod feature shows without breaking it. Each check looks for the effect,
+ *       not for a version, and logs one warning per game start when it sees it.</li>
+ * </ul>
  */
 public final class BetaCompat {
 
     private BetaCompat() {}
 
+    // BEGIN PATCH(wynntils-beta-watch-4044): TODO: remove once Wynntils' #4044 has landed
+    // and been handled, or was closed.
+    /**
+     * Watches for Wynntils' #4044, which lists only the online members of the player's guild.
+     *
+     * @param listed how many members Wynntils lists
+     * @param roster how many the guild has, or 0 while that is not known
+     */
+    public static void checkGuildMembers(int listed, int roster) {
+        if (listsTooFew(listed, roster)) {
+            warnOnce(
+                    4044,
+                    "Wynntils lists "
+                            + listed
+                            + " of the guild's "
+                            + roster
+                            + " members, so /wv distribute suggests only those");
+        }
+    }
+
+    // Package-private for unit tests. See BetaCompatTest.
+    static boolean listsTooFew(int listed, int roster) {
+        return listed * 2 < roster;
+    }
+
+    // END PATCH(wynntils-beta-watch-4044)
+
+    // BEGIN PATCH(wynntils-beta-watch-4327): TODO: remove once Wynntils' #4327 has landed
+    // and been handled, or was closed.
+    /**
+     * Watches for Wynntils' #4327, which takes vetsmod's compact gold badge for the Pets one and
+     * draws that in full.
+     *
+     * @param shown a line vetsmod sent, as the chat is about to store it
+     */
+    public static void checkOwnLine(String shown) {
+        if (opensWithPetsBadge(shown)) {
+            warnOnce(4327, "Wynntils put the Pets badge on one of vetsmod's chat lines");
+        }
+    }
+
+    // Package-private for unit tests. See BetaCompatTest.
+    static boolean opensWithPetsBadge(String shown) {
+        return shown.startsWith("\uDAFF\uDFFC\uE016");
+    }
+
+    // END PATCH(wynntils-beta-watch-4327)
+
+    // BEGIN PATCH(wynntils-beta-watch-4064): TODO: remove once Wynntils' #4064 has landed
+    // and been handled, or was closed.
+    /**
+     * Watches for Wynntils' #4064, which removes a line's breaks before vetsmod gets it. A link
+     * broken across lines then holds a space that cannot be told from a typed one.
+     *
+     * @param rawPlain a guild chat line as Wynntils hands it over, without formatting
+     */
+    public static void checkGuildLine(String rawPlain) {
+        if (lostItsBreaks(rawPlain)) {
+            warnOnce(
+                    4064,
+                    "A long guild chat line came without its line breaks, so a link that was"
+                            + " broken across them reaches the bridge with a space in it");
+        }
+    }
+
+    // Package-private for unit tests. See BetaCompatTest.
+    static boolean lostItsBreaks(String rawPlain) {
+        // Wynncraft breaks its lines well before 90 characters.
+        return rawPlain.length() > 160 && rawPlain.indexOf('\n') < 0 && rawPlain.contains("://");
+    }
+
+    // END PATCH(wynntils-beta-watch-4064)
+
+    // BEGIN PATCH(wynntils-beta-watch): TODO: remove with the last wynntils-beta-watch-* check,
+    // along with their item in the class Javadoc.
+    private static final Set<Integer> WARNED = ConcurrentHashMap.newKeySet();
+
+    // Package-private for unit tests. See BetaCompatTest.
+    static boolean warnOnce(int pullRequest, String effect) {
+        if (!WARNED.add(pullRequest)) return false;
+        VetsLogger.warn(
+                "{}. Wynntils' #{} would do this; if it has landed, vetsmod needs an update.",
+                effect,
+                pullRequest);
+        return true;
+    }
+
+    // END PATCH(wynntils-beta-watch)
+
     // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, delete
-    // this block and call the methods by their new names, the old ones prefixed wynntils$.
+    // this block and its item in the class Javadoc, and call the methods by their new names, the
+    // old ones prefixed wynntils$.
     private static final String EVENTS = "com.wynntils.mc.event.";
 
     /**

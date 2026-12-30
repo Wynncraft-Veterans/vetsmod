@@ -30,6 +30,7 @@ import org.wynnvets.guild.GuildStateManager;
 import org.wynnvets.logging.VetsLogger;
 import org.wynnvets.queue.QueueStateManager;
 import org.wynnvets.retro.RetroModeManager;
+import org.wynnvets.util.BetaCompat;
 
 /**
  * Subscribes to Wynntils events for world state, guild changes, and guild
@@ -187,6 +188,10 @@ public final class WynntilsEventListener {
                     rawPlain.replace("\n", "\\n"),
                     toCodepoints(rawPlain));
         }
+        // BEGIN PATCH(wynntils-beta-watch-4064): TODO: remove once Wynntils' #4064 has landed
+        // and been handled, or was closed.
+        BetaCompat.checkGuildLine(rawPlain);
+        // END PATCH(wynntils-beta-watch-4064)
 
         // Unwrap soft-wrapped lines from Wynncraft
         StyledText unwrapped = StyledTextUtils.unwrap(styledMessage).stripAlignment();

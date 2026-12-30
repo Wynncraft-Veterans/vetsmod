@@ -28,7 +28,9 @@ import org.wynnvets.distribute.opener.GuildManageOpener;
 import org.wynnvets.distribute.recipients.NameResolver;
 import org.wynnvets.distribute.recipients.NoAspectsFilter;
 import org.wynnvets.distribute.walker.MembersListSearcher;
+import org.wynnvets.fetcher.polling.PolledJsonMap;
 import org.wynnvets.guild.GuildStateManager;
+import org.wynnvets.util.BetaCompat;
 
 /**
  * The {@code /wv distribute <name|@selector> <aspects|tomes|emeralds> <count>} command: its
@@ -287,6 +289,13 @@ public final class DistributeCommands {
             Models.Guild.requestGuildMembers();
             return builder.buildFuture();
         }
+        // BEGIN PATCH(wynntils-beta-watch-4044): TODO: remove once Wynntils' #4044 has landed
+        // and been handled, or was closed.
+        if (GuildStateManager.isReturners()) {
+            BetaCompat.checkGuildMembers(
+                    members.size(), PolledJsonMap.GUILD_ROSTER.snapshot().size());
+        }
+        // END PATCH(wynntils-beta-watch-4044)
         for (String name : members) {
             if (name.toLowerCase(Locale.ROOT).startsWith(remaining)) {
                 builder.suggest(name);

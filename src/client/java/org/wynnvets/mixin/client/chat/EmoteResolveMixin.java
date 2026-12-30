@@ -6,9 +6,11 @@ import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.wynnvets.chat.LocalChatDispatch;
 import org.wynnvets.chat.emote.EmoteFormatter;
 import org.wynnvets.chat.emote.EmoteResolver;
 import org.wynnvets.listeners.ServerConnectionListener;
+import org.wynnvets.util.BetaCompat;
 
 /**
  * Resolves the pending {@code :name:} segments of vets chat's emotes as each line is added
@@ -38,6 +40,13 @@ public class EmoteResolveMixin {
                             + "Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
             at = @At("STORE"))
     private GuiMessage vetsmod$resolveEmotes(GuiMessage message) {
+        // BEGIN PATCH(wynntils-beta-watch-4327): TODO: remove once Wynntils' #4327 has landed
+        // and been handled, or was closed.
+        if (ServerConnectionListener.enabledOnWynncraft()
+                && LocalChatDispatch.isInternalDispatch()) {
+            BetaCompat.checkOwnLine(message.content().getString());
+        }
+        // END PATCH(wynntils-beta-watch-4327)
         if (!ServerConnectionListener.enabledOnWynncraft() || !EmoteFormatter.emittedAny()) {
             return message;
         }

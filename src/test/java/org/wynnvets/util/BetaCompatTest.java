@@ -19,6 +19,63 @@ import org.junit.jupiter.api.Test;
 /** {@link BetaCompat}, against stand-ins and against the Wynntils on the test classpath. */
 class BetaCompatTest {
 
+    // BEGIN PATCH(wynntils-beta-watch-4044): TODO: remove once Wynntils' #4044 has landed
+    // and been handled, or was closed.
+    @Test
+    void anOnlineOnlyMemberListIsTooShort() {
+        assertTrue(BetaCompat.listsTooFew(49, 100));
+        assertFalse(BetaCompat.listsTooFew(50, 100));
+        assertFalse(BetaCompat.listsTooFew(100, 100));
+    }
+
+    @Test
+    void anUnloadedRosterSaysNothingOfTheMemberList() {
+        assertFalse(BetaCompat.listsTooFew(20, 0));
+    }
+
+    // END PATCH(wynntils-beta-watch-4044)
+
+    // BEGIN PATCH(wynntils-beta-watch-4327): TODO: remove once Wynntils' #4327 has landed
+    // and been handled, or was closed.
+    @Test
+    void onlyALineThatOpensWithThePetsBadgeHasIt() {
+        String petsBadge = "\uDAFF\uDFFC\uE016\uDAFF\uDFFF\uE002\uDAFF\uDFFE ";
+        String compactBadge = "\uDAFF\uDFFC\uE001\uDB00\uDC06 ";
+        assertTrue(BetaCompat.opensWithPetsBadge(petsBadge + "Line"));
+        assertFalse(BetaCompat.opensWithPetsBadge(compactBadge + "Line"));
+        assertFalse(BetaCompat.opensWithPetsBadge(compactBadge + petsBadge));
+    }
+
+    // END PATCH(wynntils-beta-watch-4327)
+
+    // BEGIN PATCH(wynntils-beta-watch-4064): TODO: remove once Wynntils' #4064 has landed
+    // and been handled, or was closed.
+    private static final String LINK = "https://example.com/";
+
+    @Test
+    void aLongUnbrokenGuildLineWithALinkLostItsBreaks() {
+        assertTrue(BetaCompat.lostItsBreaks(LINK + "a".repeat(160)));
+    }
+
+    @Test
+    void aGuildLineAsWynncraftSendsItKeptItsBreaks() {
+        assertFalse(BetaCompat.lostItsBreaks(LINK + "a".repeat(60)));
+        assertFalse(BetaCompat.lostItsBreaks(LINK + "a".repeat(60) + "\n" + "a".repeat(100)));
+        assertFalse(BetaCompat.lostItsBreaks("a".repeat(200)));
+    }
+
+    // END PATCH(wynntils-beta-watch-4064)
+
+    // BEGIN PATCH(wynntils-beta-watch): TODO: remove with the last wynntils-beta-watch-* check.
+    @Test
+    void eachPullRequestIsWarnedAboutOnce() {
+        assertTrue(BetaCompat.warnOnce(-1, "Test"));
+        assertFalse(BetaCompat.warnOnce(-1, "Test"));
+        assertTrue(BetaCompat.warnOnce(-2, "Test"));
+    }
+
+    // END PATCH(wynntils-beta-watch)
+
     // BEGIN PATCH(wynntils-beta7-compat): TODO: once 5.0.0-beta.8 is the minimum Wynntils, delete
     // this block.
     private static final MethodType RETURNS_STRING = MethodType.methodType(String.class);

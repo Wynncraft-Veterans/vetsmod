@@ -1115,6 +1115,10 @@ Subject: [`BetaCompat`](../src/client/java/org/wynnvets/util/BetaCompat.java)
 `BetaCompat` lets one jar run beside every supported Wynntils beta by looking renamed classes and methods up under their new names, then their old ones. Pins, on stand-in interfaces, that either name is found, and a `LinkageError` naming both when neither is there. Two tests ask the Wynntils on the test classpath for every name vetsmod looks up, so they fail when the compiled Wynntils moves to one that has neither.
 <!-- END PATCH(wynntils-beta7-compat) -->
 
+<!-- BEGIN PATCH(wynntils-beta-watch): TODO: delete with the last wynntils-beta-watch-* check. -->
+Also pins when each warning about an open Wynntils pull request fires, and that it fires once.
+<!-- END PATCH(wynntils-beta-watch) -->
+
 ### `ConfigValueTextTest`
 
 Subject: [`ConfigValueText`](../src/client/java/org/wynnvets/util/ConfigValueText.java)
