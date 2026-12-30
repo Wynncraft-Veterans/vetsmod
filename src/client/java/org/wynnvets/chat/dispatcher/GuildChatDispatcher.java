@@ -36,7 +36,24 @@ import org.wynnvets.util.Json;
  */
 public final class GuildChatDispatcher {
 
-    private static final int STAFF_CHAT_MAX_LENGTH = 234;
+    /**
+     * What a 256-character {@code /msg <name> } has left for a 16-character name and the lock,
+     * which counts as two.
+     */
+    private static final int STAFF_CHAT_MAX_LENGTH = 232;
+
+    /** Wynncraft drops a longer {@code /g} line without a reply. Characters, not bytes. */
+    private static final int GUILD_CHAT_MAX_LENGTH = 253;
+
+    /** One less than a guild line, for the alert marker {@code /a} puts in front. */
+    private static final int ANNOUNCE_MAX_LENGTH = GUILD_CHAT_MAX_LENGTH - 1;
+
+    /**
+     * temporary-server's {@code MAX_MESSAGE_LENGTH}. It cuts a longer relay without a word, and
+     * with it the end of a spoiler's block, which then no longer decodes.
+     */
+    private static final int RELAY_MAX_LENGTH = 256;
+
     private static final String GUILDLESS_SELF_RANK =
             "\uE010\uE056\uE040\uE048\uE053\uE04B\uE048\uE052\uE053\uE011";
     private static final String HONOURARY_SELF_RANK =
@@ -232,11 +249,8 @@ public final class GuildChatDispatcher {
                 && !Boolean.FALSE.equals(VetsConfig.getTriState(VetsConfigKeys.HANDLE_SPOILERS))
                 && SpoilerCodec.containsPipeSpoiler(message)) {
             String encoded = SpoilerCodec.encodeSpoilers(message);
-            if (encoded.length() > 253) {
-                ChatUtils.sendLocalMessage(
-                        Component.literal(
-                                        "Encoding your spoilers would exceed Wynn's 253 character limit.")
-                                .withStyle(ChatFormatting.RED));
+            if (encoded.length() > GUILD_CHAT_MAX_LENGTH) {
+                refuseEncodedSpoilers("Wynn's", GUILD_CHAT_MAX_LENGTH);
                 return true;
             }
             sendCommandBypassed("g " + encoded);
@@ -284,12 +298,7 @@ public final class GuildChatDispatcher {
         }
 
         if (message.length() > STAFF_CHAT_MAX_LENGTH) {
-            ChatUtils.sendLocalMessage(
-                    Component.literal(
-                                    "/v messages are limited to "
-                                            + STAFF_CHAT_MAX_LENGTH
-                                            + " characters.")
-                            .withStyle(ChatFormatting.RED));
+            refuseTooLong("/v", STAFF_CHAT_MAX_LENGTH);
             return true;
         }
 
@@ -303,6 +312,11 @@ public final class GuildChatDispatcher {
         if (message.isEmpty()) {
             ChatUtils.sendLocalMessage(
                     Component.literal("Usage: /a <message>").withStyle(ChatFormatting.RED));
+            return true;
+        }
+
+        if (message.length() > ANNOUNCE_MAX_LENGTH) {
+            refuseTooLong("/a", ANNOUNCE_MAX_LENGTH);
             return true;
         }
 
@@ -347,6 +361,24 @@ public final class GuildChatDispatcher {
 
     // ── Shared helpers ──────────────────────────────────────────────────
 
+    private static void refuseTooLong(String command, int limit) {
+        ChatUtils.sendLocalMessage(
+                Component.literal(command + " messages are limited to " + limit + " characters.")
+                        .withStyle(ChatFormatting.RED));
+    }
+
+    /** For a line that only encoding its spoilers has made too long for {@code whose} limit. */
+    private static void refuseEncodedSpoilers(String whose, int limit) {
+        ChatUtils.sendLocalMessage(
+                Component.literal(
+                                "Encoding your spoilers would exceed "
+                                        + whose
+                                        + " "
+                                        + limit
+                                        + " character limit.")
+                        .withStyle(ChatFormatting.RED));
+    }
+
     /**
      * Strips the {@link org.wynnvets.chat.BannedChars BannedChars} from a relay's text: a relayed
      * line skips Wynncraft's chat filter, and its local echo skips the server's.
@@ -354,13 +386,18 @@ public final class GuildChatDispatcher {
      * <p>Call it after {@code encodeSpoilers}, which strips the spoilers' content as it encodes
      * them, and never on the rank, whose pill is made of soft-set glyphs.</p>
      *
-     * @return the text to relay, or {@code null} when only whitespace is left: the line is then
-     *     neither sent nor echoed
+     * @return the text to relay, or {@code null} for a line to neither send nor echo: one with only
+     *     whitespace left, or, with a red line, one over {@link #RELAY_MAX_LENGTH}
      */
     private static String relayText(String message) {
         String text = BannedChars.stripAll(message);
         if (text.isBlank()) {
             VetsLogger.debug("Dropped a relay line left blank by the banned-character strip");
+            return null;
+        }
+        // The server trims before it cuts, and a Wynntils chat tab puts spaces in front.
+        if (text.strip().length() > RELAY_MAX_LENGTH) {
+            refuseEncodedSpoilers("the relay's", RELAY_MAX_LENGTH);
             return null;
         }
         return text;

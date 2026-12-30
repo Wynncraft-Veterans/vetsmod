@@ -324,8 +324,8 @@ its row says otherwise. The staff commands match their bare word as well, and pr
 |---|---|---|---|
 | `/g <message>` | none | `handleGuildChat` | Relayed to the bridge for a guildless waitlist-unlocked player (`waitlist`) and for a Returners player in a world queue (`queue`), where the game would drop it. A Returners line with a `\|\|` spoiler is re-sent encoded, or refused if that passes Wynncraft's 253 characters. Anything else passes through |
 | `/wg <message>` | `isUnlocked()` | `handleHonouraryChat` | Relayed as `honourary` for an honourary-unlocked player; anyone else gets a red refusal |
-| `/v <message>` | `isUnlocked()`, then `isStaff()`, whose failure also starts a rank refresh | `handleStaffChat` | Echoed, and sent to every other online staff member as `/msg <name> 🔐<message>`. Refused during `/stream` and above 234 characters |
-| `/a <message>` | as `/v` | `handleAnnounce` | Re-sent as `g ‼<message>` |
+| `/v <message>` | `isUnlocked()`, then `isStaff()`, whose failure also starts a rank refresh | `handleStaffChat` | Echoed, and sent to every other online staff member as `/msg <name> 🔐<message>`. Refused during `/stream` and above 232 characters, which keeps the `/msg` within 256 for a 16-character name |
+| `/a <message>` | as `/v` | `handleAnnounce` | Re-sent as `g ‼<message>`. Refused above 252 characters: the `‼` takes one of Wynncraft's 253, and a longer line is dropped without a reply |
 | `/encourage <version>` | as `/v` | `handleEncourage` | Re-sent as the `/g` line that tells players without vetsmod to get it ([vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §12) |
 | `/wv check <playerName>` | `isUnlocked()`, then `isConfirmedStaff()`, which refuses in red | `handleWvCheck` | As §1's, with the rest of the line as the name |
 | `/gu invite <name>`, `/guild invite <name>` | `isUnlocked()`, then `isReturners()` | `InviteGate.checkInvite` | The invite gate, below |
@@ -337,7 +337,8 @@ its row says otherwise. The staff commands match their bare word as well, and pr
 **The relays** (`/g`'s two and `/wg`) encode spoilers while `handleSpoilers` is on, remove the banned characters
 ([vetsmod_chat_pipeline.md](vetsmod_chat_pipeline.md) §4) and echo the line locally. With the inbound socket down
 they send nothing and print a red "Not sent" line, since the frame would be dropped in silence. The queue relay
-does the same while Wynntils doesn't know the player's guild rank, which the server requires. A line the server
+does the same while Wynntils doesn't know the player's guild rank, which the server requires. A line over 256
+characters once its spoilers are encoded is refused in red too, since the server would cut it there. A line the server
 refuses after the echo gets a red "Not delivered (<reason>)". A lost socket, or no reply within 15 s, prints
 nothing, because the line may well have been delivered.
 
