@@ -1,7 +1,9 @@
 package org.wynnvets.items;
 
+import com.wynntils.utils.mc.McUtils;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
@@ -264,6 +266,7 @@ final class LegacyTooltipRenderer {
         if (!NewFormatRenderer.isNewFormatItem(modified)
                 || !NewFormatRenderer.insertLegacyBoxLine(modified)) return tooltipLines;
         NewFormatRenderer.recolorPlainNameLine(modified, plainText);
+        TooltipRealigner.realign(modified, lineWidth());
         return markLegacy(modified);
     }
 
@@ -271,7 +274,8 @@ final class LegacyTooltipRenderer {
      * Rewrites a new-format tooltip in place: the name line goes gold (prefixed as in
      * {@link #namePrefix}), the LEGACY box goes before the rarity box, an enchanted item gets
      * its enchantment named, and an underrolled item its reroll box turned gold
-     * ({@link #markRerollBox}).
+     * ({@link #markRerollBox}). These can widen the tooltip, so the lines are then re-aligned
+     * ({@link TooltipRealigner}).
      *
      * <p>The target lines are found by font, not by index: Wynntils' layout keeps a custom-name
      * placeholder at line 0 and the name line at line 1, while other tooltip processors (such
@@ -293,7 +297,13 @@ final class LegacyTooltipRenderer {
         if (!NewFormatRenderer.insertLegacyBoxLine(modified)) return false;
         if (enchanted) appendEnchantmentBlock(modified);
         if (underrolled) markRerollBox(modified);
+        TooltipRealigner.realign(modified, lineWidth());
         return true;
+    }
+
+    /** Measures a line in the font it is drawn in, whose glyphs come from the resource pack. */
+    private static ToIntFunction<Component> lineWidth() {
+        return McUtils.mc().font::width;
     }
 
     /**
@@ -305,7 +315,7 @@ final class LegacyTooltipRenderer {
         UnderrollDetector.Result result =
                 UnderrollDetector.evaluate(LegacyItemHandler.currentItemStack);
         if (result.fromStatsPage() && result.rerolls() == 0) {
-            NewFormatRenderer.insertZeroRerollLine(modified);
+            NewFormatRenderer.insertZeroRerollLine(modified, lineWidth());
         }
     }
 

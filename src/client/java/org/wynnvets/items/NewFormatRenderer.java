@@ -5,6 +5,7 @@ import com.wynntils.core.text.fonts.wynnfonts.BannerBoxFont;
 import com.wynntils.utils.colors.CustomColor;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.ToIntFunction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -31,7 +32,8 @@ import org.wynnvets.logging.VetsLogger;
 final class NewFormatRenderer {
 
     /** Font of Wynncraft's new-format emblem/frame line (lore[0], the duplicate item name). */
-    private static final FontDescription EMBLEM_FRAME_FONT =
+    // Package-private for unit tests. See TooltipRealignerTest.
+    static final FontDescription EMBLEM_FRAME_FONT =
             new FontDescription.Resource(Identifier.parse("tooltip/emblem/frame"));
 
     /** Font of Wynncraft's boxed labels: the rarity line's chips and the page headers. */
@@ -46,7 +48,8 @@ final class NewFormatRenderer {
     static final FontDescription DIVIDER_FONT =
             new FontDescription.Resource(Identifier.parse("tooltip/divider"));
 
-    /** Font whose glyphs only move the cursor ({@link FontManager#calculateOffset}). */
+    /** Font whose glyphs only move the cursor. See {@link #space}. */
+    // Package-private for unit tests. See TooltipRealignerTest.
     static final FontDescription SPACE_FONT =
             new FontDescription.Resource(Identifier.parse("space"));
 
@@ -62,9 +65,6 @@ final class NewFormatRenderer {
      * {@code WynnItemParser} finds the line by it too.
      */
     private static final char REROLL_BADGE_RIGHT = (char) 0xF005;
-
-    /** How far right Wynncraft starts a reroll line with a one-digit count, in pixels. */
-    private static final int REROLL_INDENT = 123;
 
     /**
      * Box half of the gold LEGACY chip in the {@code banner/box} font. Its
@@ -170,7 +170,7 @@ final class NewFormatRenderer {
      * 0, while Wynntils keeps a customName placeholder there and the
      * emblem/frame line at index 1.
      */
-    private static int findNameLine(List<Component> lines) {
+    static int findNameLine(List<Component> lines) {
         for (int i = 0; i < lines.size(); i++) {
             if (containsFont(lines.get(i), EMBLEM_FRAME_FONT)) return i;
         }
@@ -440,35 +440,42 @@ final class NewFormatRenderer {
      * Inserts a reroll line reading 0, its box and badge gold, after the last section
      * divider: where Wynncraft draws the line on page 1 when the count is above 0. Does nothing
      * when the tooltip has no divider.
+     *
+     * @param width measures a line, as {@code Font.width} does
      */
-    static void insertZeroRerollLine(List<Component> lines) {
+    static void insertZeroRerollLine(List<Component> lines, ToIntFunction<Component> width) {
         int divider = -1;
         for (int i = 0; i < lines.size(); i++) {
             if (containsFont(lines.get(i), DIVIDER_FONT)) divider = i;
         }
-        if (divider >= 0) lines.add(divider + 1, zeroRerollLine());
+        if (divider < 0) return;
+        Component reroll = zeroReroll();
+        int indent = TooltipRealigner.layoutWidth(lines, width) - width.applyAsInt(reroll);
+        lines.add(divider + 1, Component.empty().append(space(indent)).append(reroll));
+    }
+
+    /** An offset glyph that moves the cursor {@code pixels}, to the left when negative. */
+    static MutableComponent space(int pixels) {
+        return Component.literal(FontManager.calculateOffset(0, pixels))
+                .setStyle(Style.EMPTY.withFont(SPACE_FONT));
     }
 
     /**
-     * Builds the reroll line for a count of 0, laid out as Wynncraft lays out a one-digit
-     * count: an indent, the boxed count (Wynntils' {@link BannerBoxFont#buildMessage}, then a
-     * 2 px gap), and the badge's two halves. The left half is the tinted one, gold here; the
-     * right half is drawn untinted, as Wynncraft draws it.
+     * Builds what Wynncraft right-aligns on the reroll line, for a count of 0: the boxed count
+     * (Wynntils' {@link BannerBoxFont#buildMessage}, then a 2 px gap) and the badge's two
+     * halves. The left half is the tinted one, gold here; the right half is drawn untinted, as
+     * Wynncraft draws it.
      */
-    private static MutableComponent zeroRerollLine() {
-        Style space = Style.EMPTY.withFont(SPACE_FONT);
+    private static MutableComponent zeroReroll() {
         Style badge = Style.EMPTY.withFont(TOOLTIP_BANNER_FONT).withShadowColor(BOX_SHADOW);
         return Component.empty()
-                .append(
-                        Component.literal(FontManager.calculateOffset(0, REROLL_INDENT))
-                                .setStyle(space))
                 .append(
                         BannerBoxFont.buildMessage(
                                 "0",
                                 CustomColor.fromChatFormatting(ChatFormatting.GOLD),
                                 CustomColor.fromChatFormatting(ChatFormatting.BLACK),
                                 FontManager.calculateOffset(0, 2)))
-                .append(Component.literal(FontManager.calculateOffset(0, -1)).setStyle(space))
+                .append(space(-1))
                 .append(
                         Component.literal(String.valueOf(REROLL_BADGE_LEFT))
                                 .setStyle(badge.withColor(GOLD)))

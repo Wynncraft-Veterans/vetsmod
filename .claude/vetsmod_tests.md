@@ -523,6 +523,12 @@ Subject: [`LegacyTooltipRenderer`](../src/client/java/org/wynnvets/items/LegacyT
 
 `LegacyTooltipRenderer` strips the percentage suffix Wynntils or wynnmod appends to an item's name before matching the name against `definitions.yml`. Pins `stripPercentSuffix` on each form the two mods write. Not covered: rewriting a tooltip, which needs the hovered stack and the config.
 
+### `TooltipRealignerTest`
+
+Subject: [`TooltipRealigner`](../src/client/java/org/wynnvets/items/TooltipRealigner.java)
+
+`TooltipRealigner` moves a rewritten tooltip's centred lines and right-aligned values to fit its new width. Pins which lines count as which, on the line shapes seen in item dumps, how the original layout's width is read, and that the text keeps its styles. Widths come from a made-up font. Not covered: the real glyph widths, which come from Wynncraft's resource pack.
+
 ## `org.wynnvets.laurels`
 
 ### `LaurelCommandsTest`

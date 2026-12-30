@@ -1,5 +1,6 @@
 package org.wynnvets.items;
 
+import com.wynntils.core.text.fonts.FontManager;
 import com.wynntils.utils.mc.McUtils;
 import java.util.List;
 import java.util.Map;
@@ -55,15 +56,14 @@ import org.wynnvets.logging.VetsLogger;
  * width comes from Wynncraft's resource pack.</p>
  *
  * <p>The cursor is moved with the {@code minecraft:space} font's signed advances: the code point
- * {@code U+D0000 + n} moves it {@code n} pixels, left when {@code n} is negative. Only the
- * count's padding is drawn in that font; the kerns inside the {@code banner/box} and
- * {@code tooltip/socket} runs rely on those fonts resolving the same code points, as Wynntils'
- * {@code BannerBoxFont} does.</p>
+ * {@code U+D0000 + n} moves it {@code n} pixels, left when {@code n} is negative
+ * ({@link FontManager#calculateOffset}). Only the count's padding is drawn in that font; the kerns
+ * inside the {@code banner/box} and {@code tooltip/socket} runs rely on those fonts resolving the
+ * same code points, as Wynntils' {@code BannerBoxFont} does.</p>
  */
 final class LegacyEnchantmentRenderer {
 
     private static final FontDescription BANNER_BOX_FONT = NewFormatRenderer.BANNER_BOX_FONT;
-    private static final FontDescription SPACE_FONT = NewFormatRenderer.SPACE_FONT;
     private static final FontDescription SOCKET_FONT =
             new FontDescription.Resource(Identifier.parse("tooltip/socket"));
     private static final FontDescription PAGE_FONT =
@@ -72,9 +72,6 @@ final class LegacyEnchantmentRenderer {
             new FontDescription.Resource(Identifier.parse("language/wynncraft"));
     private static final FontDescription DEFAULT_FONT =
             new FontDescription.Resource(Identifier.parse("default"));
-
-    /** Base of the {@code minecraft:space} font's signed-advance range. */
-    private static final int SPACE_BASE = 0xD0000;
 
     /** Opening edge of a box in the {@code banner/box} font. */
     private static final char BOX_START = (char) 0xE060;
@@ -440,7 +437,7 @@ final class LegacyEnchantmentRenderer {
                 Component.empty()
                         .setStyle(Style.EMPTY.withColor(BOX_FILL).withShadowColor(BOX_SHADOW))
                         .append(
-                                Component.literal(BOX_START + background + spacer(backKern))
+                                Component.literal(BOX_START + background + kern(backKern))
                                         .setStyle(Style.EMPTY.withFont(BANNER_BOX_FONT))
                                         .append(lettering));
 
@@ -456,9 +453,7 @@ final class LegacyEnchantmentRenderer {
         return Component.empty()
                 .setStyle(Style.EMPTY.withColor(ChatFormatting.WHITE).withFont(DEFAULT_FONT))
                 .append(box)
-                .append(
-                        Component.literal(spacer(padding))
-                                .setStyle(Style.EMPTY.withFont(SPACE_FONT)))
+                .append(NewFormatRenderer.space(padding))
                 .append(count);
     }
 
@@ -481,7 +476,7 @@ final class LegacyEnchantmentRenderer {
                                                 .withColor(ChatFormatting.WHITE)
                                                 .withFont(DEFAULT_FONT))
                                 .append(
-                                        Component.literal(element.sprite + spacer(-1))
+                                        Component.literal(element.sprite + kern(-1))
                                                 .setStyle(Style.EMPTY.withFont(SOCKET_FONT)))
                                 .append(Component.literal(" "))
                                 .append(
@@ -503,9 +498,9 @@ final class LegacyEnchantmentRenderer {
     private static String boxBackground(String label) {
         StringBuilder background = new StringBuilder();
         for (int i = 0; i < label.length(); i++) {
-            background.append(spacer(-1)).append(boxGlyph(label.charAt(i), BOX_BG_A, BOX_SPACE));
+            background.append(kern(-1)).append(boxGlyph(label.charAt(i), BOX_BG_A, BOX_SPACE));
         }
-        return background.append(spacer(-1)).append(BOX_END).toString();
+        return background.append(kern(-1)).append(BOX_END).toString();
     }
 
     /**
@@ -533,11 +528,8 @@ final class LegacyEnchantmentRenderer {
         return space;
     }
 
-    /**
-     * Encodes a horizontal cursor movement of {@code advance} pixels as a
-     * {@code minecraft:space} font codepoint. Negative values move left.
-     */
-    private static String spacer(int advance) {
-        return new String(Character.toChars(SPACE_BASE + advance));
+    /** A cursor movement inside a run, which has no font of its own to set. */
+    private static String kern(int pixels) {
+        return FontManager.calculateOffset(0, pixels);
     }
 }

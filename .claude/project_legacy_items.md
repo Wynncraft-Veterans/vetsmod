@@ -16,6 +16,7 @@ A legacy item is one Wynncraft no longer makes: an old-format item, or a copy th
 | Detection, and the state the hooks share | [LegacyItemHandler](../src/client/java/org/wynnvets/items/LegacyItemHandler.java) (§2) |
 | Tooltip rewrite | [LegacyTooltipRenderer](../src/client/java/org/wynnvets/items/LegacyTooltipRenderer.java), with [NewFormatRenderer](../src/client/java/org/wynnvets/items/NewFormatRenderer.java) for new-format tooltips (§4) |
 | The enchantment's name | [LegacyEnchantmentRenderer](../src/client/java/org/wynnvets/items/LegacyEnchantmentRenderer.java) (§4) |
+| Lines moved to fit the new width | [TooltipRealigner](../src/client/java/org/wynnvets/items/TooltipRealigner.java) (§4) |
 | Too few rerolls | [UnderrollDetector](../src/client/java/org/wynnvets/items/UnderrollDetector.java) (§4) |
 | Lore text rules, unit-testable | [LegacyLoreText](../src/client/java/org/wynnvets/items/LegacyLoreText.java) |
 | Slot highlight | [LegacyHighlightPainter](../src/client/java/org/wynnvets/items/LegacyHighlightPainter.java), styled by [LegacyItemStyle](../src/client/java/org/wynnvets/config/LegacyItemStyle.java) (§5) |
@@ -57,6 +58,10 @@ The file's header describes the format and a comment above each section says wha
 `LegacySlotTooltipMixin` (container slots), `LegacyItemTooltipMixin` (the other item tooltips) and `LegacyScreenshotMixin` (Wynntils' item screenshot) call it, through `LegacyItemHandler.rewriteTooltip`, with the lines about to be drawn. It tries §2's checks in the same order, and the first match rewrites the tooltip. One branch comes before them: Wynntils' `ItemStatInfoFeature` can leave line 0 blank, and the name is then taken from the stack. The class Javadoc lists the branches and how the old-format and new-format rewrites differ.
 
 The percentage suffix Wynntils or wynnmod adds to a name (`[61.7%]`) is taken off before matching and put back after. Both mods' forms have to be recognised (`PERCENT_SUFFIX_PATTERN`): left in the name, it stops the gold name and the prefixes from finding their text while the LEGACY box still goes in.
+
+### Fitting the new width — `TooltipRealigner`
+
+Wynncraft and Wynntils place a tooltip's centred lines and right-hand values for its widest line, with offset glyphs. The name prefix and the LEGACY box often make it wider, so each new-format rewrite ends by moving those lines to match. Nothing in a line says how it is aligned, so `TooltipRealigner` goes by its offsets; the class Javadoc has the rules. If a new kind of line ends up in the wrong place, an item dump shows its glyphs.
 
 ### `LegacyEnchantmentRenderer`
 
