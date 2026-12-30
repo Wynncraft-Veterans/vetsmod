@@ -13,7 +13,7 @@ The top 3 Returners in each of four metrics get a laurel above their nametag, se
 | Model | [`org.wynnvets.laurels`](../src/client/java/org/wynnvets/laurels/): `LaurelMetric`, `Laurel`, `LaurelStandings` |
 | Fetch | [`LaurelPoller`](../src/client/java/org/wynnvets/fetcher/polling/LaurelPoller.java), 5 min, through `PolledJson` ([vetsmod_networking.md](vetsmod_networking.md) §5) |
 | Badges and the encoding | [`LaurelBadges`](../src/client/java/org/wynnvets/laurels/LaurelBadges.java), the only class that touches Wynntils' badge types |
-| Hook | [`LaurelBarMixin`](../src/client/java/org/wynnvets/mixin/client/LaurelBarMixin.java), in `vetsmod.laurels.mixins.json` ([vetsmod_mixins.md](vetsmod_mixins.md)) |
+| Hook | [`LaurelBarMixin`](../src/client/java/org/wynnvets/mixin/client/LaurelBarMixin.java), in `vetsmod.wynntils.mixins.json` ([vetsmod_mixins.md](vetsmod_mixins.md)) |
 | Staff command | [`LaurelCommands`](../src/client/java/org/wynnvets/laurels/LaurelCommands.java): `/wv laurels update` and `return` (§8) |
 | Streak fallback | [`StreakCrawl`](../src/client/java/org/wynnvets/laurels/StreakCrawl.java), temporary (§9) |
 | Sheet | `src/main/resources/assets/vetsmod/textures/nametag/laurels.png`, with its notice beside it (§7) |

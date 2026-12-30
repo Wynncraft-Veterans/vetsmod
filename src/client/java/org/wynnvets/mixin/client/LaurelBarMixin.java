@@ -25,7 +25,7 @@ import org.wynnvets.listeners.ServerConnectionListener;
  * encoding and the failure modes are in {@code vetsmod_laurels.md}; the logic is
  * {@link LaurelBadges}'s.
  *
- * <p><b>This mixin is in its own, non-required config</b>, {@code vetsmod.laurels.mixins.json},
+ * <p><b>This mixin is in the non-required config</b>, {@code vetsmod.wynntils.mixins.json},
  * with {@code require = 0} on both wraps, so a Wynntils refactor of {@code drawBadges} costs the
  * laurels and not the game. {@code remap = false} marks the target as Wynntils' own class; with
  * Minecraft unobfuscated nothing is remapped either way.</p>

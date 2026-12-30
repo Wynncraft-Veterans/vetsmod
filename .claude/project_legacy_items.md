@@ -18,9 +18,8 @@ A legacy item is one Wynncraft no longer makes: an old-format item, or a copy th
 | The enchantment's name | [LegacyEnchantmentRenderer](../src/client/java/org/wynnvets/items/LegacyEnchantmentRenderer.java) (§4) |
 | Too few rerolls | [UnderrollDetector](../src/client/java/org/wynnvets/items/UnderrollDetector.java) (§4) |
 | Lore text rules, unit-testable | [LegacyLoreText](../src/client/java/org/wynnvets/items/LegacyLoreText.java) |
-| Screenshots | [LegacyScreenshotHandler](../src/client/java/org/wynnvets/items/LegacyScreenshotHandler.java) and [ScreenshotLatch](../src/client/java/org/wynnvets/items/ScreenshotLatch.java) (§4) |
 | Slot highlight | [LegacyHighlightPainter](../src/client/java/org/wynnvets/items/LegacyHighlightPainter.java), styled by [LegacyItemStyle](../src/client/java/org/wynnvets/config/LegacyItemStyle.java) (§5) |
-| Mixins | `LegacyHighlightMixin`, `LegacyHotbarMixin`, `LegacyItemTooltipMixin`, `LegacySlotTooltipMixin`: [vetsmod_mixins.md](vetsmod_mixins.md), "Legacy item" |
+| Mixins | `LegacyHighlightMixin`, `LegacyHotbarMixin`, `LegacyItemTooltipMixin`, `LegacySlotTooltipMixin`, `LegacyScreenshotMixin`: [vetsmod_mixins.md](vetsmod_mixins.md), "Legacy item" |
 | Wynntils events | [LegacyHighlightEventListener](../src/client/java/org/wynnvets/listeners/LegacyHighlightEventListener.java), [LegacyTooltipEventListener](../src/client/java/org/wynnvets/listeners/LegacyTooltipEventListener.java) |
 
 ## 2. Detection cascade — `LegacyItemHandler.isLegacyItem(ItemStack)`
@@ -55,7 +54,7 @@ The file's header describes the format and a comment above each section says wha
 
 ## 4. Tooltip rewriting — `LegacyTooltipRenderer.processTooltip()`
 
-`LegacySlotTooltipMixin` (container slots) and `LegacyItemTooltipMixin` (the other item tooltips) call it with the lines about to be drawn. It tries §2's checks in the same order, and the first match rewrites the tooltip. One branch comes before them: Wynntils' `ItemStatInfoFeature` can leave line 0 blank, and the name is then taken from the stack. The class Javadoc lists the branches and how the old-format and new-format rewrites differ.
+`LegacySlotTooltipMixin` (container slots), `LegacyItemTooltipMixin` (the other item tooltips) and `LegacyScreenshotMixin` (Wynntils' item screenshot) call it, through `LegacyItemHandler.rewriteTooltip`, with the lines about to be drawn. It tries §2's checks in the same order, and the first match rewrites the tooltip. One branch comes before them: Wynntils' `ItemStatInfoFeature` can leave line 0 blank, and the name is then taken from the stack. The class Javadoc lists the branches and how the old-format and new-format rewrites differ.
 
 The percentage suffix Wynntils or wynnmod adds to a name (`[61.7%]`) is taken off before matching and put back after. Both mods' forms have to be recognised (`PERCENT_SUFFIX_PATTERN`): left in the name, it stops the gold name and the prefixes from finding their text while the LEGACY box still goes in.
 
@@ -73,15 +72,9 @@ Names the one enchantment an enchanted legacy item carries, while `legacyItemSho
 
 **Known miss.** An item not yet shown on page 1 is UNKNOWN, which is never flagged. The item dump's `vetsmodAnalysis.underroll` line shows the verdict, its source, the count and the threshold (`UNDERROLLED (stats page, rerolls 1, min 2)`).
 
-### `LegacyScreenshotHandler`
+### Item screenshots
 
-Wynntils' item screenshot captures the tooltip before vetsmod rewrites it, so vetsmod takes its own and puts it on the clipboard over Wynntils' copy:
-
-1. Wynntils' screenshot key is pressed in an inventory. If the hovered slot holds a legacy item, `LegacyTooltipEventListener` arms a one-shot latch.
-2. The next pass that rewrites a legacy tooltip consumes the latch, renders the final lines offscreen, and copies the image 250 ms later, after Wynntils' own copy.
-3. A press no pass picks up expires after a second, so it cannot fire on a later tooltip. Wynntils' compare view is such a case: it bypasses the mixins.
-
-The image must be drawn at (10, 10), where Wynntils draws its own: until its capture has been read back, Wynntils forces that position onto every tooltip. At another position the image is cut off at the right and bottom.
+`LegacyScreenshotMixin` gives Wynntils' item screenshot the rewritten lines and border; its Javadoc has why it hooks there and what a changed Wynntils costs. Like Wynntils' screenshot of any item, the image lacks the 2-unit gap a live tooltip has under the name.
 
 ## 5. Visual rendering — gradient + sprite
 
@@ -101,8 +94,9 @@ The nine `legacyItem*` keys, their defaults, and the colour and sprite names are
 - **Hotbar:** `Hud.extractSlot()` → `LegacyHotbarMixin` → `LegacyHighlightPainter`.
 - **Container slot:** Wynntils' `SlotRenderEvent.Pre` → `LegacyHighlightEventListener` → `LegacyHighlightPainter`.
 - **Hovered item:** recorded in `LegacyItemHandler` before its tooltip is built, by `LegacyHighlightMixin` (the slot under the mouse), `LegacyTooltipEventListener` (also the slot the keyboard selected) or `LegacyItemTooltipMixin` (item tooltips outside containers).
-- **Container tooltip:** Wynntils sets the slot widget's tooltip → `LegacySlotTooltipMixin` reads it back → `processTooltip` → a new tooltip in its place, with the gold border.
-- **Other tooltips:** `GuiGraphicsExtractor.setTooltipForNextFrame()` → `LegacyItemTooltipMixin` → `processTooltip` → drawn with the new lines and border.
+- **Container tooltip:** Wynntils sets the slot widget's tooltip → `LegacySlotTooltipMixin` reads it back → `LegacyItemHandler.rewriteTooltip` → a new tooltip in its place, with the gold border.
+- **Other tooltips:** `GuiGraphicsExtractor.setTooltipForNextFrame()` → `LegacyItemTooltipMixin` → `LegacyItemHandler.rewriteTooltip` → drawn with the new lines and border.
+- **Item screenshot:** Wynntils' `ItemScreenshotFeature.takeScreenshot()` → `LegacyScreenshotMixin` → `LegacyItemHandler.rewriteTooltip` → drawn by Wynntils with the new lines and border.
 
 Detection runs for every slot on every frame. Only the underroll verdict and the inventory scan for a Block Bank are cached.
 
@@ -118,7 +112,7 @@ Detection runs for every slot on every frame. Only the underroll verdict and the
 - **Block Bank (housing edit mode)**: the Block Bank, an `ender_chest` with the lore "A portable version of the block bank", is carried in the inventory while in housing edit mode, where nothing can be legacy. It is the dependable signal for that mode: Wynntils' `isInEditMode()` is set from a chat line ("You are now in housing edit mode") and stays false when edit mode was entered without it.
 - **Blocked screens** (`blocked_screen_titles`): the housing and island menus use the enchantment glint to mark buttons. The Party Finder names a button after each activity, and its "Wynnter Fair" snowball matched that `definitions` entry. Its title has no text, only a spacer and one interface-font glyph per view (U+E03D Create, U+E03E Join, U+E03F Queue, U+E040 Search). Only Queue's title has been dumped (U+CFFE4 U+E03F), so the pattern accepts any spacer. Nothing on these screens is legacy, the player's inventory below the menu included.
 - **Old-server compat**: a server without the new resource pack would draw the gold border in garish fallback colours. The border waits for `newTooltipStylesAvailable`, which turns on when an item with a `tooltip_style` or a new-format font is seen, and resets on disconnect. The code to remove once no such server is left is marked `PATCH(old-server-compat)`.
-- **Retro textures**: while the retro pack is live it turns every Wynncraft tooltip style, `unique` included, into vanilla's frame, and keeps Wynncraft's unique sprites as the style `vetsmod:legacy` ([vetsmod_retro.md](vetsmod_retro.md) §6). `LegacyItemHandler.legacyBorder()` picks between that and `minecraft:unique`; always take the border from it.
+- **Retro textures**: while the retro pack is live it turns every Wynncraft tooltip style, `unique` included, into vanilla's frame, and keeps Wynncraft's unique sprites as the style `vetsmod:legacy` ([vetsmod_retro.md](vetsmod_retro.md) §6). `LegacyItemHandler.rewriteTooltip` picks between that and `minecraft:unique`, and returns the border to draw with.
 - **Two slot painters**: with retro live, `RetroSlotListener` draws retro's glass first (`HIGHEST`) and the legacy highlight goes over it (`LOWEST`), so a legacy item in a glazed slot still shows its highlight. Neither knows of the other.
 
 A `/wv debug` item dump shows what these checks found, under `vetsmodAnalysis`.

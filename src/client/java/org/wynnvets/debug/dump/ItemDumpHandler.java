@@ -309,7 +309,7 @@ public final class ItemDumpHandler {
         }
 
         // Two views of the tooltip's lines: freshTooltip is built now, with no render-time rewrite
-        // run on it, and capturedTooltip is what LegacyItemTooltipMixin last received, after
+        // run on it, and capturedTooltip is what the legacy tooltip mixins last received, after
         // Wynntils' and wynnmod's. Diffing the two shows what they rewrote (see TooltipCapture).
         root.add("freshTooltip", HoverDumps.buildFreshTooltipDump(stack));
         if (hovered) {

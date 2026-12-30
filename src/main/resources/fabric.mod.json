@@ -29,7 +29,7 @@
 			"environment": "client"
 		},
 		{
-			"config": "vetsmod.laurels.mixins.json",
+			"config": "vetsmod.wynntils.mixins.json",
 			"environment": "client"
 		}
 	],

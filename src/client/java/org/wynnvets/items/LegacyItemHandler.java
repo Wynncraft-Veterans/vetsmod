@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -24,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import org.wynnvets.config.VetsConfig;
 import org.wynnvets.config.VetsConfigKeys;
-import org.wynnvets.logging.VetsLogger;
+import org.wynnvets.debug.dump.TooltipCapture;
 import org.wynnvets.retro.LivePack;
 import org.wynnvets.retro.rules.RetroAssetIds;
 
@@ -32,7 +31,7 @@ import org.wynnvets.retro.rules.RetroAssetIds;
  * Legacy-item detection, and the state the legacy-item hooks share.
  *
  * <p>{@link #isLegacyItem} decides the slot highlight ({@link LegacyHighlightPainter}) and
- * {@link #processTooltip} rewrites the tooltip ({@link LegacyTooltipRenderer}). The name lists
+ * {@link #rewriteTooltip} rewrites the tooltip ({@link LegacyTooltipRenderer}). The name lists
  * both consult come from {@code definitions.yml} through {@link ItemDefinitions}; the lore,
  * foil and item-id checks are the static predicates here.</p>
  *
@@ -41,7 +40,7 @@ import org.wynnvets.retro.rules.RetroAssetIds;
  * {@link org.wynnvets.listeners.LegacyTooltipEventListener LegacyTooltipEventListener}, and
  * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin} for the
  * item-stack tooltips outside containers) set the hovered item before its tooltip is rewritten;
- * the rewrite reads it and sets {@link #lastProcessedWasLegacy} for the tooltip mixins.</p>
+ * the rewrite reads it.</p>
  */
 public final class LegacyItemHandler {
 
@@ -55,8 +54,8 @@ public final class LegacyItemHandler {
     public static Slot currentHoveredSlot = null;
 
     /**
-     * Whether the last {@link #processTooltip} call rewrote the tooltip. The tooltip mixin
-     * reads it to pick the gold border and to decide on the legacy screenshot.
+     * Whether the last {@link LegacyTooltipRenderer#processTooltip} call rewrote the tooltip.
+     * {@link #rewriteTooltip} reads it to pick the gold border.
      */
     public static boolean lastProcessedWasLegacy = false;
 
@@ -103,7 +102,7 @@ public final class LegacyItemHandler {
      *
      * @return the tooltip style's identifier
      */
-    public static Identifier legacyBorder() {
+    private static Identifier legacyBorder() {
         return LivePack.isLegacyTooltipStyle() ? RETRO_LEGACY_BORDER : UNIQUE_BORDER;
     }
 
@@ -364,41 +363,38 @@ public final class LegacyItemHandler {
             Pattern.compile(
                     "^(Mythic|Fabled|Set|Legendary|Rare|Unique|Normal|Junk|Misc\\.|Crafting) [Ii]tem(?: (\\[\\d+\\]))?$");
 
-    /**
-     * Returns the tooltip rewritten for a legacy item, or {@code tooltipLines} itself when it
-     * is not one; see {@link LegacyTooltipRenderer#processTooltip}.
-     */
-    public static List<Component> processTooltip(List<Component> tooltipLines) {
-        return LegacyTooltipRenderer.processTooltip(tooltipLines);
-    }
+    /** A legacy item's rewritten tooltip, and the border to draw it with. */
+    public record RewrittenTooltip(List<Component> lines, Identifier border) {}
 
     /**
-     * Copies a screenshot of {@code tooltip}, as rewritten and drawn in {@code border}, to the
-     * clipboard over Wynntils' screenshot of the original, when the last processed tooltip was
-     * legacy and a press of Wynntils' screenshot keybind is latched
-     * ({@link #notifyScreenshotKeyPressed}). The latch is consumed either way; see
-     * {@link LegacyScreenshotHandler}.
+     * Rewrites the hovered item's tooltip if it is a legacy item's, with the gold border once the
+     * server's new tooltip styles have been seen, and records the pass for the item-dump tool
+     * ({@link TooltipCapture}).
+     *
+     * @param components the tooltip's lines, which are not modified
+     * @param background the tooltip style it would be drawn with otherwise; may be {@code null}
+     * @return the rewrite, or {@code null} to leave the tooltip as it is
      */
-    public static void screenshotIfRequested(
-            Font font, List<Component> tooltip, Identifier border) {
-        boolean requested = LegacyScreenshotHandler.isScreenshotRequested();
-        if (requested) {
-            VetsLogger.info(
-                    "Screenshot key detected — lastProcessedWasLegacy={}, tooltipSize={}",
-                    lastProcessedWasLegacy,
-                    tooltip.size());
-        }
-        if (lastProcessedWasLegacy && requested) {
-            LegacyScreenshotHandler.takeScreenshot(font, tooltip, border);
-        }
-    }
-
-    /**
-     * Called when the Wynntils screenshot keybind is pressed over a legacy item in an inventory,
-     * by {@link org.wynnvets.listeners.LegacyTooltipEventListener LegacyTooltipEventListener}.
-     */
-    public static void notifyScreenshotKeyPressed() {
-        LegacyScreenshotHandler.notifyKeyPressed();
+    public static RewrittenTooltip rewriteTooltip(
+            List<Component> components, Identifier background) {
+        List<Component> modified = LegacyTooltipRenderer.processTooltip(components);
+        boolean rewritten = modified != components;
+        // BEGIN PATCH(old-server-compat): Revert to just lastProcessedWasLegacy check.
+        Identifier border =
+                rewritten && lastProcessedWasLegacy && newTooltipStylesAvailable
+                        ? legacyBorder()
+                        : background;
+        // END PATCH(old-server-compat)
+        TooltipCapture.record(
+                true,
+                currentItemStack,
+                components,
+                modified,
+                rewritten,
+                false,
+                border,
+                lastProcessedWasLegacy);
+        return rewritten ? new RewrittenTooltip(modified, border) : null;
     }
 
     /**

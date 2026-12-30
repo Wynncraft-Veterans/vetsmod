@@ -7,15 +7,16 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Static debug-only capture of the most recent tooltip list seen by
- * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin}.
+ * Static debug-only capture of the most recent tooltip list that the legacy tooltip mixins gave
+ * {@link org.wynnvets.items.LegacyItemHandler#rewriteTooltip LegacyItemHandler.rewriteTooltip}.
  *
- * <p>The mixin runs at the inner {@code GuiGraphicsExtractor.setTooltipForNextFrame}
- * overload, which sits <em>after</em> any third-party processor that
+ * <p>Wynntils' tooltip features are done with the list by then.
+ * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin LegacyItemTooltipMixin} runs at
+ * the inner {@code GuiGraphicsExtractor.setTooltipForNextFrame}
+ * overload, which also sits <em>after</em> any third-party processor that
  * intercepts {@code AbstractContainerScreen.renderTooltip}'s call site
  * (e.g. wynnmod's {@code LowAbstractContainerScreenMixin} {@code @WrapOperation}).
- * The captured input list therefore reflects post-Wynntils, post-wynnmod
- * state — exactly what vetsmod's legacy detection actually sees.</p>
+ * The captured input list is therefore exactly what vetsmod's legacy detection actually sees.</p>
  *
  * <p>Used by {@link HoverDumps} to compare the captured list against
  * a freshly-built tooltip ({@code Screen.getTooltipFromItem}).  That path
@@ -77,9 +78,7 @@ public final class TooltipCapture {
 
     /**
      * Whether the last stored record's input and output were the same list
-     * instance, which
-     * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin
-     * LegacyItemTooltipMixin} passes when it did not rewrite the tooltip.
+     * instance, as they are when the tooltip was not rewritten.
      * Use this rather than comparing the snapshots:
      * {@link #record} copies input and output into separate lists.
      */
@@ -102,9 +101,7 @@ public final class TooltipCapture {
     }
 
     /**
-     * The stack passed with the last stored record.
-     * {@link org.wynnvets.mixin.client.legacy.LegacyItemTooltipMixin
-     * LegacyItemTooltipMixin} passes
+     * The stack passed with the last stored record:
      * {@link org.wynnvets.items.LegacyItemHandler#currentItemStack
      * LegacyItemHandler.currentItemStack}, which is set outside the hooked
      * call and may not belong to the recorded tooltip; {@code ItemStack.EMPTY}
@@ -115,7 +112,7 @@ public final class TooltipCapture {
     }
 
     /**
-     * A shallow copy of the list the mixin received on the last stored record;
+     * A shallow copy of the list a mixin received on the last stored record;
      * an empty list before the first.
      */
     public static List<Component> inputSnapshot() {
@@ -132,19 +129,16 @@ public final class TooltipCapture {
     }
 
     /**
-     * Whether the last stored record came from a pass in which
-     * {@link org.wynnvets.items.LegacyItemHandler#processTooltip LegacyItemHandler.processTooltip}
-     * returned a rewritten list, so the mixin cancelled the call and re-invoked
-     * it with the rewrite.
+     * Whether the last stored record came from a pass that rewrote the list.
      */
     public static boolean processed() {
         return processed;
     }
 
     /**
-     * Whether the last stored record was made while the mixin's reentry guard
+     * Whether the last stored record was made while {@code LegacyItemTooltipMixin}'s reentry guard
      * was set — in practice always {@code false}: the only call that passes
-     * {@code true} is the mixin's reentry branch, which cannot run before the
+     * {@code true} is that mixin's reentry branch, which cannot run before the
      * rewrite branch has already stored a record, so {@link #record} drops it.
      */
     public static boolean reentryGuardActive() {
@@ -152,8 +146,7 @@ public final class TooltipCapture {
     }
 
     /**
-     * The tooltip-style identifier carried by the last stored record:
-     * {@link org.wynnvets.items.LegacyItemHandler#legacyBorder() legacyBorder()}
+     * The tooltip-style identifier carried by the last stored record: the gold border
      * when the list was rewritten, the item was flagged legacy and new tooltip
      * styles are available; otherwise the call's own background identifier,
      * which may be {@code null}. {@code null} before the first record.
@@ -165,9 +158,7 @@ public final class TooltipCapture {
     /**
      * {@link org.wynnvets.items.LegacyItemHandler#lastProcessedWasLegacy
      * LegacyItemHandler.lastProcessedWasLegacy} as read when the last stored
-     * record was made, after
-     * {@link org.wynnvets.items.LegacyItemHandler#processTooltip
-     * LegacyItemHandler.processTooltip} had run for that pass.
+     * record was made, after the rewrite had run for that pass.
      */
     public static boolean lastProcessedWasLegacyAfter() {
         return lastProcessedWasLegacyAfter;

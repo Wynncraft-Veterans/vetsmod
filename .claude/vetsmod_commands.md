@@ -381,7 +381,6 @@ box with the command for the name it found.
 |---|---|---|---|
 | Numpad `+` | `itemDump` on (`/wv debug set itemDump true`) | `DebugKeyHandler` → `ItemDumpHandler.dump` | Writes the hovered item to a JSON file under `vetsmod/dumps/items/`. [vetsmod_retro.md](vetsmod_retro.md) §9 has its retro block |
 | Shift + numpad `+` | as numpad `+` | `DebugKeyHandler` → `ContainerDumpHandler.dump` | Writes every item of the open container to one JSON file under `vetsmod/dumps/containers/`, the player's own slots included |
-| Wynntils' screenshot keybind, in an inventory | none | `LegacyTooltipEventListener` → `LegacyItemHandler.notifyScreenshotKeyPressed` | Tells the legacy-item code that the key was pressed ([project_legacy_items.md](project_legacy_items.md)) |
 | Typing in the chat box while in a world queue | none | `CommandSuggestionsMixin` | Hides the chat box's usage hint and its red parse error ([vetsmod_mixins.md](vetsmod_mixins.md)) |
 
 vetsmod's own chat buttons:

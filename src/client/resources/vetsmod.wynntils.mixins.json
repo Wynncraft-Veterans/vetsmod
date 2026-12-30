@@ -3,7 +3,8 @@
 	"package": "org.wynnvets.mixin.client",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"LaurelBarMixin"
+		"LaurelBarMixin",
+		"legacy.LegacyScreenshotMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

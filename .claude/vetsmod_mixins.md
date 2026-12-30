@@ -8,7 +8,7 @@ originSessionId: dc63f47a-2d15-4f8d-9b6a-41d3049f0cc2
 
 What each mixin under `src/client/java/org/wynnvets/mixin/client/` targets, where it hooks, and why there. What a hook then does is in its Javadoc and in the subsystem doc linked from its entry. When Minecraft moves, re-check every target and method below.
 
-`LaurelBarMixin` is in the non-required [vetsmod.laurels.mixins.json](../src/client/resources/vetsmod.laurels.mixins.json); everything else is in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json).
+`LaurelBarMixin` and `LegacyScreenshotMixin`, the two into Wynntils' own classes, are in the non-required [vetsmod.wynntils.mixins.json](../src/client/resources/vetsmod.wynntils.mixins.json); everything else is in [vetsmod.client.mixins.json](../src/client/resources/vetsmod.client.mixins.json).
 
 Every injector asks `ServerConnectionListener.enabledOnWynncraft()` before it does anything, or is listed with its reason in `WynncraftGateTripwireTest`, which fails the build otherwise ([CLAUDE.md](CLAUDE.md), Off Wynncraft).
 
@@ -75,6 +75,11 @@ These are the last points where a tooltip is still lines of text. The item-stack
 [LegacySlotTooltipMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacySlotTooltipMixin.java), on `SlotWidget` at priority 1100: `@Inject` in `extractTooltipForNextRenderPass(GuiGraphicsExtractor)`, at its call to `AbstractWidget.extractTooltipForNextRenderPass(GuiGraphicsExtractor)`.
 
 Each slot widget builds and draws its own tooltip, which never reaches `LegacyItemTooltipMixin`. Wynntils' `SlotWidgetMixin` injects at the same call to set the tooltip its event chain left, and this one must run after it: it reads that tooltip back and replaces it. When Wynntils cancels the draw, it does not run at all.
+
+### LegacyScreenshotMixin
+[LegacyScreenshotMixin](../src/client/java/org/wynnvets/mixin/client/legacy/LegacyScreenshotMixin.java), on Wynntils' `ItemScreenshotFeature`: `@WrapMethod` on `takeScreenshot(Screen, SlotWidget, List, Identifier)`, `require = 1`.
+
+Wynntils draws its item screenshot during its own tooltip event, before the slot's tooltip exists for `LegacySlotTooltipMixin` to rewrite. This is the one place its lines and border can still be changed.
 
 ## Retro
 
@@ -195,7 +200,7 @@ The rest are at the default, and nothing depends on it.
 
 Declare it in the config by its path under `mixin/client/` (`chat.ChatLogMixin`), and ask `ServerConnectionListener.enabledOnWynncraft()` first in every injector.
 
-- **A mixin into another mod's class goes in a non-required config with `require = 0`.** `vetsmod.client.mixins.json` is `required: true` with `defaultRequire: 1`, so a Wynntils refactor of a target there would crash the game at load, and players update Wynntils on their own. In `vetsmod.laurels.mixins.json` (`required: false`, `defaultRequire: 0`) a handler that does not match is a WARN and the class loads untransformed, which also drops any other mod's mixins into that class. The price is that a mistake is only a log line, in a dev run as in the released jar, so check `latest.log` ([vetsmod_laurels.md](vetsmod_laurels.md)).
+- **A mixin into another mod's class goes in the non-required config with `require = 0`.** `vetsmod.client.mixins.json` is `required: true` with `defaultRequire: 1`, so a Wynntils refactor of a target there would crash the game at load, and players update Wynntils on their own. In `vetsmod.wynntils.mixins.json` (`required: false`, `defaultRequire: 0`) a handler that does not match is a WARN. If it is a `@WrapOperation`, the class then loads untransformed, which also drops any other mod's mixins into it; a `@WrapMethod` costs only its own mixin. A target method that is not there is not even a WARN, unless the handler has `require = 1`. Give it that only when it takes the whole method, as `LegacyScreenshotMixin`'s does: on a call inside a method, a missing call would then crash the game. The price is that a mistake is only a log line, in a dev run as in the released jar, so check `latest.log` ([vetsmod_laurels.md](vetsmod_laurels.md)).
 - **No non-private statics in a mixin class**, methods or fields (a `@Shadow` aside): Mixin throws `InvalidMixinException` at load. Put a public static helper in an ordinary class.
 - **Filter what is read or drawn; don't cancel what is written.** Cancelling vanilla's `BossHealthOverlay#update` left vanilla's bookkeeping wrong and crashed the client. `BossHealthOverlayMixin`, `EntityOutlineColorMixin` and `RetroEffectsInInventoryMixin` show the alternative.
 - **Check the assignment, not only the getter.** Vanilla often converts a value on its way into a field: `EntityRenderer` passes `getTeamColor()` through `ARGB.opaque`, so a getter that returns 0 gives opaque black, not "no outline".

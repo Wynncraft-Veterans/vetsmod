@@ -523,12 +523,6 @@ Subject: [`LegacyTooltipRenderer`](../src/client/java/org/wynnvets/items/LegacyT
 
 `LegacyTooltipRenderer` strips the percentage suffix Wynntils or wynnmod appends to an item's name before matching the name against `definitions.yml`. Pins `stripPercentSuffix` on each form the two mods write. Not covered: rewriting a tooltip, which needs the hovered stack and the config.
 
-### `ScreenshotLatchTest`
-
-Subject: [`ScreenshotLatch`](../src/client/java/org/wynnvets/items/ScreenshotLatch.java)
-
-`ScreenshotLatch` remembers a press of Wynntils' item-screenshot key until the next tooltip pass consumes it. Pins the two rules that stop a stale press firing on an unrelated tooltip: a press is consumed exactly once, and it is live for `LIFETIME_MS` after the press and no longer. A second press restarts that time.
-
 ## `org.wynnvets.laurels`
 
 ### `LaurelCommandsTest`

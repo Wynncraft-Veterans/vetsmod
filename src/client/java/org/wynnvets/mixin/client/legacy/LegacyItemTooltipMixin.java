@@ -26,7 +26,7 @@ import org.wynnvets.items.LegacyItemHandler;
 import org.wynnvets.listeners.ServerConnectionListener;
 
 /**
- * Rewrites a legacy item's tooltip ({@link LegacyItemHandler#processTooltip}) on its way through
+ * Rewrites a legacy item's tooltip ({@link LegacyItemHandler#rewriteTooltip}) on its way through
  * {@code GuiGraphicsExtractor#setTooltipForNextFrame}: in the overload that takes a list of lines,
  * and in the two that take an item stack, which chat item hovers use. Those two also record the
  * stack as the hovered item ({@link LegacyItemHandler#setHoveredItem}). Wynntils posts no tooltip
@@ -71,8 +71,7 @@ public class LegacyItemTooltipMixin {
             Identifier background,
             CallbackInfo ci) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return;
-        boolean reentry = vetsmod$processing;
-        if (reentry) {
+        if (vetsmod$processing) {
             TooltipCapture.record(
                     false,
                     LegacyItemHandler.currentItemStack,
@@ -85,43 +84,17 @@ public class LegacyItemTooltipMixin {
             return;
         }
 
-        List<Component> modified = LegacyItemHandler.processTooltip(components);
-        if (modified != components) {
-            ci.cancel();
-            vetsmod$processing = true;
-            try {
-                // BEGIN PATCH(old-server-compat): Revert to just lastProcessedWasLegacy check.
-                Identifier border =
-                        LegacyItemHandler.lastProcessedWasLegacy
-                                        && LegacyItemHandler.newTooltipStylesAvailable
-                                ? LegacyItemHandler.legacyBorder()
-                                : background;
-                // END PATCH(old-server-compat)
-                TooltipCapture.record(
-                        true,
-                        LegacyItemHandler.currentItemStack,
-                        components,
-                        modified,
-                        true,
-                        false,
-                        border,
-                        LegacyItemHandler.lastProcessedWasLegacy);
-                ((GuiGraphicsExtractor) (Object) this)
-                        .setTooltipForNextFrame(font, modified, image, mouseX, mouseY, border);
-                LegacyItemHandler.screenshotIfRequested(font, modified, border);
-            } finally {
-                vetsmod$processing = false;
-            }
-        } else {
-            TooltipCapture.record(
-                    true,
-                    LegacyItemHandler.currentItemStack,
-                    components,
-                    components,
-                    false,
-                    false,
-                    background,
-                    LegacyItemHandler.lastProcessedWasLegacy);
+        LegacyItemHandler.RewrittenTooltip rewritten =
+                LegacyItemHandler.rewriteTooltip(components, background);
+        if (rewritten == null) return;
+        ci.cancel();
+        vetsmod$processing = true;
+        try {
+            ((GuiGraphicsExtractor) (Object) this)
+                    .setTooltipForNextFrame(
+                            font, rewritten.lines(), image, mouseX, mouseY, rewritten.border());
+        } finally {
+            vetsmod$processing = false;
         }
     }
 
@@ -148,46 +121,18 @@ public class LegacyItemTooltipMixin {
             List<Component> components,
             Optional<TooltipComponent> image,
             Operation<List<ClientTooltipComponent>> original,
-            @Local(argsOnly = true) Font font,
             @Local(argsOnly = true) ItemStack stack,
             @Share("vetsmod$border") LocalRef<Identifier> border) {
         if (!ServerConnectionListener.enabledOnWynncraft()) return original.call(components, image);
         // Nothing else records this stack: Wynntils posts ItemTooltipRenderEvent for container
         // slots only, so the rewrite would judge this tooltip by the last slot hovered.
         LegacyItemHandler.setHoveredItem(stack);
-        Identifier background = stack.get(DataComponents.TOOLTIP_STYLE);
-        List<Component> modified = LegacyItemHandler.processTooltip(components);
-        if (modified == components) {
-            TooltipCapture.record(
-                    true,
-                    LegacyItemHandler.currentItemStack,
-                    components,
-                    components,
-                    false,
-                    false,
-                    background,
-                    LegacyItemHandler.lastProcessedWasLegacy);
-            return original.call(components, image);
-        }
-        // BEGIN PATCH(old-server-compat): Revert to just lastProcessedWasLegacy check.
-        Identifier legacyBorder =
-                LegacyItemHandler.lastProcessedWasLegacy
-                                && LegacyItemHandler.newTooltipStylesAvailable
-                        ? LegacyItemHandler.legacyBorder()
-                        : background;
-        // END PATCH(old-server-compat)
-        border.set(legacyBorder);
-        TooltipCapture.record(
-                true,
-                LegacyItemHandler.currentItemStack,
-                components,
-                modified,
-                true,
-                false,
-                legacyBorder,
-                LegacyItemHandler.lastProcessedWasLegacy);
-        LegacyItemHandler.screenshotIfRequested(font, modified, legacyBorder);
-        return original.call(modified, image);
+        LegacyItemHandler.RewrittenTooltip rewritten =
+                LegacyItemHandler.rewriteTooltip(
+                        components, stack.get(DataComponents.TOOLTIP_STYLE));
+        if (rewritten == null) return original.call(components, image);
+        border.set(rewritten.border());
+        return original.call(rewritten.lines(), image);
     }
 
     /** Gives an item-stack tooltip the border its rewrite chose, if it was rewritten. */
